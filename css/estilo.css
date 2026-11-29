@@ -569,3 +569,33 @@ details.sf[open]>summary.sf-s{border-bottom:1px solid var(--line);padding-bottom
 .cot-cat{margin:14px 0 4px;font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}.cot-chave{margin-top:12px;border:2px solid var(--line);border-radius:12px;padding:10px 12px}.cot-chave label{display:flex;flex-direction:column;gap:4px}
 .tk-i.velho{opacity:.8}.tk-i.velho b::after{content:''}
 .atalho{border:2px dashed var(--blue);margin:0 0 16px}.atalho>summary .sf-t>b{color:var(--blue)}
+
+/* v22 — mover linhas, grupos vazios */
+.lcell{position:relative}.mvl{display:inline-flex;flex-direction:column;gap:0;opacity:0;transition:opacity .15s}
+.tg tr:hover .mvl,.mvl:focus-within{opacity:1}
+.mvl button{border:0;background:transparent;color:var(--blue);font-size:10px;line-height:1;padding:1px 3px;min-height:0;min-width:0;cursor:pointer}
+.mvl button:hover{background:var(--bg)}
+@media (hover:none){.mvl{opacity:1}}
+.tg td.zero{color:var(--mute)!important;font-weight:400}
+.tg tr.vazia th{white-space:normal;max-width:360px;font-weight:400}.tg tr.vazia td{background:transparent}
+
+/* v22 — mercado mais claro */
+.merc-f{grid-template-columns:1fr auto}
+.merc-passos{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:12px 0 0}
+.merc-passos li{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--bg);font-size:14px}
+.merc-passos li b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--line);font-size:13px}
+.merc-passos li.on{background:color-mix(in srgb,var(--blue) 14%,transparent);font-weight:700}.merc-passos li.on b{background:var(--blue);color:#fff}
+.merc-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.merc-tiles .tile{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.merc-tiles .tile>span{font-size:13px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.04em}.merc-tiles .tile>b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.merc-tiles .tile small{color:var(--mute)}.merc-tiles .tile.bom{border-color:var(--pos)}.merc-tiles .tile.bom>b{color:var(--pos)}.merc-tiles .tile.ruim{border-color:var(--neg)}.merc-tiles .tile.ruim>b{color:var(--neg)}
+.merc-tiles .tile input{font-size:1.15rem;font-weight:800}
+.merc-ref{margin:-4px 0 12px}.merc-ref summary{cursor:pointer;color:var(--blue)}
+@media (max-width:900px){.merc-tiles{grid-template-columns:1fr 1fr}}
+
+/* v24 — cabeçalho de grupo: nome cortado com ... e um só botão + */
+.tg tr.gh th .ghc{display:flex;align-items:center;gap:8px;min-width:0}
+.tg tr.gh th .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tg .addb.mais{flex:none;margin:0;width:34px;height:34px;min-height:0;padding:0;font-size:22px;font-weight:800;line-height:1;display:grid;place-items:center}
+.tg .addb.mais:hover{background:var(--blue);color:#fff}
+.av-urg-box{background:var(--urgBg);border-left:6px solid var(--urg);padding:12px 14px;border-radius:10px;color:inherit}.lista-apagar{margin:10px 0;padding-left:22px;line-height:1.6}

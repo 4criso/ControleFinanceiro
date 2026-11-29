@@ -228,6 +228,14 @@
     const totalFut = CF.fixo(futuras.reduce((a, x) => a + x.v, 0)), falta = Math.max(0, CF.fixo(totalFut - saldo));
     return { real, cv, n: futuras.length ? dif(A, futuras[0].ym) + 1 : 1, est, base: naPlanilha > 0 ? 'planilha' : 'ultima', naPlanilha, pelaUltima, anterior, saldo, falta, jaNoMes, parcelas, porMes: falta > 0 ? CF.fixo(Math.ceil(Math.max(0, porMes) * 100) / 100) : 0, ideal: CF.fixo(est / 12), linha };
   }
-  Object.assign(CF, { faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
+  /* ---------- EMPRÉSTIMOS: descobrir o que falta (juros ao mês, saldo, nº de parcelas) ---------- */
+  const pvDe = (pmt, i, n) => i ? pmt * (1 - Math.pow(1 + i, -n)) / i : pmt * n;
+  function taxaImplicita(pv, pmt, n) { // juros ao mês (%) que fazem n parcelas de pmt valerem pv hoje
+    if (!(pv > 0 && pmt > 0 && n > 0) || pmt * n <= pv) return pmt * n <= pv && pv > 0 ? 0 : null;
+    let a = 0, b = 1; for (let k = 0; k < 200; k++) { const m = (a + b) / 2; if (pvDe(pmt, m, n) > pv) a = m; else b = m; } return Math.round((a + b) / 2 * 1e6) / 1e4;
+  }
+  const saldoPorParcelas = (pmt, taxa, n) => CF.fixo(pvDe(pmt, (+taxa || 0) / 100, n));
+  function parcelasRestantes(pv, pmt, taxa) { const i = (+taxa || 0) / 100; if (!(pv > 0 && pmt > 0)) return 0; if (!i) return Math.ceil(pv / pmt - 1e-9); if (pmt <= pv * i) return null; return Math.ceil(-Math.log(1 - pv * i / pmt) / Math.log(1 + i) - 1e-9); }
+  Object.assign(CF, { taxaImplicita, saldoPorParcelas, parcelasRestantes, faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
   Object.assign(CF, { AUTO, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
 })(window.CF);
