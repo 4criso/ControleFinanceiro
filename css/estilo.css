@@ -599,3 +599,12 @@ details.sf[open]>summary.sf-s{border-bottom:1px solid var(--line);padding-bottom
 .tg .addb.mais{flex:none;margin:0;width:34px;height:34px;min-height:0;padding:0;font-size:22px;font-weight:800;line-height:1;display:grid;place-items:center}
 .tg .addb.mais:hover{background:var(--blue);color:#fff}
 .av-urg-box{background:var(--urgBg);border-left:6px solid var(--urg);padding:12px 14px;border-radius:10px;color:inherit}.lista-apagar{margin:10px 0;padding-left:22px;line-height:1.6}
+
+/* v26 — plano da sobra */
+.plano{border:2px solid var(--blue)}.plano h2{margin:0}
+.plano-t th[scope=row]{text-align:left;font-weight:700}.plano-t td{text-align:right}.plano-t td:first-child{text-align:center;color:var(--mute)}
+.plano-t tr.inv{background:color-mix(in srgb,var(--pos) 8%,transparent)}
+.sep-l li{display:flex;gap:10px;align-items:center}.sep-l li .chk{flex:1}.sep-l input.in{width:140px;text-align:right}
+.merc-ed li{grid-template-columns:48px minmax(120px,1fr) auto 78px 136px 190px 40px}
+/* v27: conferência com o banco */
+.conf-l{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:var(--card2,rgba(127,127,127,.08))}

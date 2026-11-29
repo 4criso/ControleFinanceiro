@@ -30,7 +30,7 @@
   function findLine(st, tipo) { for (const g of st.groups) for (const l of g.lines) if (l.car === tipo) return l; return null; }
 
   function calc(st) {
-    const r = { ent: {}, sai: {}, saldo: {}, acum: {}, g: {}, car: {}, cons: {}, neg: {}, quit: null, quitCons: null, pagaEm: {}, fimNeg: null };
+    const r = { ent: {}, sai: {}, saldo: {}, acum: {}, g: {}, car: {}, cons: {}, neg: {}, fundo: {}, quit: null, quitCons: null, pagaEm: {}, fimNeg: null };
     const c = st.car, k = st.cons, M = st.months;
     const ic = (+c.taxa || 0) / 100, ik = (+k.taxa || 0) / 100, pct = Math.max(0, Math.min(100, +c.pct || 0));
     let ac = C(st.saldoInicial), B = C(c.saldoBanco || c.saldoBase), Bc = C(k.saldo), fundo = 0;
@@ -64,13 +64,14 @@
       // 3) negativados: à vista, juntando o que sobra (o "fundo") até dar o próximo acordo
       let np = 0; const pagas = [];
       if (Bj === 0 && Bk === 0) {
-        fundo += livre;
+        if (qi < fila.length) fundo += livre;
         const caixa = () => Math.min(fundo, ac + antes - amo - ak - np - guard);
         while (qi < fila.length && C(fila[qi].oferta) <= caixa()) {
           const d = fila[qi], v = C(d.oferta); fundo -= v; np += v; pagas.push(d); r.pagaEm[d.id] = ym; qi++;
         }
-        if (qi >= fila.length && !r.fimNeg) r.fimNeg = ym;
+        if (qi >= fila.length) { fundo = 0; if (!r.fimNeg) r.fimNeg = ym; }   // fila acabou: o que sobrou do fundo fica livre
       }
+      r.fundo[ym] = R$(fundo);   // dinheiro do guardado que está juntando para o próximo acordo
       if (B > 0 && Bj === 0 && !r.quit) r.quit = ym;
       if (Bc > 0 && Bk === 0 && !r.quitCons) r.quitCons = ym;
       r.car[ym] = { juros: R$(jc), parc: R$(parc), amo: R$(amo), B: R$(Bj) };
@@ -210,7 +211,8 @@
   /* ---------- CONTAS DO ANO (12 avos): IPVA, seguro, IPTU, material escolar…
      item = { id, n, mes (1-12, mês REAL em que vence), ultimo (valor pago da última vez), reaj (% de aumento), linha (id da linha da planilha) }
      agoraYm = mês real de hoje; A = competência ativa. Devolve vencimento, estimativa, separado e quanto separar por mês. */
-  function contaDoAno(st, it, agoraYm, A) {
+  // folga(ym): opcional — quanto sobra no mês ym ANTES dos adiantamentos de dívida (já descontada a própria conta). Se o mês paga sozinho, nada a separar antes.
+  function contaDoAno(st, it, agoraYm, A, folga) {
     const saldo = CF.fixo((st.envelopes && st.envelopes[it.id] || []).reduce((s, x) => s + x.v, 0));
     if (!(it.mes >= 1 && it.mes <= 12)) return { semMes: true, saldo, est: 0, porMes: 0 };
     let real = agoraYm; while (+real.slice(5) !== it.mes) real = CF.nextYm(real);
@@ -223,10 +225,12 @@
     const est = naPlanilha > 0 ? naPlanilha : pelaUltima;
     if (!(naPlanilha > 0)) parcelas = est > 0 ? [{ ym: cv, v: est }] : [];
     // parcelas do mês ativo (ou anteriores) já são contas a pagar agora: não entram no "separar"
-    const futuras = parcelas.filter(x => x.ym > A).sort((a, b) => a.ym < b.ym ? -1 : 1), jaNoMes = CF.fixo(parcelas.filter(x => x.ym <= A).reduce((a, x) => a + x.v, 0));
+    const fl = ym => { const v = naPlanilha > 0 && typeof folga === 'function' ? folga(ym) : null; return typeof v === 'number' && isFinite(v) ? v : null; };
+    const cobertas = [];
+    const futuras = parcelas.filter(x => x.ym > A).sort((a, b) => a.ym < b.ym ? -1 : 1).map(x => { const f = fl(x.ym); if (f == null) return x; const precisa = CF.fixo(Math.max(0, Math.min(x.v, -f))); if (precisa < x.v - 0.005) cobertas.push({ ym: x.ym, v: CF.fixo(x.v - precisa) }); return { ym: x.ym, v: precisa, total: x.v }; }).filter(x => x.v > 0.005), jaNoMes = CF.fixo(parcelas.filter(x => x.ym <= A).reduce((a, x) => a + x.v, 0));
     let acum = 0, porMes = 0; for (const x of futuras) { acum += x.v; porMes = Math.max(porMes, (acum - saldo) / (dif(A, x.ym) + 1)); }
     const totalFut = CF.fixo(futuras.reduce((a, x) => a + x.v, 0)), falta = Math.max(0, CF.fixo(totalFut - saldo));
-    return { real, cv, n: futuras.length ? dif(A, futuras[0].ym) + 1 : 1, est, base: naPlanilha > 0 ? 'planilha' : 'ultima', naPlanilha, pelaUltima, anterior, saldo, falta, jaNoMes, parcelas, porMes: falta > 0 ? CF.fixo(Math.ceil(Math.max(0, porMes) * 100) / 100) : 0, ideal: CF.fixo(est / 12), linha };
+    return { real, cv, n: futuras.length ? dif(A, futuras[0].ym) + 1 : 1, est, base: naPlanilha > 0 ? 'planilha' : 'ultima', naPlanilha, pelaUltima, anterior, saldo, falta, jaNoMes, parcelas, cobertas, porMes: falta > 0 ? CF.fixo(Math.ceil(Math.max(0, porMes) * 100) / 100) : 0, ideal: CF.fixo(est / 12), linha };
   }
   /* ---------- EMPRÉSTIMOS: descobrir o que falta (juros ao mês, saldo, nº de parcelas) ---------- */
   const pvDe = (pmt, i, n) => i ? pmt * (1 - Math.pow(1 + i, -n)) / i : pmt * n;
@@ -236,6 +240,29 @@
   }
   const saldoPorParcelas = (pmt, taxa, n) => CF.fixo(pvDe(pmt, (+taxa || 0) / 100, n));
   function parcelasRestantes(pv, pmt, taxa) { const i = (+taxa || 0) / 100; if (!(pv > 0 && pmt > 0)) return 0; if (!i) return Math.ceil(pv / pmt - 1e-9); if (pmt <= pv * i) return null; return Math.ceil(-Math.log(1 - pv * i / pmt) / Math.log(1 + i) - 1e-9); }
-  Object.assign(CF, { taxaImplicita, saldoPorParcelas, parcelasRestantes, faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
+  /* ---------- PLANO DA SOBRA: reserva → metas (na ordem) → investimentos ----------
+     metas = [{ id, n, alvo, saldo, rend (% a.a. líquido), limite (R$/mês, opcional) }]
+     sobras = [{ ym, v }] em ordem; depois do último mês repete a média dos 3 últimos (até 10 anos) só para estimar datas. */
+  function planoSobra(metas, sobras, extra) {
+    const out = metas.map(m => ({ id: m.id, n: m.n, alvo: +m.alvo || 0, saldo: +m.saldo || 0, r: CF.mensal(m.rend != null ? m.rend : 11), limite: +m.limite || 0, porMes: {}, conclui: null, estimado: false }));
+    const inv = { porMes: {}, total: 0 }, ult = sobras.slice(-3).map(x => Math.max(0, x.v)), media = ult.length ? ult.reduce((a, b) => a + b, 0) / ult.length : 0;
+    let ym = sobras.length ? sobras[0].ym : null; const N = sobras.length + (extra == null ? 120 : extra);
+    out.forEach(m => { if (m.alvo > 0 && m.saldo >= m.alvo - 0.005) m.conclui = 'já'; });
+    for (let k = 0; k < N && ym; k++) {
+      const real = k < sobras.length; let d = real ? Math.max(0, sobras[k].v) : media;
+      for (const m of out) { m.saldo *= 1 + m.r; if (!m.conclui && m.alvo > 0 && m.saldo >= m.alvo - 0.005) { m.conclui = ym; m.estimado = !real; } }
+      for (const m of out) {
+        if (d <= 0.004) break; if (m.conclui || !(m.alvo > 0)) continue;
+        let x = Math.min(d, Math.max(0, m.alvo - m.saldo)); if (m.limite > 0) x = Math.min(x, m.limite); x = CF.fixo(x);
+        if (x > 0) { m.saldo += x; d -= x; if (real) m.porMes[ym] = x; if (m.saldo >= m.alvo - 0.005) { m.conclui = ym; m.estimado = !real; } }
+      }
+      if (d > 0.004 && real) { inv.porMes[ym] = CF.fixo(d); inv.total = CF.fixo(inv.total + d); }
+      if (!real && out.every(m => m.conclui || !(m.alvo > 0) || (m.limite > 0 && false))) break;
+      ym = CF.nextYm(ym);
+    }
+    const somaLimites = out.filter(m => !m.conclui && m.alvo > 0 && m.limite > 0).reduce((a, m) => a + m.limite, 0);
+    return { metas: out.map(m => ({ id: m.id, n: m.n, alvo: m.alvo, porMes: m.porMes, conclui: m.conclui, estimado: m.estimado })), invest: inv, media: CF.fixo(media), somaLimites: CF.fixo(somaLimites) };
+  }
+  Object.assign(CF, { planoSobra, taxaImplicita, saldoPorParcelas, parcelasRestantes, faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
   Object.assign(CF, { AUTO, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
 })(window.CF);

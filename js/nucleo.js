@@ -146,6 +146,7 @@ window.CF = window.CF || {};
     if (!Array.isArray(st.nomes)) st.nomes = []; st.nomes = st.nomes.map(n => String(n || '').trim()).filter(Boolean).slice(0, 6);
     if (!Array.isArray(st.regras)) st.regras = []; st.regras = st.regras.filter(r => r && typeof r.txt === 'string' && r.txt.trim() && r.linha).map(r => ({ id: r.id || uid(), txt: r.txt.trim().toLowerCase(), linha: String(r.linha) }));
     if (!Array.isArray(st.importados)) st.importados = []; st.importados = st.importados.filter(x => typeof x === 'string').slice(-5000);
+    if (!Array.isArray(st.confBanco)) st.confBanco = []; st.confBanco = st.confBanco.filter(c => c && typeof c.banco === 'number' && isFinite(c.banco) && typeof c.esperado === 'number' && isFinite(c.esperado) && typeof c.d === 'string').map(c => ({ d: c.d.slice(0, 10), ym: String(c.ym || ''), banco: c.banco, esperado: c.esperado, acao: String(c.acao || '') })).slice(-36);
     if (!Array.isArray(st.diario)) st.diario = []; st.diario = st.diario.filter(d => d && typeof d.t === 'string').slice(-300);
     return { st, avisos };
   }

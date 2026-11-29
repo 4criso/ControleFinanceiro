@@ -200,7 +200,7 @@
       <ul class="avq-l">${lista.map(item).join('')}</ul>${lista.length > MAX ? `<button class="lnk" id="avq-mais">Ver mais ${lista.length - MAX} aviso(s)</button>` : ''}</section>`;
   }
   function ligarAvisos() {
-    $$('[data-avq]').forEach(b => b.onclick = () => { const a = b.dataset.avq; if (a === 'guia-arq') guiaArquivo(); else if (a.startsWith('#')) location.hash = a.slice(1); });
+    $$('[data-avq]').forEach(b => b.onclick = () => { const a = b.dataset.avq; if (a === 'guia-arq') guiaArquivo(); else if (a === 'plano') separarPlano(); else if (a.startsWith('#')) location.hash = a.slice(1); });
     const m = $('#avq-mais'); if (m) m.onclick = () => { $$('.avq[data-extra]').forEach(e => e.hidden = false); m.remove(); };
   }
   CF.guiaArquivo = () => guiaArquivo();
@@ -255,9 +255,10 @@
    <h1 style="margin-top:12px">${abertos.length ? 'Falta pagar <span class="neg">' + f(falta) + '</span>' : it.out.length ? 'Tudo pago neste mês <span class="pos">✓</span>' : 'Nenhuma conta neste mês'}</h1>
    <p style="margin:6px 0 0">${abertos.length ? abertos.length + ' conta(s) em aberto · ' : ''}já pago: <b class="num">${f(jaPago)}</b>${entPrev ? ' · entradas recebidas: <b class="num">' + f(entRec) + '</b> de ' + f(entPrev) : ''}</p>
    <div class="bar big" style="margin-top:12px" role="progressbar" aria-label="Quanto já foi pago" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
-   <div class="col"><button class="pri" id="em-gasto">+ Lançar gasto não previsto</button><button id="em-compra">+ Compra no cartão</button><button id="em-ent">+ Lançar entrada</button><a class="btn" href="#importar">Importar extrato do banco</a></div></div>
+   <div class="col"><button class="pri" id="em-gasto">+ Lançar gasto não previsto</button><button id="em-compra">+ Compra no cartão</button><button id="em-ent">+ Lançar entrada</button><a class="btn" href="#importar">Importar extrato do banco</a>${sel === A ? '<button id="em-conf">🏦 Conferir com o banco</button>' : ''}</div></div>
+  ${sel === A ? linhaConferencia() : ''}
   <details class="card sec" id="em-cal" ${verCal ? 'open' : ''}><summary><h2 style="display:inline">Calendário de ${esc(nomeMes(pay))}</h2> <span class="mute small">vencimentos dia a dia</span></summary>${calendarioHTML(sel)}<div class="row" style="margin-top:10px"><button id="em-ics">Lembretes no Outlook / celular (.ics)</button><span class="small mute">Avisa às 9h do dia anterior a cada vencimento em aberto.</span></div></details>
-  ${quadroAvisos([...alertaAnuais(sel), ...alertasMes(sel, it)])}
+  ${quadroAvisos([...alertaAnuais(sel), ...alertaPlano(sel), ...alertasMes(sel, it)])}
   ${bloco('Atrasadas', atras, 'out', 'ruim')}
   ${blocoGrupos('A pagar', aPagar)}
   ${it.ent.length ? `<details class="card sec sf" data-sf="em:_ent"><summary class="sf-s"><span class="sf-t"><b>Entradas <span class="cont">${it.ent.length}</span></b><small>${it.ent.filter(x => x.sit.estado !== 'pago').length ? it.ent.filter(x => x.sit.estado !== 'pago').length + ' a receber' : 'tudo recebido ✓'}</small></span><span class="sf-v"><small>recebido</small><b>${f(entRec)}</b><small>de ${f(entPrev)}</small></span><i class="chev" aria-hidden="true"></i></summary><ul class="contas">${it.ent.sort(ord).map(x => linhaConta(x, 'ent')).join('')}</ul></details>` : ''}
@@ -275,7 +276,55 @@
     });
     $$('[data-des]').forEach(b => b.onclick = () => { const x = achar(b.dataset.des); commit(s => { delete s.real[sel + '|' + x.key]; }, '"' + x.n + '" voltou para em aberto'); });
     $('#em-cal').ontoggle = e => { verCal = e.target.open; }; $('#em-ics').onclick = () => exportarICS(sel);
+    if ($('#em-conf')) $('#em-conf').onclick = () => conferirBanco(it);
+    if ($('#em-conf2')) $('#em-conf2').onclick = () => conferirBanco(it);
     $('#em-gasto').onclick = () => lancarAvulso('out'); $('#em-ent').onclick = () => lancarAvulso('in'); $('#em-compra').onclick = () => compraCartao();
+  }
+  /* ---------- CONFERIR COM O BANCO: o dinheiro de verdade bate com o do app? ---------- */
+  function esperadoAgora(it) {
+    const M = S.months, k = M.indexOf(sel), base = k > 0 ? R.acum[M[k - 1]] : (+S.saldoInicial || 0);
+    const rec = it.ent.reduce((s, x) => s + x.sit.pago, 0), pago = it.out.reduce((s, x) => s + x.sit.pago, 0);
+    return { base: CF.fixo(base), rec: CF.fixo(rec), pago: CF.fixo(pago), v: CF.fixo(base + rec - pago), mesAnt: k > 0 ? M[k - 1] : null };
+  }
+  function linhaConferencia() {
+    const c = (S.confBanco || []).slice(-1)[0];
+    if (!c) return '';
+    const dias = Math.round((Date.now() - new Date(c.d + 'T12:00').getTime()) / 864e5), dif = CF.fixo(c.banco - c.esperado);
+    return `<p class="small conf-l">🏦 Última conferência com o banco: <b>${CF.dataBR(c.d)}</b>${dias > 0 ? ' (há ' + dias + (dias > 1 ? ' dias)' : ' dia)') : ' (hoje)'} · ${Math.abs(dif) < 1 ? '<span class="pos">batia ✓</span>' : 'diferença de <b>' + fs(dif) + '</b>' + (c.acao ? ' → ' + esc(c.acao) : '')}${dias >= 15 ? ' · <button class="lnk" id="em-conf2">conferir de novo</button>' : ''}</p>`;
+  }
+  function conferirBanco(it) {
+    const e = esperadoAgora(it);
+    modal('🏦 Conferir com o banco', `<p>Abra o app do banco e some <b>o saldo de todas as contas e aplicações</b> de vocês (conta corrente, poupança, caixinhas, onde estão a reserva e as metas). <b>Não</b> conte o limite do cartão nem o cheque especial.</p>
+      <div class="form"><label>Quanto tem hoje, somando tudo (R$)<input type="text" class="in" id="cb-v" inputmode="decimal" placeholder="0,00"></label></div>
+      <details class="small"><summary>Como o app chega no valor esperado</summary><ul class="list">
+        <li><span>${e.mesAnt ? 'Guardado ao fim de ' + ml(e.mesAnt) + ' (pela planilha)' : 'Dinheiro em conta antes de ' + ml(sel)}</span><b>${f(e.base)}</b></li>
+        <li><span>+ Entradas marcadas como recebidas em ${ml(sel)}</span><b>${f(e.rec)}</b></li>
+        <li><span>− Contas marcadas como pagas em ${ml(sel)}</span><b>${f(e.pago)}</b></li>
+        <li><span><b>= O app espera</b></span><b>${f(e.v)}</b></li></ul>
+        <p class="mute">É uma estimativa: conta que foi paga mas não foi marcada como paga (ou o contrário) também gera diferença.</p></details>
+      <div id="cb-r" aria-live="polite"></div>`, [{ t: 'Fechar' }], (o, fecharMd) => {
+      const out = o.querySelector('#cb-r'), inp = o.querySelector('#cb-v');
+      const anotar = (banco, acao) => commit(s => { s.confBanco.push({ d: CF.hojeISO(), ym: sel, banco, esperado: e.v, acao }); s.confBanco = s.confBanco.slice(-36); }, 'Conferência anotada');
+      const ver = () => {
+        const r = CF.lerNumero(inp.value); if (!inp.value.trim()) { out.innerHTML = ''; return; } if (!r.ok) { out.innerHTML = '<p class="neg small">Não entendi o valor.</p>'; return; }
+        const banco = r.valor, dif = CF.fixo(banco - e.v);
+        if (Math.abs(dif) < 1) out.innerHTML = `<p class="av ok">✓ <b>Bate!</b> O banco tem ${f(banco)} e o app esperava ${f(e.v)}.</p><div class="row"><button class="pri" id="cb-ok">Anotar conferência</button></div>`;
+        else if (dif < 0) out.innerHTML = `<p class="av">No banco há <b>${f(-dif)} a menos</b> do que o app espera. Quase sempre é um gasto que não foi lançado (cartão de débito, Pix, saque) ou uma conta paga com valor diferente do previsto.</p>
+          <div class="row"><button class="pri" id="cb-g">Lançar ${f(-dif)} como gasto não previsto</button><button id="cb-a">Ajustar o ponto de partida</button><button class="lnk" id="cb-n">Só anotar</button></div>
+          <p class="small mute">"Ajustar o ponto de partida" corrige o dinheiro em conta do começo da planilha. Use quando a diferença é antiga e vocês não sabem de onde veio.</p>`;
+        else out.innerHTML = `<p class="av">No banco há <b>${f(dif)} a mais</b> do que o app espera. Pode ser uma entrada que não foi lançada (Pix recebido, reembolso, freela) ou uma conta marcada como paga que ainda não saiu.</p>
+          <div class="row"><button class="pri" id="cb-e">Lançar ${f(dif)} como entrada</button><button id="cb-a">Ajustar o ponto de partida</button><button class="lnk" id="cb-n">Só anotar</button></div>
+          <p class="small mute">"Ajustar o ponto de partida" corrige o dinheiro em conta do começo da planilha. Use quando a diferença é antiga e vocês não sabem de onde veio.</p>`;
+        const fechar = fecharMd;
+        const b = id => out.querySelector(id);
+        if (b('#cb-ok')) b('#cb-ok').onclick = () => { fechar(); anotar(banco, ''); };
+        if (b('#cb-n')) b('#cb-n').onclick = () => { fechar(); anotar(banco, 'só anotado'); };
+        if (b('#cb-g')) b('#cb-g').onclick = () => { fechar(); anotar(banco, 'lançado como gasto'); lancarAvulso('out', { v: -dif, msg: 'Diferença encontrada na conferência com o banco. Escolha onde ela entra (ou crie uma linha com o nome do gasto).' }); };
+        if (b('#cb-e')) b('#cb-e').onclick = () => { fechar(); anotar(banco, 'lançado como entrada'); lancarAvulso('in', { v: dif, msg: 'Diferença encontrada na conferência com o banco.' }); };
+        if (b('#cb-a')) b('#cb-a').onclick = () => { fechar(); commit(s => { s.saldoInicial = CF.fixo((+s.saldoInicial || 0) + dif); s.confBanco.push({ d: CF.hojeISO(), ym: sel, banco, esperado: e.v, acao: 'ponto de partida ajustado' }); }, 'Dinheiro em conta do início ajustado em ' + fs(dif)); };
+      };
+      inp.addEventListener('input', ver);
+    });
   }
   /* grava um pagamento: v=null significa "exatamente o previsto" */
   function pagar(x, v, d, encerra) {
@@ -297,13 +346,13 @@
         }
       }]);
   }
-  function lancarAvulso(tipo) {
+  function lancarAvulso(tipo, pre) {
     const gs = S.groups.filter(g => g.tipo === tipo), extra = gs.flatMap(g => g.lines).find(l => /extra|eventual/i.test(l.n) && !l.car);
     modal(tipo === 'in' ? 'Lançar entrada' : 'Lançar gasto não previsto', `<div class="form">
       <label>Onde entra<select id="la-l">${gs.map(g => `<optgroup label="${esc(g.n)}">${g.lines.filter(l => !l.car).map(l => `<option value="${esc(l.id)}" ${extra && l.id === extra.id ? 'selected' : ''}>${esc(l.n)}</option>`).join('')}<option value="novo|${esc(g.id)}">+ Nova linha em ${esc(g.n)}</option></optgroup>`).join('')}</select></label>
       <label id="la-nl" hidden>Nome da nova linha<input type="text" id="la-n" placeholder="Ex.: Conserto da geladeira"></label>
-      <label>Valor<input type="text" class="in" id="la-v" inputmode="decimal" placeholder="0,00"></label><label>Data<input type="date" class="in" id="la-d" value="${CF.hojeISO()}"></label></div>
-      <p class="small mute">Entra em ${ml(sel)} como já ${tipo === 'in' ? 'recebido' : 'pago'} e soma no previsto × realizado.</p>`,
+      <label>Valor<input type="text" class="in" id="la-v" inputmode="decimal" placeholder="0,00" value="${pre && pre.v ? NUM.format(pre.v) : ''}"></label><label>Data<input type="date" class="in" id="la-d" value="${CF.hojeISO()}"></label></div>
+      ${pre && pre.msg ? '<p class="small">' + pre.msg + '</p>' : ''}<p class="small mute">Entra em ${ml(sel)} como já ${tipo === 'in' ? 'recebido' : 'pago'} e soma no previsto × realizado.</p>`,
       [{ t: 'Cancelar' }, {
         t: 'Lançar', c: 'pri', fn: o => {
           const v = CF.lerNumero(o.querySelector('#la-v').value); if (!v.ok || v.valor <= 0) { toast('Informe o valor.'); return false; }
@@ -451,7 +500,7 @@
   function rPainel() {
     const M = S.months, A = H.ativa; if (!M.includes(sel)) sel = M.includes(A) ? A : M[0];
     const sm = R.saldo[sel], ac = R.acum[sel], k = M.indexOf(sel);
-    const res = +S.reserva || 0, pr = res ? Math.max(0, Math.min(1, ac / res)) : 0, cb = R.car[sel], ck = R.cons[sel];
+    const fd = R.fundo[sel] || 0, res = +S.reserva || 0, pr = res ? Math.max(0, Math.min(1, (ac - fd) / res)) : 0, cb = R.car[sel], ck = R.cons[sel];
     const extra = cb.amo + ck.amo + R.neg[sel].tot;
     const falta = cb.B + ck.B + S.dividas.filter(d => d.st !== 'quitada' && !(R.pagaEm[d.id] && R.pagaEm[d.id] <= sel)).reduce((a, d) => a + (+d.oferta || 0), 0);
     const prox = etapas().find(x => !(x.q && x.q <= sel));
@@ -459,8 +508,8 @@
   <div class="hero"><div style="flex:1">
    <div class="row"><div class="mp"><button class="ico" id="pm" aria-label="Mês anterior">◀</button><b>${esc(ml(sel))}</b><button class="ico" id="nm" aria-label="Próximo mês">▶</button></div>
    <span class="tag">Competência ${esc(nomeMes(sel))} · paga com os salários de ${salariosDe(sel)}</span>${sel !== A && M.includes(A) ? '<button id="hj">Ir para o mês atual</button>' : ''}<a class="btn" href="#relatorio">Relatório do mês (PDF)</a></div>
-   <h1 style="margin-top:12px">${Math.abs(sm) < 0.5 ? (extra > 0.005 ? 'Mês fechado: a sobra foi para as dívidas' : 'Mês fechado no zero') : sm > 0 ? 'Sobram <span class="pos" id="hv"></span>' : 'Faltam <span class="neg" id="hv"></span>'}</h1>
-   <p style="margin:8px 0 0">${extra > 0.005 ? '<b class="num">' + f(extra) + '</b> adiantados (' + [cb.amo > 0.005 ? 'carro' : '', ck.amo > 0.005 ? 'consignado' : '', R.neg[sel].tot > 0.005 ? 'negativados' : ''].filter(Boolean).join(', ') + '). ' : ''}Guardado ao fim do mês: <b class="num ${cls(ac)}">${f(ac)}</b></p></div></div>
+   <h1 style="margin-top:12px">${Math.abs(sm) < 0.5 ? (extra > 0.005 ? 'Toda a sobra do mês vai para as dívidas' : 'O mês fecha no zero') : sm > 0 ? 'Sobram <span class="pos" id="hv"></span>' : 'Faltam <span class="neg" id="hv"></span>'}</h1>
+   <p style="margin:8px 0 0">${extra > 0.005 ? '<b class="num">' + f(extra) + '</b> adiantados (' + [cb.amo > 0.005 ? 'carro' : '', ck.amo > 0.005 ? 'consignado' : '', R.neg[sel].tot > 0.005 ? 'negativados' : ''].filter(Boolean).join(', ') + '). ' : ''}Guardado ao fim do mês: <b class="num ${cls(ac)}">${f(ac)}</b>${fd > 0.5 ? ` <span class="small mute">(${f(fd)} dele já estão juntando para o próximo acordo dos negativados)</span>` : ''}</p></div></div>
   <div class="kpis">
    <div class="kpi k-in"><span>Entradas</span><b>${f(R.ent[sel])}</b></div>
    <div class="kpi k-out"><span>Saídas</span><b>${f(R.sai[sel])}</b><small>dívidas no mês: ${f(R.g['div|' + sel])}</small></div>
@@ -507,12 +556,13 @@
     const M = S.months, a = [];
     const accNeg = M.filter(ym => R.acum[ym] < -0.5);
     if (accNeg.length) a.push(`<div class="av bad">Em <b>${accNeg.map(ml).join(', ')}</b> o guardado fica negativo. Informe o dinheiro que já existe em conta (aba Meses) ou adie um pagamento.</div>`);
-    const negs = M.filter(ym => R.saldo[ym] < -0.5 && !accNeg.includes(ym));
+    // pagar um acordo com o dinheiro juntado nos meses anteriores não é "mês no vermelho"
+    const negs = M.filter(ym => R.saldo[ym] + (R.neg[ym] ? R.neg[ym].tot : 0) < -0.5 && !accNeg.includes(ym));
     if (negs.length) a.push(`<div class="av">Meses em que sai mais do que entra: <b>${negs.map(ml).join(', ')}</b>. O guardado dos meses anteriores cobre.</div>`);
     const rg = S.groups.find(g => g.tipo === 'in'), fx = ym => rg ? rg.lines.filter(l => /sal/i.test(l.id + l.n)).reduce((x, l) => x + CF.valorLinha(l, ym), 0) : 0;
     for (let k = 1; k < M.length; k++) { const a0 = fx(M[k - 1]), a1 = fx(M[k]); if (a0 > 0 && a1 < a0 * 0.75) { a.push(`<div class="av">A partir de <b>${ml(M[k])}</b> os salários caem de ${f0(a0)} para ${f0(a1)} por mês.</div>`); break; } }
     a.push(R.fimNeg ? `<div class="av ok">Seguindo a fila, <b>todas as dívidas ficam quitadas em ${ml(R.fimNeg)}</b>.</div>` : `<div class="av">No período, ainda ficam abertas: <b>${etapas().filter(x => !x.q).map(x => esc(x.n)).join(', ')}</b>.</div>`);
-    const rm = M.find(ym => R.acum[ym] >= S.reserva);
+    const rm = M.find(ym => R.acum[ym] - (R.fundo[ym] || 0) >= S.reserva);
     if (!S.reservaPrimeiro) a.push(rm ? `<div class="av ok">A reserva de ${f0(S.reserva)} fica pronta em <b>${ml(rm)}</b>.</div>` : `<div class="av bad">A reserva de ${f0(S.reserva)} não é atingida no período.</div>`);
 
     return a;
@@ -1138,7 +1188,7 @@
         <p><b>Dívidas e empréstimos:</b> o que precisa está no contrato (valor da parcela, "taxa de juros mensal") e no app do banco (quantas parcelas faltam, valor para quitar). Se faltar um dado, o app calcula: com o saldo e as parcelas que faltam ele descobre os juros, e com os juros descobre o saldo. Na aba Quitação também há o botão <b>Calcular pelas parcelas que faltam</b>. Outros empréstimos e carnês entram como <b>parcelas fixas</b> no grupo Dívidas (+ Dívida, "Parcelado").</p>
         <p><b>Reserva de emergência:</b> dinheiro guardado só para imprevistos. O costume é ter de 3 a 6 meses das contas da casa; o assistente sugere o valor somando as contas informadas.</p>
 <ol><li>Na aba <b>Meses</b>, confira os valores previstos (células amarelas).</li><li>No dia a dia, use <b>Este mês</b> e toque em <b>Paguei</b> quando pagar cada conta.</li><li>Uma vez por mês, se quiser, importe o extrato do banco: o app marca sozinho o que foi pago.</li><li>De vez em quando, faça um <b>Backup</b> (botão no topo).</li></ol>`],
-      ['este-mes', 'Este mês', `<p><b>Quadro de avisos:</b> os avisos vêm em ordem de urgência, com cor e etiqueta: <b style="color:var(--urg)">Urgente</b> (vermelho: conta atrasada, vence hoje ou amanhã), <b style="color:var(--ate)">Atenção</b> (amarelo: vence em poucos dias, dados sem cópia), <b style="color:var(--inf)">Informação</b> (azul: lembretes como os 12 avos) e <b style="color:var(--okc)">Boa notícia</b> (verde). No topo do quadro aparece quantos há de cada tipo, e muitos avisos têm um botão para resolver na hora.</p><p>Mostra o que falta pagar no mês, separado em <b>Atrasadas</b>, <b>A pagar</b> (por grupo) e <b>Entradas</b>.</p><p>Os grupos de <b>A pagar</b> (custos fixos, cada cartão, dívidas…), as <b>Entradas</b> e as <b>Pagas</b> funcionam como sanfona: abrir um fecha os outros. O título mostra o total e quantos itens há, e o app lembra qual estava aberto quando vocês marcam um pagamento. As <b>Atrasadas</b> ficam sempre abertas.</p><ul>
+      ['este-mes', 'Este mês', `<p><b>Quadro de avisos:</b> os avisos vêm em ordem de urgência, com cor e etiqueta: <b style="color:var(--urg)">Urgente</b> (vermelho: conta atrasada, vence hoje ou amanhã), <b style="color:var(--ate)">Atenção</b> (amarelo: vence em poucos dias, dados sem cópia), <b style="color:var(--inf)">Informação</b> (azul: lembretes como os 12 avos) e <b style="color:var(--okc)">Boa notícia</b> (verde). No topo do quadro aparece quantos há de cada tipo, e muitos avisos têm um botão para resolver na hora.</p><p>Mostra o que falta pagar no mês, separado em <b>Atrasadas</b>, <b>A pagar</b> (por grupo) e <b>Entradas</b>.</p><p><b>🏦 Conferir com o banco</b> (de 15 em 15 dias, ou quando bater a dúvida): digite quanto vocês têm hoje somando todas as contas e aplicações (sem limite de cartão ou cheque especial). O app compara com o que ele espera (guardado do mês anterior + o que foi recebido − o que foi pago) e, se não bater, oferece <b>lançar a diferença</b> como gasto ou entrada, ou <b>ajustar o ponto de partida</b> (quando a diferença é antiga e ninguém sabe de onde veio). A última conferência fica anotada logo abaixo do topo.</p><p>Os grupos de <b>A pagar</b> (custos fixos, cada cartão, dívidas…), as <b>Entradas</b> e as <b>Pagas</b> funcionam como sanfona: abrir um fecha os outros. O título mostra o total e quantos itens há, e o app lembra qual estava aberto quando vocês marcam um pagamento. As <b>Atrasadas</b> ficam sempre abertas.</p><ul>
         <li><b>Paguei</b>: registra o valor previsto com a data de hoje. Nas entradas, o botão é <b>Recebi</b>.</li><li><b>Outro valor</b>: quando a conta veio diferente, ou para um <b>pagamento parcial</b> (a conta continua em aberto mostrando quanto falta).</li>
         <li><b>Paguei a fatura</b>: marca todas as compras de um cartão de uma vez.</li><li><b>+ Lançar gasto não previsto</b>: um gasto que não estava no plano (conserto, farmácia…).</li>
         <li><b>Calendário</b>: os vencimentos dia a dia. O botão <b>Lembretes (.ics)</b> gera um arquivo para o Outlook ou o celular avisarem no dia anterior.</li><li>Errou? <b>Desmarcar</b>, ou a seta ↶ (desfazer) no topo.</li></ul>`],
@@ -1169,7 +1219,9 @@
         <p>No mercado, toque em <b>Estou no mercado</b>: aparecem só os itens da lista, grandes, por setor, e cada toque marca o que já foi para o carrinho. No final, <b>Terminei a compra</b> zera o que foi comprado.</p>
         <p><b>Quantidade:</b> além do + e −, dá para <b>digitar</b> a quantidade (ex.: 1250 g de muçarela). No mercado, o ✏️ de cada item ajusta a quantidade e o preço que realmente pagou, e o preço fica guardado para as próximas listas.</p><p><b>Montar no computador e usar no celular:</b> o botão <b>Levar para o celular</b> oferece três jeitos. (1) <b>Arquivo da lista</b>: baixa um arquivo pequeno que funciona sozinho no celular, sem internet. Mande para você mesmo pelo WhatsApp Web (clipe → Documento) ou por e-mail e, no celular, abra com o Chrome. Dá para marcar os itens, ajustar quantidade e preço e, no fim, tocar em <b>Terminei</b> para mandar o resumo da compra de volta pelo WhatsApp. (2) <b>Link</b>: quando o app estiver publicado no GitHub, a lista vai dentro de um link de WhatsApp (nada fica gravado na internet). (3) <b>Texto</b>: mensagem simples, separada por setor. Também dá para imprimir.</p>`],
       ['cotacoes', 'Letreiro de cotações', `<p>Logo abaixo do menu passa um <b>letreiro</b>, correndo da direita para a esquerda, com: <b>Câmbio</b> (dólar comercial e euro, com a variação do dia), <b>Bolsa Brasil</b> (Ibovespa), <b>Bolsa EUA</b> (Nasdaq ou S&P 500), <b>Juros Brasil</b> (Selic, CDI, poupança), <b>Inflação</b> (IPCA 12 meses), <b>Cripto</b> (bitcoin em dólares) e <b>Commodities</b> (petróleo Brent). Cada item mostra o <b>valor</b> e, quando existe, a <b>variação do dia</b> (▲ subiu, ▼ caiu). O app busca em mais de uma fonte: se uma falhar, tenta a outra. Se nenhuma responder, mostra o último valor guardado com a <b>data entre parênteses</b>. Na janela das cotações (botão ⋯), cada item tem também o link <b>ver ao vivo ↗</b>. Ele se atualiza sozinho a cada 30 minutos quando há internet; sem internet, mostra a última cotação guardada e o horário dela.</p><ul><li>Passe o mouse em cima para <b>parar</b>; o botão ⏸ também pausa.</li><li>Clique em qualquer cotação (ou no ⋯) para ver todas com a explicação do que significa cada uma e links para o Banco Central e a B3.</li><li>Na mesma janela dá para <b>esconder</b> ou <b>mostrar</b> o letreiro.</li><li>Se o letreiro estiver parado, confira o botão ❚❚ / ▶ ao lado do horário.</li></ul><p class="small">Só números públicos são buscados na internet: nenhum dado de vocês sai do computador.</p><p><button class="pri" onclick="CF.painelCotacoes()">Abrir as cotações</button></p>`],
-      ['metas', 'Metas e compras grandes', `<p>As contas do ano, as metas e as compras grandes aparecem <b>fechadas, como sanfona</b>: no título já se vê o principal (quanto falta, a porcentagem guardada, o caminho mais barato). Clique para abrir e editar; abrir um fecha os outros do mesmo bloco.</p><p><b>Contas do ano (12 avos).</b> São as contas que chegam uma vez por ano: IPVA, licenciamento, seguro, revisão do carro, IPTU, material escolar, presentes de fim de ano… Para cada uma, informe <b>o mês em que vence</b> e <b>quanto pagou da última vez</b>, mais o aumento esperado (ex.: 5%). Se a conta já estiver lançada na planilha (escolha em <b>Linha da planilha</b>), o app usa esse valor. O app mostra quanto separar por mês até o vencimento, e o total aparece no <b>Este mês</b> como lembrete. Separou o dinheiro? Clique em <b>Separar</b>. Pagou a conta? Clique em <b>Paguei / retirar</b>. Se a conta ainda não está na planilha, o botão <b>Lançar</b> coloca o valor estimado no mês certo, para o plano já contar com ela. Se venderem o carro, é só excluir IPVA, seguro e manutenção daqui.</p>
+      ['metas', 'Metas e compras grandes', `<p><b>Plano da sobra.</b> Diz para onde vai o dinheiro que sobra no mês (depois das contas e, se houver, das dívidas): <b>1º reserva de emergência</b> → <b>as metas</b>, na ordem da lista (▲▼ para mudar) → <b>investimentos de longo prazo</b> (o que passar das metas). As contas do ano (12 avos) saem antes. A tabela mostra quanto vai para cada uma neste mês e quando cada meta completa; depois dos meses da planilha, a data é <i>estimada</i> pela média das últimas sobras.</p>
+        <ul><li>Em cada meta, <b>No máximo por mês</b> (opcional) limita quanto ela recebe; o resto segue para a próxima. Útil para ir juntando para duas coisas ao mesmo tempo.</li><li><b>Separar o de [mês]</b> (também no aviso do Este mês): quando separarem o dinheiro de verdade, confirmem os valores e o app registra em cada meta. O que já foi separado no mês não é pedido de novo.</li><li>Prefere organizar sozinho? <b>Desligar</b> no canto do quadro; aí vale o "Guardo por mês" de cada meta.</li><li>São sugestões de organização, não recomendação de investimento: a reserva costuma ficar onde dá para resgatar a qualquer dia; para o longo prazo, vale conversar com o banco ou um especialista.</li></ul>
+<p>As contas do ano, as metas e as compras grandes aparecem <b>fechadas, como sanfona</b>: no título já se vê o principal (quanto falta, a porcentagem guardada, o caminho mais barato). Clique para abrir e editar; abrir um fecha os outros do mesmo bloco.</p><p><b>Contas do ano (12 avos).</b> São as contas que chegam uma vez por ano: IPVA, licenciamento, seguro, revisão do carro, IPTU, material escolar, presentes de fim de ano… Para cada uma, informe <b>o mês em que vence</b> e <b>quanto pagou da última vez</b>, mais o aumento esperado (ex.: 5%). Se a conta já estiver lançada na planilha (escolha em <b>Linha da planilha</b>), o app usa esse valor. O app mostra quanto separar por mês até o vencimento, e o total aparece no <b>Este mês</b> como lembrete. Separou o dinheiro? Clique em <b>Separar</b>. Pagou a conta? Clique em <b>Paguei / retirar</b>. Se a conta ainda não está na planilha, o botão <b>Lançar</b> coloca o valor estimado no mês certo, para o plano já contar com ela. Se venderem o carro, é só excluir IPVA, seguro e manutenção daqui.</p>
         <p><b>Metas com dinheiro separado.</b> Cada meta (reserva de emergência, viagem, investimento…) tem o próprio saldo. Quando vocês separarem dinheiro de verdade (numa poupança, CDB, Tesouro, caixinha do banco), clique em <b>Guardar</b> e informe o valor; quando usarem, clique em <b>Retirar</b>. O app não mexe na conta do banco, só anota. O botão <b>Histórico</b> mostra cada entrada e saída, e dá para apagar um registro errado.</p>
         <p>Em <b>Guardo por mês</b> e <b>Rende</b>, o app calcula em que mês a meta fica completa. "Rende" é o rendimento <b>já sem o imposto</b>: aplicações seguras ligadas ao CDI rendem hoje por volta de 11% a 12% ao ano líquido; a poupança rende menos (cerca de 6% a 8%).</p>
         <p><b>Compras grandes (imóvel, terreno, carro novo).</b> Clique em <b>+ Planejar uma compra grande</b>, escolha o tipo (o app já preenche taxas típicas) e informe o preço de hoje, quanto já têm e quanto conseguem guardar por mês. Aparecem três caminhos lado a lado:</p>
@@ -1353,7 +1405,7 @@
    </tbody></table></div></div>`;
     $('#v-quitacao').innerHTML = `<div class="hero"><div style="flex:1"><span class="tag">${ordem.length ? 'Ordem: ' + ordem.map((x, i) => (i + 1) + 'º ' + x).join(' · ') : 'Nenhuma dívida cadastrada'}</span>
    <h1 style="margin-top:12px">${!ordem.length ? 'Nenhuma dívida na fila <span class="pos">✓</span>' : R.fimNeg ? 'Todas as dívidas quitadas em <span class="pos">' + ml(R.fimNeg) + '</span>' : R.quit ? esc(NF()) + ' quitado em <span class="azul">' + ml(R.quit) + '</span>' : 'Faltam ' + f0(R.Bfim) + ' (' + esc(nf()) + ')'}</h1>
-   <p style="margin:8px 0 0">${!ordem.length ? 'A sobra de cada mês vai para a reserva e as metas. Se tiverem dívidas, cadastrem aqui embaixo ou na aba Dívidas' : (+c.pct === 100 ? 'Até lá, toda a sobra' : 'Até lá, ' + c.pct + '% da sobra') + ' vai para a dívida da vez, na ordem acima' + (R.fimNeg ? '; depois, para a reserva e as metas' : '')}${c.auto ? '' : ' (no ' + esc(nf()) + ', vale o valor que você digita na aba Meses)'}.${S.reservaPrimeiro ? ' Antes, mantemos ' + f0(S.reserva) + ' guardados.' : ''}</p></div></div>
+   <p style="margin:8px 0 0">${!ordem.length ? 'A sobra de cada mês segue o <b>Plano da sobra</b> (aba Metas): reserva, metas e investimentos. Se tiverem dívidas, cadastrem aqui embaixo ou na aba Dívidas' : (+c.pct === 100 ? 'Até lá, toda a sobra' : 'Até lá, ' + c.pct + '% da sobra') + ' vai para a dívida da vez, na ordem acima' + (R.fimNeg ? '; depois, segue o Plano da sobra (aba Metas)' : '')}${c.auto ? '' : ' (no ' + esc(nf()) + ', vale o valor que você digita na aba Meses)'}.${S.reservaPrimeiro ? ' Antes, mantemos ' + f0(S.reserva) + ' guardados.' : ''}</p></div></div>
   <div class="card sec">${trilha()}</div>
   <div class="kpis">
    ${tCar ? `<div class="kpi k-div"><span>${esc(NF())} quitado</span><b>${R.quit ? ml(R.quit) : '—'}</b><small>venda estimada: ${f0(preco)}</small></div>` : ''}
@@ -1566,7 +1618,10 @@
   /* ---------- CONTAS DO ANO (12 avos) ---------- */
   const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const SUG_ANUAIS = ['IPVA', 'Licenciamento', 'Seguro do carro', 'Revisão / manutenção do carro', 'Pneus', 'IPTU', 'Seguro da casa', 'Material escolar', 'Presentes de fim de ano', 'Anuidade', 'Plano funerário', 'Dentista / óculos'];
-  const contasAno = () => (S.anuais || []).map(x => ({ x, c: CF.contaDoAno(S, x, H.ym, S.months.includes(H.ativa) ? H.ativa : S.months[0]) }));
+  // sobra do mês antes dos adiantamentos de dívida (a conta do ano lançada na planilha já está descontada dela)
+  const folgaMes = ym => R && S.months.includes(ym) && R.saldo && ym in R.saldo ? R.saldo[ym] + (R.car[ym] ? R.car[ym].amo : 0) + (R.cons[ym] ? R.cons[ym].amo : 0) + (R.neg[ym] ? R.neg[ym].tot : 0) : null;
+  const contaAno = x => CF.contaDoAno(S, x, H.ym, S.months.includes(H.ativa) ? H.ativa : S.months[0], folgaMes);
+  const contasAno = () => (S.anuais || []).map(x => ({ x, c: contaAno(x) }));
   function htmlAnuais() {
     const L = contasAno(), tot = L.reduce((a, { c }) => a + (c.porMes || 0), 0), sep = L.reduce((a, { c }) => a + c.saldo, 0);
     const linhas = S.groups.filter(g => g.tipo === 'out' && !g.cartao).flatMap(g => g.lines.filter(l => !l.car).map(l => [l.id, g.n + ' · ' + l.n]));
@@ -1574,8 +1629,8 @@
       <p class="mute" style="margin:4px 0 0">IPVA, seguro, IPTU, material escolar… Contas que chegam uma vez por ano. Separando um pouco todo mês, não pesa na hora de pagar.</p>
       <div class="card sec anu-top"><div><span class="mute">Separar este mês</span><b class="num">${f(tot)}</b></div><div><span class="mute">Já separado</span><b class="num">${f(sep)}</b></div><button class="pri" id="anadd">+ Conta do ano</button></div>
       ${L.length ? `<div class="anu">${L.map(({ x, c }) => {
-        const pct = c.est ? Math.min(100, (c.saldo + (c.jaNoMes || 0)) / c.est * 100) : 0, pronto = c.est > 0 && !c.semMes && c.falta <= 0.005;
-        return `<details class="card anu-i sf" data-sf="an:${x.id}"><summary class="sf-s"><span class="sf-t"><b>${esc(x.n)}</b><small>${c.semMes ? 'falta escolher o mês' : 'vence em ' + MESES_LONGOS[x.mes - 1] + ' · estimado ' + f0(c.est) + ' · separado ' + f0(c.saldo)}</small><span class="bar fina"><i style="width:${pct}%"></i></span></span><span class="sf-v">${pronto ? '<b class="pos">✓ pronto</b>' : c.semMes ? '' : `<b>${f(c.porMes)}</b><small>por mês</small>`}</span><i class="chev" aria-hidden="true"></i></summary>
+        const cob = (c.cobertas || []).reduce((a, p) => a + p.v, 0), pct = c.est ? Math.min(100, (c.saldo + (c.jaNoMes || 0) + cob) / c.est * 100) : 0, pronto = c.est > 0 && !c.semMes && c.falta <= 0.005;
+        return `<details class="card anu-i sf" data-sf="an:${x.id}"><summary class="sf-s"><span class="sf-t"><b>${esc(x.n)}</b><small>${c.semMes ? 'falta escolher o mês' : 'vence em ' + MESES_LONGOS[x.mes - 1] + ' · estimado ' + f0(c.est) + ' · separado ' + f0(c.saldo)}</small><span class="bar fina"><i style="width:${pct}%"></i></span></span><span class="sf-v">${pronto ? (cob && !c.saldo ? '<b class="pos">✓ o mês paga</b>' : '<b class="pos">✓ pronto</b>') : c.semMes ? '' : `<b>${f(c.porMes)}</b><small>por mês</small>`}</span><i class="chev" aria-hidden="true"></i></summary>
           <div class="row" style="justify-content:space-between;margin-top:6px"><label class="nome-i">Nome<input type="text" data-ann="${x.id}" value="${esc(x.n)}" aria-label="Nome da conta" list="sug-anu"></label><button class="lixo" data-anx="${x.id}" aria-label="Excluir ${esc(x.n)}">${ICON.lixo}</button></div>
           <div class="form an-f"><label>Vence em<select data-anm="${x.id}"><option value="">escolha…</option>${MESES_LONGOS.map((n, i) => `<option value="${i + 1}" ${x.mes === i + 1 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <label>Paguei da última vez (R$)<input type="text" class="in" data-anu="${x.id}" inputmode="decimal" value="${x.ultimo ? NUM.format(x.ultimo) : ''}" placeholder="0,00"></label>
@@ -1583,7 +1638,8 @@
           <label>Linha da planilha<select data-anl="${x.id}"><option value="">nenhuma</option>${linhas.map(([id, n]) => `<option value="${id}" ${id === x.linha ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
           ${c.semMes ? '<p class="small">Escolha o mês em que vence para calcular.</p>' : `<p class="anu-r">Vence em <b>${MESES_LONGOS[x.mes - 1]} de ${c.real.slice(0, 4)}</b> · estimado <b>${f(c.est)}</b> <small class="mute">(${c.base === 'planilha' ? 'valor que está na planilha' : x.ultimo ? 'último valor + ' + String(x.reaj || 0).replace('.', ',') + '%' : 'informe o último valor pago'})</small></p>
           <div class="bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-          <p class="small" style="margin:6px 0">${pronto ? '<b class="pos">✓ Dinheiro já separado.</b>' : `Separado <b>${f(c.saldo)}</b>. Separe <b>${f(c.porMes)} por mês</b> até ${ml(c.parcelas.filter(p => p.ym > (S.months.includes(H.ativa) ? H.ativa : S.months[0])).slice(-1).map(p => p.ym)[0] || c.cv)}.`}${c.jaNoMes ? ` <span class="mute">(${f(c.jaNoMes)} já estão nas contas deste mês e não entram aqui)</span>` : ''} <span class="mute">(1/12 = ${f(c.ideal)})</span></p>
+          ${c.cobertas && c.cobertas.length ? `<p class="small" style="margin:6px 0">✓ ${c.cobertas.map(p => ml(p.ym) + ': ' + f(p.v)).join(', ')} já ${c.cobertas.length > 1 ? 'estão' : 'está'} na planilha e o próprio mês paga (sobra dinheiro nele). Não precisa separar antes.</p>` : ''}
+          <p class="small" style="margin:6px 0">${pronto ? (c.cobertas && c.cobertas.length && !c.saldo ? '<b class="pos">✓ Nada a separar agora.</b>' : '<b class="pos">✓ Dinheiro já separado.</b>') : `Separado <b>${f(c.saldo)}</b>. Separe <b>${f(c.porMes)} por mês</b> até ${ml(c.parcelas.filter(p => p.ym > (S.months.includes(H.ativa) ? H.ativa : S.months[0])).slice(-1).map(p => p.ym)[0] || c.cv)}.`}${c.jaNoMes ? ` <span class="mute">(${f(c.jaNoMes)} já estão nas contas deste mês e não entram aqui)</span>` : ''} <span class="mute">(1/12 = ${f(c.ideal)})</span></p>
           ${c.est && !c.naPlanilha ? `<p class="small av">Essa conta ainda <b>não está na planilha</b> em ${ml(c.cv)}. <button class="lnk" data-anp="${x.id}">Lançar ${f(c.est)} em ${ml(c.cv)}</button> para o plano já contar com ela.</p>` : ''}`}
           <div class="row" style="margin-top:8px"><button class="pri" data-eg="${x.id}">Separar</button><button data-er="${x.id}">Paguei / retirar</button>${(S.envelopes[x.id] || []).length ? `<button class="lnk" data-eh="${x.id}">Histórico (${S.envelopes[x.id].length})</button>` : ''}</div></details>`;
       }).join('')}</div>` : '<div class="card sec"><p class="mute">Nenhuma conta do ano. Clique em <b>+ Conta do ano</b>.</p></div>'}
@@ -1598,7 +1654,7 @@
     upd('data-anl', e => ({ linha: e.value || null }));
     const add = $('#anadd'); if (add) add.onclick = () => commit(s => { s.anuais.push({ id: uid(), n: 'Nova conta do ano', mes: null, ultimo: 0, reaj: 5, linha: null }); });
     $$('[data-anx]').forEach(b => b.onclick = () => { const x = S.anuais.find(a => a.id === b.dataset.anx), sal = saldoEnv(x.id); confirma('Excluir "' + x.n + '" das contas do ano?', (sal ? 'Ela tem ' + f(sal) + ' separados (o registro some; o dinheiro de verdade continua onde está). ' : '') + 'A linha da planilha não é apagada.', 'Excluir', () => commit(s => { s.anuais = s.anuais.filter(a => a.id !== x.id); delete s.envelopes[x.id]; }, 'Conta do ano excluída: ' + x.n)); });
-    $$('[data-anp]').forEach(b => b.onclick = () => { const x = S.anuais.find(a => a.id === b.dataset.anp), c = CF.contaDoAno(S, x, H.ym, S.months.includes(H.ativa) ? H.ativa : S.months[0]);
+    $$('[data-anp]').forEach(b => b.onclick = () => { const x = S.anuais.find(a => a.id === b.dataset.anp), c = contaAno(x);
       if (!S.months.includes(c.cv)) { toast(ml(c.cv) + ' ainda não está na planilha. Acrescente o mês em Meses.'); return; }
       commit(s => { let l = null; for (const g of s.groups) for (const k of g.lines) if (k.id === x.linha) l = k;
         if (!l) { let g = s.groups.find(g => g.id === 'anuais'); if (!g) { g = { id: 'anuais', n: 'Contas do ano', tipo: 'out', lines: [] }; s.groups.push(g); } l = { id: uid(), n: x.n, v: {}, d: null, cat: x.cat || CF.sugerirCategoria(x.n) }; g.lines.push(l); s.anuais.find(a => a.id === x.id).linha = l.id; }
@@ -1712,6 +1768,46 @@
     let alvo = sfAberto[grupo]; if (alvo === undefined || (alvo !== null && !ds.some(d => d.dataset.sf === alvo))) alvo = padrao === undefined ? null : padrao;
     ds.forEach(d => { d.open = d.dataset.sf === alvo; d.addEventListener('toggle', () => { if (d.open) { sfAberto[grupo] = d.dataset.sf; ds.forEach(o => { if (o !== d) o.open = false; }); } else if (sfAberto[grupo] === d.dataset.sf) sfAberto[grupo] = null; }); });
   }
+  /* ---------- PLANO DA SOBRA ---------- */
+  function calcPlano() {
+    const M = S.months, A = M.includes(H.ativa) ? H.ativa : M[0], idx = M.indexOf(A);
+    const lista = [Object.assign({ id: '_res', n: 'Reserva de emergência', alvo: +S.reserva || 0, fixa: 1 }, S.reservaCfg || {}), ...S.metas];
+    // a sobra de cada mês, menos o que precisa ser separado para as contas do ano (12 avos)
+    const anu = (S.anuais || []).map(x => CF.contaDoAno(S, x, H.ym, A, folgaMes)).filter(c => !c.semMes && c.porMes > 0);
+    // o que vai para o "fundo" dos acordos (negativados) não é sobra livre; quando a fila acaba, o fundo volta a ser livre
+    const dFundo = ym => { const k = M.indexOf(ym); return (R.fundo[ym] || 0) - (k > 0 ? R.fundo[M[k - 1]] || 0 : 0); };
+    const sobras = M.slice(idx).map(ym => ({ ym, v: Math.max(0, R.saldo[ym] - dFundo(ym)) - anu.filter(c => c.parcelas.some(p => p.ym >= ym)).reduce((a, c) => a + c.porMes, 0) }));
+    const jaA = Object.values(S.envelopes || {}).flat().filter(e => e.obs === 'Plano da sobra ' + ml(A)).reduce((a, e) => a + e.v, 0);
+    if (sobras.length) sobras[0].v = Math.max(0, sobras[0].v - jaA);
+    const p = CF.planoSobra(lista.map(m => ({ id: m.id, n: m.n, alvo: +m.alvo || 0, saldo: saldoEnv(m.id), rend: m.rend != null ? +m.rend : 11, limite: +m.aporte || 0 })), sobras);
+    p.A = A; p.jaA = jaA; p.lista = lista; p.inicio = (sobras.find(x => x.v > 0.5) || {}).ym || null; p.anuMes = anu.reduce((a, c) => a + c.porMes, 0);
+    p.esteMes = p.metas.filter(m => m.porMes[A]).map(m => ({ id: m.id, n: m.n, v: m.porMes[A] })).concat(p.invest.porMes[A] ? [{ id: '_inv', n: 'Investimentos de longo prazo', v: p.invest.porMes[A] }] : []);
+    return p;
+  }
+  function htmlPlano(p) {
+    if (S.planoOff) return `<section class="card sec plano"><div class="row" style="justify-content:space-between"><h2>Plano da sobra</h2><button id="pl-on">Ligar o plano</button></div><p class="small mute">Desligado: a sobra só se acumula em "Guardado".</p></section>`;
+    const A = p.A, quando = m => m.conclui === 'já' ? '<b class="pos">✓ completa</b>' : m.conclui ? mlLongo(m.conclui) + (m.estimado ? ' <small class="mute">(estimado)</small>' : '') : !(m.alvo > 0) ? '<small class="mute">sem valor de meta</small>' : '<small class="mute">depois de 10 anos</small>';
+    const inv = saldoEnv('_inv'), tot = p.esteMes.reduce((a, x) => a + x.v, 0);
+    return `<section class="card sec plano"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>Plano da sobra</h2><p class="small" style="margin:4px 0 0">O que sobra a cada mês${S.dividas.length || (S.car.tem !== false) || (S.cons.tem !== false) ? ', depois das dívidas,' : ''} vai, nesta ordem: <b>1º reserva de emergência</b> → <b>as metas</b> (na ordem da lista; ▲▼ para mudar) → <b>investimentos de longo prazo</b>.${p.anuMes ? ' As contas do ano (12 avos) já saem antes: ' + f(p.anuMes) + ' por mês.' : ''}</p></div><button class="lnk" id="pl-off">Desligar</button></div>
+      ${!p.inicio ? `<div class="av">${ICON.info}<span>Nos meses da planilha não sobra dinheiro: por enquanto, tudo vai para as contas e as dívidas. Quando sobrar, o plano começa sozinho.</span></div>` : p.somaLimites > p.media + 0.5 && p.media > 0 ? `<div class="av">${ICON.alerta}<span>Os limites por mês das metas somam ${f(p.somaLimites)}, mais do que a sobra média (${f(p.media)}). As últimas da lista vão demorar mais.</span></div>` : ''}
+      <div class="scroll"><table class="tbl plano-t"><thead><tr><th scope="col">Ordem</th><th scope="col">Para onde</th><th scope="col">Falta</th><th scope="col">${esc(nomeMes(A))}</th><th scope="col">Completa em</th></tr></thead><tbody>
+      ${p.metas.map((m, i) => { const l = p.lista[i], falta = Math.max(0, (+l.alvo || 0) - saldoEnv(l.id)); return `<tr><td>${i + 1}º</td><th scope="row">${esc(m.n)}${+l.aporte ? `<br><small class="mute">no máximo ${f0(+l.aporte)}/mês</small>` : ''}</th><td>${falta ? f(falta) : '—'}</td><td><b>${m.porMes[A] ? f(m.porMes[A]) : '—'}</b></td><td>${quando(m)}</td></tr>`; }).join('')}
+      <tr class="inv"><td>${p.metas.length + 1}º</td><th scope="row">Investimentos de longo prazo<br><small class="mute">${inv ? 'separado: ' + f(inv) + ' · ' : ''}o que passar das metas</small></th><td>—</td><td><b>${p.invest.porMes[A] ? f(p.invest.porMes[A]) : '—'}</b></td><td>${p.invest.total ? '<small>' + f0(p.invest.total) + ' até ' + ml(S.months[S.months.length - 1]) + '</small>' : '—'}</td></tr></tbody></table></div>
+      ${p.jaA ? `<p class="small pos" style="margin:10px 0 0">✓ ${f(p.jaA)} já separados em ${esc(nomeMes(A))} pelo plano.</p>` : ''}${tot ? `<div class="row" style="margin-top:12px"><button class="pri" data-pl-separar="1">Separar ${p.jaA ? 'o restante' : 'o'} de ${esc(nomeMes(A))} (${f(tot)})</button><span class="small mute">Registra nas metas o dinheiro que vocês separarem de verdade.</span></div>` : ''}
+      <p class="small mute" style="margin-top:10px">Para cada meta, "no máximo por mês" (dentro dela) limita quanto ela recebe; o resto segue para a próxima. A reserva fica numa aplicação que dá para resgatar a qualquer dia (Tesouro Selic, CDB de liquidez diária). Para os investimentos de longo prazo vale conversar com o banco ou um especialista. São sugestões de organização, não recomendação de investimento.</p></section>`;
+  }
+  function separarPlano() {
+    const p = calcPlano(); if (!p.esteMes.length) return toast('Não há sobra prevista neste mês.');
+    modal('Separar o dinheiro de ' + nomeMes(p.A), `<p>Marque o que vocês separaram de verdade (numa poupança, CDB, Tesouro, caixinha…). Dá para mudar o valor.</p><ul class="list sep-l">${p.esteMes.map((x, i) => `<li><label class="chk"><input type="checkbox" data-sp="${i}" checked><span>${esc(x.n)}</span></label><input type="text" class="in" data-spv="${i}" inputmode="decimal" value="${NUM.format(x.v)}" aria-label="Valor para ${esc(x.n)}"></li>`).join('')}</ul>`,
+      [{ t: 'Cancelar' }, { t: 'Registrar', c: 'pri', fn: o => { const it = []; for (const [i, x] of p.esteMes.entries()) { if (!o.querySelector('[data-sp="' + i + '"]').checked) continue; const v = CF.lerNumero(o.querySelector('[data-spv="' + i + '"]').value); if (!v.ok || v.valor < 0) { toast('Confira o valor de ' + x.n + '.'); return false; } if (v.valor > 0) it.push([x, v.valor]); }
+        if (!it.length) return; commit(s => { it.forEach(([x, v]) => (s.envelopes[x.id] = s.envelopes[x.id] || []).push({ v, d: CF.hojeISO(), obs: 'Plano da sobra ' + ml(p.A) })); }, 'Plano da sobra: ' + it.map(([x, v]) => x.n + ' ' + f(v)).join(', ')); } }]);
+  }
+  function alertaPlano(ym) {
+    if (S.planoOff || ym !== H.ativa) return [];
+    const p = calcPlano(), tot = p.esteMes.reduce((a, x) => a + x.v, 0); if (!tot) return [];
+    return [{ n: 'inf', ic: 'info', t: `<b>Plano da sobra:</b> se sobrar o previsto, separe ${p.esteMes.map(x => esc(x.n) + ' <b>' + f(x.v) + '</b>').join(', ')}.`, b: ['Separar agora', 'plano'] }];
+  }
+
   /* ---------- METAS: dinheiro separado (envelopes) + planejador de compra grande ---------- */
   const TIPOS_COMPRA = {
     imovel: { n: 'Imóvel (casa ou apartamento)', valoriza: 4.5, entrada: 20, juros: 12, prazo: 360, sistema: 'sac' },
@@ -1731,19 +1827,20 @@
     const M = S.months, fim = M[M.length - 1], ini = R.fimNeg, A = M.includes(H.ativa) ? H.ativa : M[0];
     const sobraDepois = ini ? Math.max(0, R.saldo[fim]) : 0;
     const lista = [Object.assign({ id: '_res', n: 'Reserva de emergência', alvo: +S.reserva || 0, fixa: 1 }, S.reservaCfg || {}), ...S.metas];
-    const totalSep = lista.reduce((a, m) => a + saldoEnv(m.id), 0);
+    const totalSep = lista.reduce((a, m) => a + saldoEnv(m.id), 0) + saldoEnv('_inv'), plano = calcPlano(), pm = id => plano.metas.find(x => x.id === id);
     $('#v-metas').innerHTML = `<div class="hero"><div style="flex:1"><span class="tag">Depois das dívidas</span>
       <h1 style="margin-top:12px">${ini ? 'A partir de <span class="pos">' + ml(nextYm(ini)) + '</span> sobram cerca de ' + f0(sobraDepois) + ' por mês para os planos' : 'Primeiro as dívidas; depois, os planos'}</h1>
       <p style="margin:8px 0 0">Separado nas metas hoje: <b class="num">${f(totalSep)}</b>. Cada meta tem o <b>próprio dinheiro</b>: use <b>Guardar</b> quando separar um valor de verdade (numa poupança, CDB, Tesouro…) e <b>Retirar</b> quando usar.</p></div>
       <div class="col"><button class="pri" id="madd">+ Meta</button><button id="cadd">+ Planejar uma compra grande</button></div></div>
+     ${htmlPlano(plano)}
      ${htmlAnuais()}
      <section class="sec"><h2>Metas</h2><div class="grid g2" style="margin-top:12px">${lista.map((m, i) => {
-       const s = saldoEnv(m.id), alvo = +m.alvo || 0, pct = alvo ? Math.min(100, s / alvo * 100) : 0, ap = +m.aporte || 0, rd = m.rend != null ? +m.rend : 11, t = quandoCompleta(alvo, s, ap, rd);
-       return `<details class="card meta sf" data-sf="mt:${m.id}"><summary class="sf-s"><span class="sf-t"><b>${esc(m.n)}</b><small>${f0(s)} de ${f0(alvo)}${s >= alvo && alvo ? ' · ✓ completa' : t ? ' · completa em ' + mlLongo(somaMeses(A, t)) : ''}</small><span class="bar fina"><i style="width:${pct}%"></i></span></span><span class="sf-v"><b>${Math.round(pct)}%</b><small>guardado</small></span><i class="chev" aria-hidden="true"></i></summary>
+       const s = saldoEnv(m.id), alvo = +m.alvo || 0, pct = alvo ? Math.min(100, s / alvo * 100) : 0, ap = +m.aporte || 0, rd = m.rend != null ? +m.rend : 11, pp = !S.planoOff && pm(m.id), t = pp ? null : quandoCompleta(alvo, s, ap, rd), concl = pp ? (pp.conclui && pp.conclui !== 'já' ? pp.conclui : null) : (t ? somaMeses(A, t) : null);
+       return `<details class="card meta sf" data-sf="mt:${m.id}"><summary class="sf-s"><span class="sf-t"><b>${esc(m.n)}</b><small>${f0(s)} de ${f0(alvo)}${s >= alvo && alvo ? ' · ✓ completa' : concl ? ' · completa em ' + mlLongo(concl) : ''}</small><span class="bar fina"><i style="width:${pct}%"></i></span></span><span class="sf-v"><b>${Math.round(pct)}%</b><small>guardado</small></span><i class="chev" aria-hidden="true"></i></summary>
         <div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:6px">${m.fixa ? '<span></span>' : `<label class="nome-i">Nome<input type="text" data-mn="${m.id}" value="${esc(m.n)}" aria-label="Nome da meta"></label>`}${m.fixa ? '' : `<span class="row" style="gap:2px"><button class="lnk" data-mu="${i - 1}" ${i > 1 ? '' : 'disabled'} aria-label="Subir">▲</button><button class="lnk" data-md="${i - 1}" ${i < lista.length - 1 ? '' : 'disabled'} aria-label="Descer">▼</button><button class="lixo" data-mx="${m.id}" aria-label="Excluir ${esc(m.n)}">${ICON.lixo}</button></span>`}</div>
         <p class="big-n" style="margin:8px 0"><b>${f(s)}</b> de ${f(alvo)}</p><div class="bar big" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-        <p class="small" style="margin:8px 0">${s >= alvo && alvo ? '<b class="pos">✓ Meta completa!</b>' : t ? 'Guardando ' + f0(ap) + '/mês, completa em <b>' + mlLongo(somaMeses(A, t)) + '</b> (' + anosMeses(t) + ')' : 'Informe quanto vai guardar por mês para ver quando completa.'}</p>
-        <div class="form fm"><label>Valor da meta<input type="text" class="in" ${m.fixa ? 'data-res="1"' : `data-ma="${m.id}"`} inputmode="decimal" value="${NUM.format(alvo)}"></label><label>Guardo por mês<input type="text" class="in" data-map="${m.id}" inputmode="decimal" value="${ap ? NUM.format(ap) : ''}" placeholder="0,00"></label><label>Rende (% ao ano)<input type="text" class="in" data-mrd="${m.id}" inputmode="decimal" value="${String(rd).replace('.', ',')}"></label></div>
+        <p class="small" style="margin:8px 0">${s >= alvo && alvo ? '<b class="pos">✓ Meta completa!</b>' : concl ? (pp ? 'Pelo Plano da sobra' : 'Guardando ' + f0(ap) + '/mês') + ', completa em <b>' + mlLongo(concl) + '</b>' + (pp ? (pp.estimado ? ' (estimado)' : '') : ' (' + anosMeses(t) + ')') : pp ? (alvo ? 'Pelo Plano da sobra, ainda não completa nos próximos 10 anos.' : 'Informe o valor da meta.') : 'Informe quanto vai guardar por mês para ver quando completa.'}</p>
+        <div class="form fm"><label>Valor da meta<input type="text" class="in" ${m.fixa ? 'data-res="1"' : `data-ma="${m.id}"`} inputmode="decimal" value="${NUM.format(alvo)}"></label><label>${S.planoOff ? 'Guardo por mês' : 'No máximo por mês (opcional)'}<input type="text" class="in" data-map="${m.id}" inputmode="decimal" value="${ap ? NUM.format(ap) : ''}" placeholder="${S.planoOff ? '0,00' : 'sem limite'}"></label><label>Rende (% ao ano)<input type="text" class="in" data-mrd="${m.id}" inputmode="decimal" value="${String(rd).replace('.', ',')}"></label></div>
         <div class="row" style="margin-top:10px"><button class="pri" data-eg="${m.id}">Guardar</button><button data-er="${m.id}">Retirar</button>${(S.envelopes[m.id] || []).length ? `<button class="lnk" data-eh="${m.id}">Histórico (${S.envelopes[m.id].length})</button>` : ''}</div></details>`;
      }).join('')}</div>
      <p class="small mute">"Rende" é o rendimento líquido (já tirado o imposto) de onde o dinheiro está guardado. Com a Selic em 13,75% ao ano (nov/2026), aplicações seguras como Tesouro Selic ou CDB de 100% do CDI rendem por volta de 11% a 12% ao ano depois do imposto. A poupança rende menos.</p></section>
@@ -1770,6 +1867,9 @@
     // compras
     $('#cadd').onclick = () => { const t = TIPOS_COMPRA.imovel; commit(s => { s.compras.push({ id: uid(), n: 'Nova compra', tipo: 'imovel', preco: 300000, guardado: 0, aporte: Math.round(sobraDepois / 100) * 100 || 1000, rend: 11, valoriza: t.valoriza, entrada: t.entrada, juros: t.juros, prazo: t.prazo, sistema: t.sistema, aluguel: 0, ini: ini ? nextYm(ini) : A }); }); };
     sanfona('an', null); sanfona('mt', null); sanfona('cp', S.compras.length === 1 ? 'cp:' + S.compras[0].id : null);
+    if ($('#pl-off')) $('#pl-off').onclick = () => commit(s => { s.planoOff = true; }, 'Plano da sobra desligado');
+    if ($('#pl-on')) $('#pl-on').onclick = () => commit(s => { delete s.planoOff; }, 'Plano da sobra ligado');
+    $$('[data-pl-separar]').forEach(b => b.onclick = separarPlano);
     ligarCompras(); ligarAnuais();
   }
   const planoDe = c => CF.planejarCompra(Object.assign({}, c, { aluguel: c.tipo === 'imovel' ? c.aluguel : 0 }));
