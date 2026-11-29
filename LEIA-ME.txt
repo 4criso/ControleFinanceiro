@@ -1,0 +1,35 @@
+﻿CONTROLE FINANCEIRO DA FAMÍLIA
+==============================
+
+Um controle financeiro que funciona no navegador, sem cadastro e sem
+mensalidade. Os seus dados ficam SÓ no seu computador ou celular e podem
+ser protegidos com PIN ou senha (criptografados).
+
+USAR NO COMPUTADOR (sem internet)
+1. Descompacte esta pasta em Documentos.
+2. Dê dois cliques em "CRIAR ATALHO NA AREA DE TRABALHO.bat".
+3. Abra pelo ícone. Na primeira vez, o assistente pergunta os nomes,
+   a renda, as contas e os cartões, e monta tudo. No fim, crie um PIN.
+4. Dúvidas: botão amarelo "Manual" no topo.
+
+USAR PELO ENDEREÇO NA INTERNET (computador e celular)
+- Se alguém publicou o app no GitHub Pages, é só abrir o endereço.
+- No celular: menu do navegador > "Adicionar à tela inicial".
+- Mesmo abrindo pela internet, os seus números NÃO vão para lugar nenhum:
+  ficam guardados no próprio aparelho, embaralhados pelo seu PIN.
+  Cada pessoa vê só os dela. Nem quem publicou o app vê.
+
+IMPORTANTE
+- Anote o CÓDIGO DE RECUPERAÇÃO que aparece ao criar o PIN.
+- Faça backup de vez em quando (botão Backup e segurança). O backup sai
+  protegido com o mesmo PIN.
+- Os dados de um aparelho não aparecem no outro sozinhos. Para levar,
+  use Backup > Baixar backup e, no outro aparelho, Backup > Restaurar.
+- Cada navegador tem a sua própria "gaveta": dados do Edge não aparecem no
+  Chrome. Use sempre o mesmo navegador (o atalho abre no Edge).
+- Lista do mercado no celular: aba Mercado > "Levar para o celular".
+
+O QUE O APP BUSCA NA INTERNET
+- Só as cotações do letreiro (dólar, euro, bolsas, Selic, CDI, inflação,
+  bitcoin, petróleo), em fontes públicas. Nenhum dado seu é enviado.
+- Sem internet tudo funciona; o letreiro mostra os últimos valores guardados.

@@ -1,0 +1,197 @@
+/* Controle Financeiro — núcleo (sem tela): formatação, datas, digitação, validação e migração dos dados.
+   Scripts clássicos (funcionam em file://). Tudo fica dentro do objeto global CF. */
+window.CF = window.CF || {};
+(function (CF) {
+  'use strict';
+  const VERSAO = 12;
+  /* categorias padrão (dá para renomear e criar outras na tela Visão geral) */
+  const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['utilidades', 'Casa e utilidades'], ['educacao', 'Educação'], ['assinaturas', 'Assinaturas'], ['lazer', 'Lazer'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
+  const REGRAS_CAT = [[/condom|aluguel|iptu/i, 'moradia'], [/luz|energia|internet|iptv|celular|água|agua|g[aá]s\b|telefone/i, 'casa'], [/mercado|supermerc|padaria|a[cç]ougue|feira/i, 'mercado'], [/drogaria|farm[aá]cia|m[eé]dic|exame|dentista|sa[uú]de/i, 'saude'], [/ipva|seguro|manuten|licenc|combust|uber|[oô]nibus|estaciona|carro|car\b/i, 'carro'], [/vestido|t[eê]nis|roupa|c&a|renner|riachuelo|sapato/i, 'roupas'], [/climatiz|liquidific|armarinho|geladeira|m[oó]vel|utens/i, 'utilidades'], [/p[oó]s-gradua|curso|faculdade|escola|livro/i, 'educacao'], [/netflix|spotify|prime|disney|globoplay|youtube|assinatura/i, 'assinaturas'], [/xbox|jogo|cinema|viagem|restaurante|lazer|bar\b/i, 'lazer'], [/consignado|acordo|negativad|financiamento|parcela do carro|amortiza/i, 'dividas']];
+  const sugerirCategoria = nome => { for (const [re, c] of REGRAS_CAT) if (re.test(nome)) return c; return 'outros'; };
+
+  /* ---------- texto e números ---------- */
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const BR0 = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const NUM = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fixo = n => Math.round((+n || 0) * 100) / 100;           // corta resíduos de ponto flutuante
+  const f = n => BRL.format(fixo(n)).replace('-R$', '−R$');
+  const f0 = n => BR0.format(fixo(n)).replace('-R$', '−R$');
+  const fs = n => (fixo(n) > 0 ? '+' : '') + f(n);              // com sinal: + / −
+  const centavos = x => Math.round((+x || 0) * 100);
+
+  /* ---------- meses ---------- */
+  const MN = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const MNL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const okYm = ym => /^\d{4}-(0[1-9]|1[0-2])$/.test(ym);
+  const ml = ym => { const [y, m] = String(ym).split('-'); return MN[+m - 1] + '/' + y.slice(2); };
+  const nomeMes = ym => MNL[+String(ym).slice(5) - 1];
+  const nextYm = ym => { let [y, m] = ym.split('-').map(Number); m++; if (m > 12) { m = 1; y++ } return y + '-' + String(m).padStart(2, '0'); };
+  const prevYm = ym => { let [y, m] = ym.split('-').map(Number); m--; if (m < 1) { m = 12; y-- } return y + '-' + String(m).padStart(2, '0'); };
+  const entreMeses = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+  const pagoEm = (ym, dia) => String(dia || 5).padStart(2, '0') + '/' + nextYm(ym).slice(5);
+  /* competência "ativa" = a que está sendo paga agora; a partir do dia `virada` já olhamos o mês corrente */
+  function hoje(virada, agora) {
+    const d = agora || new Date(), ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    return { ym, dia: d.getDate(), ativa: d.getDate() >= (virada || 20) ? ym : prevYm(ym) };
+  }
+
+  /* ---------- digitação ----------
+     Aceita 1500 · 1.500 · 1.500,50 · 1500,5 · R$ 1.500 · 100+43 · 200-15,5 · =100+43
+     "1.5" e "1.50" = decimal; "1.500" = milhar. Devolve {valor, ok, conta} */
+  function lerNumero(txt) {
+    let s = String(txt ?? '').replace(/R\$|\s/g, '').replace(/^=/, '');
+    if (!s) return { valor: 0, ok: true, conta: false };
+    const partes = s.match(/[+-]?[^+-]+/g);
+    if (!partes || partes.join('') !== s) return { valor: 0, ok: false };
+    let total = 0;
+    for (let p of partes) {
+      let sinal = 1; if (p[0] === '+') p = p.slice(1); else if (p[0] === '-') { sinal = -1; p = p.slice(1); }
+      if (p.includes(',')) p = p.replace(/\./g, '').replace(',', '.');
+      else if (/^\d{1,3}(\.\d{3})+$/.test(p)) p = p.replace(/\./g, '');
+      if (!/^\d*\.?\d*$/.test(p) || p === '' || p === '.') return { valor: 0, ok: false };
+      total += sinal * parseFloat(p);
+    }
+    return { valor: fixo(total), ok: isFinite(total), conta: partes.length > 1 };
+  }
+  const parseNum = s => { const r = lerNumero(s); return r.ok ? r.valor : 0; };
+  const diaValido = d => { d = parseInt(d, 10); return d >= 1 && d <= 31 ? d : null; };
+  const hojeISO = (d) => { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dataBR = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+  const uid = () => Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 7);
+
+  /* ---------- validação (esquema) ----------
+     Conserta o que dá para consertar e conta o que foi consertado. Lança erro se faltar o essencial. */
+  function validar(st) {
+    const avisos = [];
+    if (!st || typeof st !== 'object') throw new Error('Arquivo sem dados.');
+    if (!Array.isArray(st.months) || !st.months.length) throw new Error('Arquivo sem a lista de meses.');
+    if (!Array.isArray(st.groups) || !st.groups.length) throw new Error('Arquivo sem os grupos de contas.');
+    const num = (o, k, def, onde) => { const v = o[k]; if (v === null && def === null) return; if (typeof v !== 'number' || !isFinite(v)) { if (v !== undefined) avisos.push(onde + ': valor inválido trocado por ' + (def ?? 'vazio')); o[k] = def; } };
+    const meses = [...new Set(st.months.filter(okYm))].sort();
+    if (meses.length !== st.months.length) avisos.push('Meses repetidos ou inválidos foram removidos');
+    st.months = meses;
+    const ids = new Set();
+    for (const g of st.groups) {
+      if (!g.id) g.id = uid(); if (g.tipo !== 'in' && g.tipo !== 'out') g.tipo = 'out'; g.n = String(g.n || 'Grupo');
+      if (!Array.isArray(g.lines)) g.lines = [];
+      for (const l of g.lines) {
+        if (!l.id || ids.has(l.id)) l.id = uid(); ids.add(l.id); l.n = String(l.n ?? 'Sem nome');
+        if (!l.v || typeof l.v !== 'object') l.v = {};
+        for (const [ym, v] of Object.entries(l.v)) {
+          if (!okYm(ym)) { delete l.v[ym]; continue; }
+          if (typeof v !== 'number' || !isFinite(v)) { const n = parseNum(v); if (n) l.v[ym] = n; else delete l.v[ym]; avisos.push(l.n + ' ' + ml(ym) + ': valor inválido corrigido'); }
+          else l.v[ym] = fixo(v);
+        }
+        l.d = diaValido(l.d);
+        if (l.pc) { const p = l.pc; if (!okYm(p.ini) || !(p.n >= 1) || !(+p.valor >= 0)) { delete l.pc; avisos.push(l.n + ': parcelamento inválido removido'); } }
+        if (l.rec) { const p = l.rec; if (!okYm(p.ini) || ![1, 2, 3, 4, 6, 12].includes(+p.cada) || !(+p.valor >= 0) || (p.fim && !okYm(p.fim))) { delete l.rec; avisos.push(l.n + ': repetição inválida removida'); } else { p.cada = +p.cada; p.valor = fixo(p.valor); if (!p.fim) p.fim = null; } }
+      }
+    }
+    st.car = st.car || {}; const c = st.car;
+    num(c, 'saldoBase', 0, 'Carro'); if (c.saldoBanco !== null) num(c, 'saldoBanco', null, 'Carro'); num(c, 'taxa', 0, 'Carro'); num(c, 'parcela', 0, 'Carro');
+    num(c, 'pct', 100, 'Carro'); num(c, 'vendaHoje', 0, 'Carro'); num(c, 'deprec', 0, 'Carro'); c.auto = c.auto !== false;
+    c.pct = Math.max(0, Math.min(100, c.pct));
+    st.cons = st.cons || { saldo: 0, taxa: 0, parcela: 0 }; num(st.cons, 'saldo', 0, 'Consignado'); num(st.cons, 'taxa', 0, 'Consignado'); num(st.cons, 'parcela', 0, 'Consignado');
+    num(st, 'saldoInicial', 0, 'Dinheiro em conta'); num(st, 'reserva', 0, 'Reserva'); num(st, 'diaPgto', 5, 'Dia do pagamento'); num(st, 'virada', 20, 'Virada do mês');
+    if (!Array.isArray(st.dividas)) st.dividas = [];
+    for (const d of st.dividas) { if (!d.id) d.id = uid(); num(d, 'devido', 0, d.n); num(d, 'oferta', 0, d.n); if (!['aberta', 'negociando', 'quitada'].includes(d.st)) d.st = 'aberta'; d.n = String(d.n || 'Dívida'); d.obs = String(d.obs || ''); }
+    if (!Array.isArray(st.metas)) st.metas = []; for (const m of st.metas) { if (!m.id) m.id = uid(); num(m, 'alvo', 0, m.n); }
+    if (!Array.isArray(st.pend)) st.pend = []; st.pend = st.pend.filter(p => p && typeof p.t === 'string');
+    if (!st.real || typeof st.real !== 'object') st.real = {};
+    for (const [k, r] of Object.entries(st.real)) {
+      const [ym, id] = k.split('|');
+      if (!okYm(ym) || !id || !r || !Array.isArray(r.pg)) { delete st.real[k]; continue; }
+      r.pg = r.pg.filter(p => p && (p.v === null || (typeof p.v === 'number' && isFinite(p.v) && p.v >= 0))).map(p => ({ v: p.v === null ? null : fixo(p.v), d: typeof p.d === 'string' ? p.d : null }));
+      r.fim = !!r.fim; if (!r.pg.length) delete st.real[k];
+    }
+    delete st.pagos;
+    if (!Array.isArray(st.arquivo)) st.arquivo = [];
+    if (!Array.isArray(st.cats) || !st.cats.length) st.cats = CATS.map(([id, n]) => ({ id, n }));
+    const catIds = new Set(st.cats.map(c => c.id));
+    for (const g of st.groups) {
+      if (g.cartao) { const c = g.cartao; ['fech', 'venc'].forEach(k => { c[k] = diaValido(c[k]); }); if (c.cancelado && !/^\d{4}-\d{2}-\d{2}$/.test(c.cancelado)) delete c.cancelado; c.limite = typeof c.limite === 'number' && isFinite(c.limite) && c.limite >= 0 ? fixo(c.limite) : null; c.dono = String(c.dono || ''); }
+      for (const l of g.lines) { if (g.tipo === 'out' && (!l.cat || !catIds.has(l.cat))) l.cat = l.car ? 'dividas' : 'outros'; if (l.pc && l.pc.compra && !/^\d{4}-\d{2}-\d{2}$/.test(l.pc.compra)) delete l.pc.compra; }
+    }
+    if (!Array.isArray(st.cenarios)) st.cenarios = [];
+    st.cenarios = st.cenarios.filter(c => c && typeof c === 'object').slice(0, 3); for (const c of st.cenarios) { if (!c.id) c.id = uid(); c.n = String(c.n || 'Cenário'); if (!Array.isArray(c.mudancas)) c.mudancas = []; }
+    if (!st.envelopes || typeof st.envelopes !== 'object') st.envelopes = {};
+    for (const [k, l] of Object.entries(st.envelopes)) { if (!Array.isArray(l)) { delete st.envelopes[k]; continue; } st.envelopes[k] = l.filter(x => x && typeof x.v === 'number' && isFinite(x.v)).map(x => ({ v: fixo(x.v), d: typeof x.d === 'string' ? x.d : null, obs: String(x.obs || '') })); }
+    if (!Array.isArray(st.anuais)) { st.anuais = []; const av = (st.groups || []).find(g => g.id === 'avos'); if (av) for (const l of av.lines) { let ult = null; for (const k of Object.keys(l.v || {}).sort()) if (+l.v[k]) ult = k; st.anuais.push({ id: uid(), n: l.n, cat: 'carro', mes: ult ? +nextYm(ult).slice(5) : null, ultimo: 0, reaj: 5, linha: l.id }); } }
+    st.anuais = st.anuais.filter(x => x && typeof x === 'object'); for (const x of st.anuais) { if (!x.id) x.id = uid(); x.n = String(x.n || 'Conta do ano'); x.mes = +x.mes >= 1 && +x.mes <= 12 ? +x.mes : null; x.ultimo = typeof x.ultimo === 'number' && isFinite(x.ultimo) ? x.ultimo : 0; x.reaj = typeof x.reaj === 'number' && isFinite(x.reaj) ? x.reaj : 0; if (x.linha && typeof x.linha !== 'string') x.linha = null; }
+    if (!st.mercado || typeof st.mercado !== 'object' || !Array.isArray(st.mercado.itens)) st.mercado = { itens: [], va: 0 };
+    st.mercado.url = typeof st.mercado.url === 'string' && /^https:\/\//.test(st.mercado.url) ? st.mercado.url : '';
+    st.mercado.va = typeof st.mercado.va === 'number' && isFinite(st.mercado.va) ? st.mercado.va : 0;
+    st.mercado.itens = st.mercado.itens.filter(x => x && typeof x === 'object').map(x => ({ id: x.id || uid(), n: String(x.n || 'Item'), setor: String(x.setor || 'outros'), emoji: String(x.emoji || '🛒'), un: String(x.un || 'un'), qtd: typeof x.qtd === 'number' && x.qtd > 0 ? x.qtd : 0, preco: typeof x.preco === 'number' && x.preco > 0 ? x.preco : 0, ok: !!x.ok, ...(x.gramas ? { gramas: 1 } : {}), ...(typeof x.foto === 'string' && x.foto.startsWith('data:image/') ? { foto: x.foto } : {}) }));
+    for (const x of st.mercado.itens) if (x.un === 'kg' && /^(queijo|presunto|salame|mortadela|peito de peru)/i.test(x.n.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && !x.gramas) { x.un = 'g'; x.qtd = x.qtd ? Math.round(x.qtd * 1000) : 0; x.gramas = 1; }
+    if (!st.ir || typeof st.ir !== 'object') st.ir = { docs: {} }; if (!st.ir.docs || typeof st.ir.docs !== 'object') st.ir.docs = {};
+    if (!Array.isArray(st.compras)) st.compras = []; for (const c of st.compras) { if (!c.id) c.id = uid(); c.n = String(c.n || 'Compra'); ['preco', 'guardado', 'aporte', 'rend', 'valoriza', 'entrada', 'juros', 'prazo', 'aluguel'].forEach(k => { c[k] = typeof c[k] === 'number' && isFinite(c[k]) ? c[k] : 0; }); if (c.sistema !== 'sac') c.sistema = 'price'; }
+    if (!Array.isArray(st.nomes)) st.nomes = []; st.nomes = st.nomes.map(n => String(n || '').trim()).filter(Boolean).slice(0, 6);
+    if (!Array.isArray(st.regras)) st.regras = []; st.regras = st.regras.filter(r => r && typeof r.txt === 'string' && r.txt.trim() && r.linha).map(r => ({ id: r.id || uid(), txt: r.txt.trim().toLowerCase(), linha: String(r.linha) }));
+    if (!Array.isArray(st.importados)) st.importados = []; st.importados = st.importados.filter(x => typeof x === 'string').slice(-5000);
+    if (!Array.isArray(st.diario)) st.diario = []; st.diario = st.diario.filter(d => d && typeof d.t === 'string').slice(-300);
+    return { st, avisos };
+  }
+
+  /* ---------- migração de versões ---------- */
+  function migrar(st) {
+    const antes = st.ver || 1;
+    if (!st.pagos) st.pagos = {}; if (!st.pend) st.pend = []; if (!st.dividas) st.dividas = [];
+    if (antes < 2) {
+      const c = st.car || (st.car = {}); c.auto = true; if (c.pct == null) c.pct = 100; st.diaPgto = st.diaPgto || 5;
+      for (const g of st.groups) { for (const l of g.lines) if (l.car) l.v = {}; if (c.aplicado) g.lines = g.lines.filter(l => !['venda_carro', 'uso_carro', 'uber'].includes(l.id)); }
+      ['aplicado', 'custoCarro', 'uber', 'horizonte', 'mesVenda'].forEach(k => delete c[k]); st.pend = st.pend.filter(p => !/cenário de venda/i.test(p.t));
+    }
+    if (antes < 3) {
+      const c = st.car; st.reservaPrimeiro = +c.reservaMin > 0; delete c.reservaMin;
+      if (!st.cons) st.cons = { saldo: 0, taxa: 0, parcela: 0 };
+      const div = st.groups.find(g => g.id === 'div') || st.groups.find(g => g.tipo === 'out');
+      for (const g of st.groups) g.lines = g.lines.filter(l => !String(l.id).startsWith('ac_'));
+      const dg = div.lines.find(l => l.id === 'digio'); if (dg) { dg.car = 'cons'; dg.v = {}; dg.n = 'Consignado'; dg.d = null } else div.lines.unshift({ id: 'digio', n: 'Consignado', v: {}, d: null, car: 'cons' });
+      if (!div.lines.find(l => l.car === 'neg')) div.lines.push({ id: 'neg', n: 'Acordos negativados', v: {}, d: null, car: 'neg' });
+      const ord = [];
+      st.dividas.sort((a, b) => { const ia = ord.indexOf(a.n.toLowerCase()), ib = ord.indexOf(b.n.toLowerCase()); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+      if (!st.metas) st.metas = [{ id: uid(), n: 'Viagem', alvo: 10000 }, { id: uid(), n: 'Investimento', alvo: 20000 }];
+      
+    }
+    if (antes < 4) {
+      /* v4: "parc" antigo (só impedia a cópia ao incluir mês) vira naoRepetir; valores ficam como estão */
+      for (const g of st.groups) for (const l of g.lines) { if (l.parc) { l.naoRepetir = true; delete l.parc; } }
+      st.virada = st.virada || 20; st.arquivo = st.arquivo || [];
+    }
+    if (antes < 5) {
+      /* v5: "pago" (só marcado) vira registro de pagamento: valor = o previsto (v:null), conta encerrada */
+      st.real = st.real || {};
+      for (const k of Object.keys(st.pagos || {})) if (st.pagos[k]) st.real[k] = { pg: [{ v: null, d: null }], fim: true };
+      delete st.pagos;
+    }
+    if (antes < 6) {
+      /* v6: cartões (os dois grupos de cartão viram cartões, com fechamento/vencimento/limite em branco) e categorias */
+      for (const g of st.groups) if (/cart[aã]o/i.test(g.n) && g.tipo === 'out' && !g.cartao) g.cartao = { fech: null, venc: null, limite: null, dono: (g.n.split('—')[1] || '').trim() };
+      st.cats = CATS.map(([id, n]) => ({ id, n }));
+      for (const g of st.groups) if (g.tipo === 'out') for (const l of g.lines) if (!l.cat) l.cat = l.car ? 'dividas' : (g.id === 'avos' ? 'carro' : sugerirCategoria(l.n));
+      if (!st.pend.some(p => /fechamento/i.test(p.t))) st.pend.push({ t: 'Informar fechamento, vencimento e limite de cada cartão (tela Cartões)', ok: false });
+    }
+    if (antes < 7) {
+      /* v7: simulador com 2 cenários de exemplo e diário de decisões */
+      const M = st.months, m2 = M[Math.min(2, M.length - 1)];
+      st.cenarios = st.cenarios || [
+        { id: uid(), n: 'Exemplo: vender o carro já', mudancas: [{ tipo: 'venda', valor: 78500, de: m2, uber: 300 }] },
+        { id: uid(), n: 'Exemplo: reserva antes das dívidas', mudancas: [{ tipo: 'regra', pct: 100, reserva: true }] }
+      ];
+      st.diario = st.diario || [];
+    }
+    if (antes < 8) { st.regras = st.regras || []; st.importados = st.importados || []; }
+    if (antes < 10) { st.envelopes = st.envelopes || {}; st.compras = st.compras || []; }
+    if (antes < 9) {
+      /* v9: nomes da família (título do app) e dono de cada cartão */
+      const donos = st.groups.filter(g => g.cartao).map(g => (g.cartao.dono || (g.n.split('—')[1] || '')).trim()).filter(Boolean);
+      st.nomes = st.nomes && st.nomes.length ? st.nomes : [...new Set(donos)];
+      st.groups.forEach(g => { if (g.cartao && !g.cartao.dono) g.cartao.dono = (g.n.split('—')[1] || '').trim(); });
+    }
+    st.ver = VERSAO;
+    return validar(st).st;
+  }
+
+  Object.assign(CF, { VERSAO, esc, f, f0, fs, fixo, centavos, NUM, MN, MNL, ml, nomeMes, okYm, nextYm, prevYm, entreMeses, pagoEm, hoje, hojeISO, dataBR, lerNumero, CATS, sugerirCategoria, parseNum, diaValido, uid, validar, migrar });
+})(window.CF);

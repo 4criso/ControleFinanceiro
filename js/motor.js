@@ -1,0 +1,233 @@
+/* Controle Financeiro — motor de cálculo (não conhece a tela; é o que o testes.html confere).
+   Tudo em CENTAVOS inteiros por dentro; devolve reais com 2 casas.
+   Fila da sobra: 1) carro  2) consignado  3) negativados (ordem da lista)  — depois metas. */
+(function (CF) {
+  'use strict';
+  const C = CF.centavos, R$ = c => c / 100;
+  const AUTO = ['parcela', 'amort', 'cons', 'neg'];
+
+  /* valor digitado/parcelado de uma linha comum no mês (em reais) */
+  /* PREVISTO de uma linha comum no mês: parcelado > valor digitado no mês > repetição */
+  function valorLinha(l, ym) {
+    if (l.pc) { const k = CF.entreMeses(l.pc.ini, ym); return k >= 0 && k < l.pc.n ? +l.pc.valor : 0; }
+    if (l.v[ym] !== undefined) return +l.v[ym] || 0;
+    if (l.rec) { const k = CF.entreMeses(l.rec.ini, ym); return k >= 0 && k % l.rec.cada === 0 && (!l.rec.fim || ym <= l.rec.fim) ? +l.rec.valor : 0; }
+    return 0;
+  }
+  /* REALIZADO: soma dos pagamentos (v:null = pagou exatamente o previsto) */
+  function situacao(st, l, ym, prev) {
+    if (prev === undefined) prev = valorLinha(l, ym);
+    const r = st.real && st.real[ym + '|' + l.id];
+    if (!r) return { prev, pago: 0, falta: prev, estado: prev > 0.005 ? 'aberto' : 'nada', fim: false, pg: [] };
+    const pago = CF.fixo(r.pg.reduce((a, p) => a + (p.v === null ? prev : p.v), 0));
+    const fim = r.fim || pago >= prev - 0.005;
+    return { prev, pago, falta: fim ? 0 : CF.fixo(prev - pago), estado: fim ? 'pago' : 'parcial', fim, pg: r.pg, dif: CF.fixo(pago - prev) };
+  }
+  /* valor que entra no cálculo: o realizado quando a conta está encerrada; senão o maior entre previsto e já pago */
+  function efetivo(st, l, ym) { const s = situacao(st, l, ym); return s.estado === 'pago' ? s.pago : s.estado === 'parcial' ? Math.max(s.prev, s.pago) : s.prev; }
+  /* "3/10" para parcelamentos */
+  function parcelaDe(l, ym) { if (!l.pc) return ''; const k = CF.entreMeses(l.pc.ini, ym); return k >= 0 && k < l.pc.n ? (k + 1) + '/' + l.pc.n : ''; }
+  function findLine(st, tipo) { for (const g of st.groups) for (const l of g.lines) if (l.car === tipo) return l; return null; }
+
+  function calc(st) {
+    const r = { ent: {}, sai: {}, saldo: {}, acum: {}, g: {}, car: {}, cons: {}, neg: {}, quit: null, quitCons: null, pagaEm: {}, fimNeg: null };
+    const c = st.car, k = st.cons, M = st.months;
+    const ic = (+c.taxa || 0) / 100, ik = (+k.taxa || 0) / 100, pct = Math.max(0, Math.min(100, +c.pct || 0));
+    let ac = C(st.saldoInicial), B = C(c.saldoBanco || c.saldoBase), Bc = C(k.saldo), fundo = 0;
+    const am = findLine(st, 'amort'), guard = st.reservaPrimeiro ? C(st.reserva) : 0;
+    const fila = st.dividas.filter(d => d.st !== 'quitada'); let qi = 0;
+    const B0 = B, Bc0 = Bc;
+    const venda = c.venda && c.venda.ym ? c.venda : null; let vendido = false; r.venda = null;
+    for (const ym of M) {
+      let e = 0, s0 = 0;
+      if (venda && ym === venda.ym) vendido = true;
+      for (const g of st.groups) {
+        let t = 0; for (const l of g.lines) if (!AUTO.includes(l.car) && !(vendido && g.id === 'avos')) t += C(efetivo(st, l, ym));
+        r.g[g.id + '|' + ym] = t; if (g.tipo === 'in') e += t; else s0 += t;
+      }
+      // juros do mês e parcelas fixas (centavos arredondados como no banco)
+      let jc = B > 0 ? Math.round(B * ic) : 0, Bj = B + jc, parc = B > 0 ? Math.min(C(c.parcela), Bj) : 0; Bj -= parc;
+      if (venda && ym === venda.ym) {   // venda: entra o valor, quita o que falta do financiamento (sem a parcela do mês)
+        Bj += parc; parc = 0; const quita = Bj; e += C(venda.valor); s0 += quita; r.venda = { ym, valor: venda.valor, quitou: R$(quita), liquido: R$(C(venda.valor) - quita) }; Bj = 0;
+      }
+      const jk = Bc > 0 ? Math.round(Bc * ik) : 0; let Bk = Bc + jk; const pk = Bc > 0 ? Math.min(C(k.parcela), Bk) : 0; Bk -= pk;
+      const antes = e - s0 - parc - pk;
+      // quanto da sobra pode ir para a fila: % escolhido, sem deixar o guardado abaixo da reserva (se marcada)
+      let livre = Math.max(0, Math.min(Math.floor(antes * pct / 100), ac + antes - guard));
+      // 1) carro: automático pela sobra ou valor digitado (modo manual vale só para o carro)
+      let amo = 0;
+      if (Bj > 0) amo = c.auto ? Math.min(livre, Bj) : Math.min(Bj, C(am ? am.v[ym] : 0));
+      if (c.auto) livre -= amo; else livre = Math.max(0, livre - amo);
+      Bj -= amo;
+      // 2) consignado: só depois do carro quitado
+      let ak = 0; if (Bk > 0 && Bj === 0) ak = Math.min(livre, Bk); livre -= ak; Bk -= ak;
+      // 3) negativados: à vista, juntando o que sobra (o "fundo") até dar o próximo acordo
+      let np = 0; const pagas = [];
+      if (Bj === 0 && Bk === 0) {
+        fundo += livre;
+        const caixa = () => Math.min(fundo, ac + antes - amo - ak - np - guard);
+        while (qi < fila.length && C(fila[qi].oferta) <= caixa()) {
+          const d = fila[qi], v = C(d.oferta); fundo -= v; np += v; pagas.push(d); r.pagaEm[d.id] = ym; qi++;
+        }
+        if (qi >= fila.length && !r.fimNeg) r.fimNeg = ym;
+      }
+      if (B > 0 && Bj === 0 && !r.quit) r.quit = ym;
+      if (Bc > 0 && Bk === 0 && !r.quitCons) r.quitCons = ym;
+      r.car[ym] = { juros: R$(jc), parc: R$(parc), amo: R$(amo), B: R$(Bj) };
+      r.cons[ym] = { juros: R$(jk), parc: R$(pk), amo: R$(ak), B: R$(Bk) };
+      r.neg[ym] = { tot: R$(np), pagas };
+      B = Bj; Bc = Bk;
+      const s = s0 + parc + amo + pk + ak + np;
+      r.g['div|' + ym] = (r.g['div|' + ym] || 0) + parc + amo + pk + ak + np;
+      r.ent[ym] = R$(e); r.sai[ym] = R$(s); r.saldo[ym] = R$(e - s); ac += e - s; r.acum[ym] = R$(ac);
+    }
+    for (const key in r.g) r.g[key] = R$(r.g[key]);
+    if (B0 === 0) r.quit = r.quit || M[0];
+    if (Bc0 === 0) r.quitCons = r.quitCons || M[0];
+    r.Bfim = R$(B); r.Bcfim = R$(Bc); r.negAbertas = fila.slice(qi);
+    return r;
+  }
+
+  /* valor de uma linha no mês já com os automáticos */
+  function valor(R, l, ym) {
+    switch (l.car) {
+      case 'parcela': return R.car[ym].parc; case 'amort': return R.car[ym].amo;
+      case 'cons': return CF.fixo(R.cons[ym].parc + R.cons[ym].amo); case 'neg': return R.neg[ym].tot;
+      default: return valorLinha(l, ym);
+    }
+  }
+  /* valor usado no saldo (realizado quando houver) */
+  function valorEfetivo(st, R, l, ym) { return AUTO.includes(l.car) ? valor(R, l, ym) : efetivo(st, l, ym); }
+  function jurosSoParcelas(st) {
+    const c = st.car, i = (+c.taxa || 0) / 100; let B = C(c.saldoBanco || c.saldoBase), t = 0, n = 0;
+    while (B > 0 && n < 400) { const j = Math.round(B * i); t += j; B = B + j - Math.min(C(c.parcela), B + j); n++; }
+    return R$(t);
+  }
+  /* Em que competência cai uma compra no cartão.
+     Fatura fecha no dia `fech`; compra NO dia do fechamento ou depois vai para a fatura seguinte.
+     A fatura vence no dia `venc` (no mesmo mês do fechamento se venc > fech; senão no mês seguinte)
+     e é paga com o salário daquele mês → competência = mês anterior ao vencimento. */
+  function faturaDe(cartao, iso) {
+    const y = +iso.slice(0, 4), mo = +iso.slice(5, 7), d = +iso.slice(8, 10), ymCompra = iso.slice(0, 7);
+    if (!cartao || !cartao.fech || !cartao.venc) return { comp: ymCompra, venc: null, aproximado: true };
+    let fecha = ymCompra; if (d >= cartao.fech) fecha = CF.nextYm(fecha);
+    const vence = cartao.venc > cartao.fech ? fecha : CF.nextYm(fecha);
+    return { comp: CF.prevYm(vence), venc: vence + '-' + String(cartao.venc).padStart(2, '0'), aproximado: false };
+  }
+  /* Resumo do cartão a partir da competência `desde`: limite comprometido e próximas faturas */
+  function resumoCartao(st, g, desde, nFat) {
+    nFat = nFat || 6; let comp = 0; const fat = [], compras = [];
+    let ym = desde; for (let i = 0; i < nFat; i++) { fat.push({ ym, valor: CF.fixo(g.lines.reduce((a, l) => a + efetivo(st, l, ym), 0)) }); ym = CF.nextYm(ym); }
+    for (const l of g.lines) {
+      if (l.pc) {
+        for (let k = 0; k < l.pc.n; k++) { let m = l.pc.ini; for (let j = 0; j < k; j++) m = CF.nextYm(m); if (m < desde) continue; const s = situacao(st, l, m); comp += s.falta; }
+        const feitas = Math.max(0, Math.min(l.pc.n, CF.entreMeses(l.pc.ini, desde)));
+        if (feitas < l.pc.n) compras.push({ l, feitas, restam: l.pc.n - feitas, falta: CF.fixo((l.pc.n - feitas) * l.pc.valor) });
+      } else comp += situacao(st, l, desde).falta;
+    }
+    comp = CF.fixo(comp);
+    const lim = g.cartao && g.cartao.limite;
+    return { comprometido: comp, limite: lim, livre: lim != null ? CF.fixo(lim - comp) : null, faturas: fat, compras };
+  }
+  /* Saídas do mês por categoria (valores efetivos), da maior para a menor */
+  function porCategoria(st, R, ym) {
+    const t = {};
+    for (const g of st.groups) if (g.tipo === 'out') for (const l of g.lines) {
+      const v = l.car === 'neg' ? R.neg[ym].tot : valorEfetivo(st, R, l, ym); if (v > 0.005) t[l.cat || 'outros'] = (t[l.cat || 'outros'] || 0) + v;
+    }
+    return Object.entries(t).map(([id, v]) => ({ id, n: (st.cats.find(c => c.id === id) || { n: id }).n, v: CF.fixo(v) })).sort((a, b) => b.v - a.v);
+  }
+  /* valor estimado do carro no mês (perde `deprec`% ao mês a partir do 1º mês da tabela) */
+  function valorCarro(st, ym, R) {
+    if (R && R.venda && ym >= R.venda.ym) return 0;
+    const k = Math.max(0, st.months.indexOf(ym)); return CF.fixo((+st.car.vendaHoje || 0) * Math.pow(1 - (+st.car.deprec || 0) / 100, k));
+  }
+  /* Indicadores de saúde financeira de um mês */
+  function indicadores(st, R, ym) {
+    const ent = R.ent[ym], cr = R.car[ym], co = R.cons[ym], ng = R.neg[ym];
+    const fixasDivida = cr.parc + co.parc, extras = cr.amo + co.amo + ng.tot;
+    const gastos = CF.fixo(R.sai[ym] - fixasDivida - extras);
+    const sobraAntes = CF.fixo(ent - gastos - fixasDivida);
+    const negAbertas = st.dividas.filter(d => d.st !== 'quitada' && !(R.pagaEm[d.id] && R.pagaEm[d.id] <= ym)).reduce((a, d) => a + (+d.oferta || 0), 0);
+    const dividas = CF.fixo(cr.B + co.B + negAbertas), carro = valorCarro(st, ym, R), guardado = R.acum[ym];
+    const custoMes = gastos + fixasDivida;
+    return {
+      ent, gastos, fixasDivida, extras, sobraAntes, dividas, carro, guardado,
+      poupanca: ent > 0 ? sobraAntes / ent : 0,
+      comprometido: ent > 0 ? fixasDivida / ent : 0,
+      mesesReserva: custoMes > 0 ? Math.max(0, guardado) / custoMes : 0,
+      patrimonio: CF.fixo(guardado + carro - dividas)
+    };
+  }
+  /* Simulador "E se…": devolve uma CÓPIA dos dados com as mudanças do cenário (os dados reais não mudam) */
+  function aplicarCenario(st, cen) {
+    const s = JSON.parse(JSON.stringify(st)), rec = s.groups.find(g => g.tipo === 'in'), out = s.groups.find(g => g.id === 'fix') || s.groups.find(g => g.tipo === 'out');
+    for (const m of (cen.mudancas || [])) {
+      if (m.tipo === 'renda') rec.lines.push({ id: 'sim' + Math.random(), n: m.n || 'Renda extra', v: {}, rec: { valor: +m.valor, ini: m.de, cada: 1, fim: m.ate || null } });
+      if (m.tipo === 'corte') rec.lines.push({ id: 'sim' + Math.random(), n: m.n || 'Corte de gastos', v: {}, rec: { valor: +m.valor, ini: m.de, cada: 1, fim: m.ate || null } });
+      if (m.tipo === 'gasto') out.lines.push({ id: 'sim' + Math.random(), n: m.n || 'Gasto único', v: { [m.de]: +m.valor }, cat: 'outros' });
+      if (m.tipo === 'venda') { s.car.venda = { ym: m.de, valor: +m.valor }; if (+m.uber > 0) out.lines.push({ id: 'sim' + Math.random(), n: 'Transporte sem carro', v: {}, cat: 'carro', rec: { valor: +m.uber, ini: CF.nextYm(m.de), cada: 1, fim: null } }); }
+      if (m.tipo === 'reneg') { const d = s.dividas.find(x => x.id === m.divida); if (d) d.oferta = +m.valor; }
+      if (m.tipo === 'regra') { if (m.pct != null) s.car.pct = +m.pct; if (m.reserva != null) s.reservaPrimeiro = !!m.reserva; }
+      if (m.tipo === 'salario') { const l = rec.lines.find(x => x.id === m.linha); if (l) { let ym = m.de; for (let i = 0; i < 60 && (!m.ate || ym <= m.ate); i++) { if (s.months.includes(ym)) l.v[ym] = +m.valor; else if (ym > s.months[s.months.length - 1]) break; ym = CF.nextYm(ym); } } }
+    }
+    return s;
+  }
+  function resumoCenario(st) {
+    const R = calc(st), M = st.months, fim = M[M.length - 1];
+    const minAc = Math.min(...M.map(ym => R.acum[ym])), mesMin = M.find(ym => R.acum[ym] === minAc);
+    return { R, quit: R.quit, quitCons: R.quitCons, fimNeg: R.fimNeg, guardadoFim: R.acum[fim], patrimonioFim: indicadores(st, R, fim).patrimonio, minAc, mesMin, reserva: M.find(ym => R.acum[ym] >= st.reserva) || null, venda: R.venda };
+  }
+  /* ---------- PLANEJADOR DE COMPRA GRANDE (imóvel, terreno, carro) ----------
+     c = { preco, guardado, aporte, rend (% a.a. líquido), valoriza (% a.a.), entrada (%), juros (% a.a.), prazo (meses), sistema ('price'|'sac'), aluguel (R$/mês, opcional) }
+     Devolve 3 caminhos: juntar e pagar À VISTA · juntar a ENTRADA e financiar · FINANCIAR JÁ com o que tem. */
+  const mensal = aa => Math.pow(1 + (+aa || 0) / 100, 1 / 12) - 1;
+  function financiar(pv, jurosAA, n, sistema) {
+    const i = mensal(jurosAA); n = Math.max(1, Math.round(n));
+    if (pv <= 0) return { pv: 0, p1: 0, pn: 0, total: 0, juros: 0 };
+    if (sistema === 'sac') { const a = pv / n, p1 = a + pv * i, pn = a * (1 + i), juros = i * pv * (n + 1) / 2; return { pv, p1: CF.fixo(p1), pn: CF.fixo(pn), total: CF.fixo(pv + juros), juros: CF.fixo(juros) }; }
+    const pmt = i ? pv * i / (1 - Math.pow(1 + i, -n)) : pv / n; return { pv, p1: CF.fixo(pmt), pn: CF.fixo(pmt), total: CF.fixo(pmt * n), juros: CF.fixo(pmt * n - pv) };
+  }
+  function planejarCompra(c) {
+    const rm = mensal(c.rend), gm = mensal(c.valoriza), ent = Math.max(0, Math.min(100, +c.entrada || 0)) / 100, A = +c.aporte || 0, P = +c.preco || 0, alug = +c.aluguel || 0;
+    let S = +c.guardado || 0, tEnt = null, tVista = null; const serie = [];
+    for (let t = 0; t <= 600; t++) {
+      const preco = P * Math.pow(1 + gm, t); serie.push({ t, guardado: CF.fixo(S), preco: CF.fixo(preco) });
+      if (tEnt === null && S >= ent * preco - 0.005) tEnt = { t, preco: CF.fixo(preco), guardado: CF.fixo(S) };
+      if (S >= preco - 0.005) { tVista = { t, preco: CF.fixo(preco), guardado: CF.fixo(S) }; break; }
+      if (A <= 0 && rm <= gm) break;
+      S = S * (1 + rm) + A;
+    }
+    const caminho = (t, preco, entradaVal) => {
+      const f = financiar(Math.max(0, preco - entradaVal), c.juros, c.prazo, c.sistema);
+      return { t, preco, entrada: CF.fixo(entradaVal), fin: f, total: CF.fixo(entradaVal + f.total), espera: CF.fixo(alug * t) };
+    };
+    const vista = tVista ? { t: tVista.t, preco: tVista.preco, entrada: tVista.preco, fin: financiar(0), total: tVista.preco, espera: CF.fixo(alug * tVista.t) } : null;
+    const comEntrada = tEnt ? caminho(tEnt.t, tEnt.preco, Math.min(tEnt.preco, Math.max(ent * tEnt.preco, Math.min(tEnt.guardado, tEnt.preco)))) : null;
+    const g0 = +c.guardado || 0, ja = caminho(0, P, Math.min(g0, P)); ja.faltaEntrada = CF.fixo(Math.max(0, ent * P - g0));
+    return { vista, comEntrada, ja, serie: serie.slice(0, (tVista ? tVista.t : Math.min(serie.length - 1, 240)) + 1) };
+  }
+  /* ---------- CONTAS DO ANO (12 avos): IPVA, seguro, IPTU, material escolar…
+     item = { id, n, mes (1-12, mês REAL em que vence), ultimo (valor pago da última vez), reaj (% de aumento), linha (id da linha da planilha) }
+     agoraYm = mês real de hoje; A = competência ativa. Devolve vencimento, estimativa, separado e quanto separar por mês. */
+  function contaDoAno(st, it, agoraYm, A) {
+    const saldo = CF.fixo((st.envelopes && st.envelopes[it.id] || []).reduce((s, x) => s + x.v, 0));
+    if (!(it.mes >= 1 && it.mes <= 12)) return { semMes: true, saldo, est: 0, porMes: 0 };
+    let real = agoraYm; while (+real.slice(5) !== it.mes) real = CF.nextYm(real);
+    const cv = CF.prevYm(real), menos = (y, k) => { for (let i = 0; i < k; i++) y = CF.prevYm(y); return y; }, dif = (a, b) => { let n = 0; while (a < b && n < 40) { a = CF.nextYm(a); n++; } return n; };
+    let linha = null; if (it.linha) for (const g of st.groups || []) for (const l of g.lines) if (l.id === it.linha) linha = l;
+    const somaJanela = fim => { const p = []; if (linha) for (let y = menos(fim, 11); y <= fim; y = CF.nextYm(y)) { const v = efetivo(st, linha, y); if (v > 0) p.push({ ym: y, v }); } return p; };
+    let parcelas = somaJanela(cv); const naPlanilha = CF.fixo(parcelas.reduce((a, x) => a + x.v, 0));
+    const anterior = linha ? CF.fixo(somaJanela(menos(cv, 12)).reduce((a, x) => a + x.v, 0)) : 0;
+    const pelaUltima = CF.fixo(((+it.ultimo || 0) || anterior) * (1 + (+it.reaj || 0) / 100));
+    const est = naPlanilha > 0 ? naPlanilha : pelaUltima;
+    if (!(naPlanilha > 0)) parcelas = est > 0 ? [{ ym: cv, v: est }] : [];
+    // parcelas do mês ativo (ou anteriores) já são contas a pagar agora: não entram no "separar"
+    const futuras = parcelas.filter(x => x.ym > A).sort((a, b) => a.ym < b.ym ? -1 : 1), jaNoMes = CF.fixo(parcelas.filter(x => x.ym <= A).reduce((a, x) => a + x.v, 0));
+    let acum = 0, porMes = 0; for (const x of futuras) { acum += x.v; porMes = Math.max(porMes, (acum - saldo) / (dif(A, x.ym) + 1)); }
+    const totalFut = CF.fixo(futuras.reduce((a, x) => a + x.v, 0)), falta = Math.max(0, CF.fixo(totalFut - saldo));
+    return { real, cv, n: futuras.length ? dif(A, futuras[0].ym) + 1 : 1, est, base: naPlanilha > 0 ? 'planilha' : 'ultima', naPlanilha, pelaUltima, anterior, saldo, falta, jaNoMes, parcelas, porMes: falta > 0 ? CF.fixo(Math.ceil(Math.max(0, porMes) * 100) / 100) : 0, ideal: CF.fixo(est / 12), linha };
+  }
+  Object.assign(CF, { faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
+  Object.assign(CF, { AUTO, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
+})(window.CF);

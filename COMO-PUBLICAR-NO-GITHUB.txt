@@ -1,0 +1,43 @@
+﻿COMO PUBLICAR NO GITHUB PAGES (para usar no celular e compartilhar)
+==================================================================
+
+O QUE FICA PÚBLICO E O QUE NÃO FICA
+- Fica público: só o PROGRAMA (estes arquivos). Ele não tem nenhum dado.
+- NÃO fica público: os números de cada pessoa. Eles ficam no navegador do
+  aparelho de quem usa e, com PIN ligado, criptografados. Nem você, nem o
+  GitHub, nem quem abrir o endereço consegue ver os dados de outra pessoa.
+
+CUIDADOS DE SEGURANÇA
+1. Publique SÓ esta pasta (a versão "para compartilhar"). NUNCA envie para o
+   GitHub a sua pasta pessoal: o arquivo js/dados-iniciais.js dela tem os
+   seus dados financeiros.
+2. Nunca envie para o GitHub arquivos de backup (.json), o meus-dados.json
+   nem o código de recuperação.
+3. Ative a verificação em duas etapas na sua conta do GitHub: quem entrasse
+   na sua conta poderia mudar o programa que os outros usam.
+4. Não publique outros sites no mesmo usuário do GitHub (eles dividiriam o
+   mesmo endereço base e o mesmo espaço do navegador).
+5. Recomende a todos: criar o PIN no assistente e fazer backup.
+
+PASSO A PASSO
+1. Entre em github.com e crie um repositório novo (ex.: controle-financeiro).
+   Pode ser "Public" (o GitHub Pages grátis exige repositório público).
+2. Clique em "uploading an existing file" e arraste TODO o conteúdo desta
+   pasta (index.html, lista.html, css, js, img, manifest.webmanifest,
+   sw.js...). Os arquivos .txt e o .bat podem ir junto ou não.
+   Clique em "Commit changes".
+3. Vá em Settings > Pages. Em "Branch", escolha "main" e "/ (root)". Salve.
+4. Em 1 ou 2 minutos aparece o endereço, algo como:
+   https://SEU-USUARIO.github.io/controle-financeiro/
+5. Abra no celular e use "Adicionar à tela inicial". O ícone aparece
+   como um aplicativo e funciona mesmo sem internet.
+
+PARA ATUALIZAR DEPOIS
+- Envie os arquivos novos por cima no mesmo repositório (Add file >
+  Upload files). Os dados de quem já usa continuam no aparelho de cada um.
+- Depois de publicar, copie o endereço e cole em Mercado > Levar para o
+  celular > "Endereço do app na internet": assim a lista vai por link.
+- Atenção: os dados que você digitou no app aberto pelo ícone do computador
+  (arquivo) NÃO aparecem no endereço do GitHub, e vice-versa. São gavetas
+  diferentes do navegador. Para levar, use Backup > Baixar backup e, no
+  endereço do GitHub, Backup > Restaurar.
