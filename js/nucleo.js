@@ -3,10 +3,32 @@
 window.CF = window.CF || {};
 (function (CF) {
   'use strict';
-  const VERSAO = 12;
+  const VERSAO = 13;
   /* categorias padrão (dá para renomear e criar outras na tela Visão geral) */
-  const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['utilidades', 'Casa e utilidades'], ['educacao', 'Educação'], ['assinaturas', 'Assinaturas'], ['lazer', 'Lazer'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
-  const REGRAS_CAT = [[/condom|aluguel|iptu/i, 'moradia'], [/luz|energia|internet|iptv|celular|água|agua|g[aá]s\b|telefone/i, 'casa'], [/mercado|supermerc|padaria|a[cç]ougue|feira/i, 'mercado'], [/drogaria|farm[aá]cia|m[eé]dic|exame|dentista|sa[uú]de/i, 'saude'], [/ipva|seguro|manuten|licenc|combust|uber|[oô]nibus|estaciona|carro|car\b/i, 'carro'], [/vestido|t[eê]nis|roupa|c&a|renner|riachuelo|sapato/i, 'roupas'], [/climatiz|liquidific|armarinho|geladeira|m[oó]vel|utens/i, 'utilidades'], [/p[oó]s-gradua|curso|faculdade|escola|livro/i, 'educacao'], [/netflix|spotify|prime|disney|globoplay|youtube|assinatura/i, 'assinaturas'], [/xbox|jogo|cinema|viagem|restaurante|lazer|bar\b/i, 'lazer'], [/consignado|acordo|negativad|financiamento|parcela do carro|amortiza/i, 'dividas']];
+  const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa (luz, água, internet)'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora e delivery'], ['saude', 'Saúde e farmácia'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas e calçados'], ['beleza', 'Beleza e cuidados'], ['utilidades', 'Casa e utilidades'], ['educacao', 'Educação'], ['streaming', 'Streaming (filmes, séries, música)'], ['assinaturas', 'Assinaturas e apps'], ['esporte', 'Esporte e academia'], ['lazer', 'Lazer e passeios'], ['viagens', 'Viagens'], ['pets', 'Animais de estimação'], ['presentes', 'Presentes e festas'], ['doacoes', 'Igreja e doações'], ['impostos', 'Impostos, taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
+  // a ordem importa: a primeira regra que combinar decide
+  const REGRAS_CAT = [
+    [/consignado|acordo|negativad|financiamento|parcela do carro|amortiza|empr[eé]stimo|carn[eê]/i, 'dividas'],
+    [/netflix|spotify|prime video|amazon prime|disney|globoplay|max\b|hbo|paramount|youtube|deezer|apple tv|crunchyroll|star\+|streaming|telecine|premiere/i, 'streaming'],
+    [/ifood|rappi|delivery|restaurante|lanche|lanchonete|pizza|hamburg|a[cç]a[ií]|sorvete|cafeteria|caf[eé] |almo[cç]o|jantar|marmita|refei[cç][aã]o/i, 'alimentacao'],
+    [/academia|smart ?fit|bluefit|crossfit|futebol|nata[cç][aã]o|pilates|muscula|esporte|personal|corrida|bike|bicicleta|t[eê]nis de/i, 'esporte'],
+    [/seguro (de )?vida|seguro residencial|seguro do cart|seguro celular|seguros?\b(?!.*carro)/i, 'seguros'],
+    [/condom|aluguel|iptu/i, 'moradia'],
+    [/luz|energia|internet|iptv|celular|telefone|[aá]gua|g[aá]s\b|sabesp|enel|\b(claro|vivo|tim|oi) ?(celular|internet|fibra|tv|fixo|m[oó]vel|controle|p[oó]s)/i, 'casa'],
+    [/mercado|supermerc|padaria|a[cç]ougue|feira|hortifr|atacad|assa[ií]|carrefour|p[aã]o de a[cç]/i, 'mercado'],
+    [/drogaria|farm[aá]cia|rem[eé]dio|m[eé]dic|exame|dentista|odonto|sa[uú]de|psic[oó]|terapia|[oó]culos|hospital|conv[eê]nio/i, 'saude'],
+    [/ipva|seguro|manuten|licenc|combust|gasolina|etanol|posto|uber|99\b|[oô]nibus|metr[oô]|bilhete|estaciona|ped[aá]gio|sem parar|oficina|pneu|revis[aã]o|carro|moto\b|car\b/i, 'carro'],
+    [/vestido|t[eê]nis|roupa|cal[cç]a|camis|sapato|bolsa|c&a|renner|riachuelo|marisa|pernambucanas|hering|zara|shein|lingerie|uniforme/i, 'roupas'],
+    [/sal[aã]o|cabelo|cabeleir|manicure|unha|barbe|perfum|cosm[eé]t|maquiagem|botic[aá]rio|natura|avon|depila|est[eé]tica/i, 'beleza'],
+    [/climatiz|liquidific|armarinho|geladeira|fog[aã]o|m[oó]vel|m[oó]veis|sof[aá]|colch[aã]o|utens|eletro|tv\b|televis|m[aá]quina de lavar|micro-?ondas|ferramenta|reforma|material de constru/i, 'utilidades'],
+    [/p[oó]s-?gradua|curso|faculdade|escola|livro|mensalidade|material escolar|idioma|ingl[eê]s/i, 'educacao'],
+    [/assinatura|icloud|google one|microsoft|office|chatgpt|app\b|clube/i, 'assinaturas'],
+    [/viagem|passagem|hotel|pousada|airbnb|excurs/i, 'viagens'],
+    [/pet|ra[cç][aã]o|veterin|banho e tosa|cachorro|gato/i, 'pets'],
+    [/presente|anivers[aá]rio|festa|natal|casamento|ch[aá] de/i, 'presentes'],
+    [/d[ií]zimo|igreja|oferta|doa[cç][aã]o|vaquinha/i, 'doacoes'],
+    [/imposto|taxa|tarifa|anuidade|iof|juros do cart|cart[oó]rio|multa|irpf|darf/i, 'impostos'],
+    [/xbox|playstation|jogo|cinema|teatro|show|ingresso|passeio|lazer|bar\b|balada|parque/i, 'lazer']];
   const sugerirCategoria = nome => { for (const [re, c] of REGRAS_CAT) if (re.test(nome)) return c; return 'outros'; };
 
   /* ---------- texto e números ---------- */
@@ -206,6 +228,17 @@ window.CF = window.CF || {};
       const donos = st.groups.filter(g => g.cartao).map(g => (g.cartao.dono || (g.n.split('—')[1] || '')).trim()).filter(Boolean);
       st.nomes = st.nomes && st.nomes.length ? st.nomes : [...new Set(donos)];
       st.groups.forEach(g => { if (g.cartao && !g.cartao.dono) g.cartao.dono = (g.n.split('—')[1] || '').trim(); });
+    }
+    if (antes < 13) {
+      /* v13: mais categorias (streaming, comer fora, esporte, beleza, pets…). Contas em "Outros" — ou streaming que estava em
+         "Assinaturas", e restaurante/delivery que estava em "Lazer" — passam para a categoria nova. O que a pessoa escolheu à mão fica. */
+      st.cats = Array.isArray(st.cats) ? st.cats : [];
+      for (const [id, n] of CATS) { const c = st.cats.find(x => x.id === id); if (!c) st.cats.push({ id, n }); else if (['casa', 'saude', 'roupas', 'assinaturas', 'lazer'].includes(id) && c.n === { casa: 'Contas da casa', saude: 'Saúde', roupas: 'Roupas', assinaturas: 'Assinaturas', lazer: 'Lazer' }[id]) c.n = n; }
+      const ordem = CATS.map(c => c[0]); st.cats.sort((a, b) => (ordem.indexOf(a.id) + 1 || 99) - (ordem.indexOf(b.id) + 1 || 99));
+      for (const g of st.groups || []) if (g.tipo === 'out') for (const l of g.lines) {
+        if (l.car) continue; const nova = sugerirCategoria(l.n);
+        if (!l.cat || l.cat === 'outros' || (l.cat === 'assinaturas' && nova === 'streaming') || (l.cat === 'lazer' && nova === 'alimentacao')) if (nova !== 'outros') l.cat = nova;
+      }
     }
     st.ver = VERSAO;
     return validar(st).st;

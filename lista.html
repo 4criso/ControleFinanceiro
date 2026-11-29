@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1d5e"><title>Lista do mercado</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#eef2fb;color:#12172b}
+*{box-sizing:border-box}button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}body{margin:0;font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#eef2fb;color:#12172b}
 header{position:sticky;top:0;z-index:2;background:linear-gradient(120deg,#08164a,#1d3fd6);color:#fff;padding:14px 16px 12px}
 h1{font-size:22px;margin:0}header p{margin:4px 0 8px;opacity:.9;font-size:15px}.bar{height:10px;border-radius:6px;background:rgba(255,255,255,.25);overflow:hidden}.bar i{display:block;height:100%;background:#4ade80;width:0;transition:width .3s}
 main{padding:12px 12px 120px}h2{font-size:18px;margin:18px 4px 8px}ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -27,7 +27,7 @@ footer button{flex:1;font:inherit;font-weight:700;padding:14px;border-radius:14p
       var ds=new DecompressionStream('deflate-raw'),w=ds.writable.getWriter();w.write(u);w.close();L=JSON.parse(await new Response(ds.readable).text());}
     else if(h.indexOf('j=')===0){L=JSON.parse(decodeURIComponent(escape(b64(h.slice(2)))));}
   }catch(e){}}
-  if(L){try{L={id:String(L.id).replace(/[^w-]/g,'').slice(0,20)||'x',va:num(L.va),s:(L.s||[]).slice(0,30).map(function(sec){return [esc(sec[0]),esc(sec[1]),(sec[2]||[]).slice(0,200).map(function(x){return [esc(x[0]),esc(x[1]),num(x[2]),esc(x[3]),num(x[4]),String(x[5]).replace(/[^w-]/g,'')];})];})};}catch(e){L=null;}}
+  if(L){try{L={id:String(L.id).replace(/[^\w-]/g,'').slice(0,20)||'x',va:num(L.va),s:(L.s||[]).slice(0,30).map(function(sec){return [esc(sec[0]),esc(sec[1]),(sec[2]||[]).slice(0,200).map(function(x){return [esc(x[0]),esc(x[1]),num(x[2]),esc(x[3]),num(x[4]),String(x[5]).replace(/[^\w-]/g,'')];})];})};}catch(e){L=null;}}
   var m=document.getElementById('m');
   if(!L){m.innerHTML='<p class="vazio">Não encontrei a lista neste endereço. No computador, abra o Controle Financeiro → Mercado → <b>Levar para o celular</b>.</p>';document.querySelector('footer').hidden=true;return;}
   var chave='lista:'+L.id, st={};try{st=JSON.parse(localStorage.getItem(chave)||'{}');}catch(e){}
