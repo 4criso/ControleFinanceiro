@@ -3,7 +3,7 @@
 window.CF = window.CF || {};
 (function (CF) {
   'use strict';
-  const VERSAO = 15;
+  const VERSAO = 16;
   /* categorias padrão (dá para renomear e criar outras na tela Visão geral) */
   const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['beleza', 'Beleza'], ['utilidades', 'Utilidades'], ['educacao', 'Educação'], ['streaming', 'Streaming'], ['assinaturas', 'Assinaturas'], ['esporte', 'Esporte'], ['lazer', 'Lazer'], ['viagens', 'Viagens'], ['pets', 'Pets'], ['presentes', 'Presentes'], ['doacoes', 'Igreja e doações'], ['impostos', 'Taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
   // a ordem importa: a primeira regra que combinar decide
@@ -258,6 +258,17 @@ window.CF = window.CF || {};
     if (antes < 15) {
       /* v15: linhas de VA/VR criadas antes passam a ter a sobra calculada (receita "VA/VR …" e despesas "… (VA/VR)") */
       for (const g of st.groups || []) for (const l of g.lines || []) { if (g.tipo === 'in' && /^\s*(VA|VR|VA\/VR|vale[- ](alimenta|refei))/i.test(l.n)) l.va = true; if (g.tipo === 'out' && /\((VA|VR|VA\/VR)\)/i.test(l.n)) l.pagaVa = true; }
+    }
+    if (antes < 16) {
+      /* v16: quem já usava VA/VR só em Receitas: liga ao gasto. Marca a conta de mercado/refeição que já existe; se não houver, cria "Mercado (VA/VR)". */
+      const ins = (st.groups || []).filter(g => g.tipo === 'in').flatMap(g => g.lines), outs = (st.groups || []).filter(g => g.tipo === 'out');
+      const vas = ins.filter(l => l.va);
+      if (vas.length && !outs.some(g => g.lines.some(l => l.pagaVa))) {
+        const cand = outs.filter(g => !g.cartao && g.id !== 'div').flatMap(g => g.lines).find(l => !l.car && (l.cat === 'mercado' || l.cat === 'alimentacao' || /mercado|supermerc|refei[cç]|alimenta|a[cç]ougue|feira/i.test(l.n)));
+        if (cand) cand.pagaVa = true;
+        else { const g = outs.find(g => g.id === 'fix') || outs.find(g => !g.cartao && g.id !== 'div' && g.id !== 'avos'); const valor = fixo(vas.reduce((a, l) => a + (l.rec ? +l.rec.valor || 0 : 0), 0)), ini = vas.map(l => l.rec && l.rec.ini).filter(Boolean).sort()[0] || (st.months || [])[0];
+          if (g) { const l = { id: uid(), n: 'Mercado (VA/VR)', v: {}, d: null, cat: 'mercado', pagaVa: true }; if (valor && ini) l.rec = { valor, ini, cada: 1, fim: null }; const k = g.lines.findIndex(x => /extra|eventual/i.test(x.n)); if (k >= 0) g.lines.splice(k, 0, l); else g.lines.push(l); } }
+      }
     }
     st.ver = VERSAO;
     return validar(st).st;
