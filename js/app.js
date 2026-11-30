@@ -58,6 +58,7 @@
   function setSt(t, ruim) { const s = $('#st'); s.textContent = t; s.classList.toggle('ruim', !!ruim); }
   async function salvar() {
     if (D.soLeitura()) return;
+    if (D.foiApagado()) { D.gravarLocal(S); return; }   // dispara o recomeço; não grava
     const r = await D.gravarLocal(S); if (!r.ok) setSt('Não salvou no navegador', true);
     const a = D.arquivo();
     if (!a.tem || !a.ok) { if (r.ok) setSt(a.tem ? 'Salvo no navegador · arquivo desconectado' : 'Salvo ✓', a.tem); faixa(); return; }
@@ -724,7 +725,7 @@
     const ex = exemplos(G.n);
     const T = ent ? ['Nova entrada em ' + G.n, 'Ex.: Salário, aposentadoria, aluguel recebido', 'Todo mês (recorrente)'] : card ? ['Nova conta fixa no cartão ' + G.n, ex.fixa || 'Ex.: Netflix, Spotify, celular', 'Todo mês (recorrente)'] : div ? ['Nova dívida ou parcelamento', 'Ex.: Empréstimo pessoal, acordo, carnê', 'Parcelado'] : ['Nova conta em ' + G.n, ex.conta || 'Ex.: Água, farmácia, academia', 'Todo mês (recorrente)'];
     const padrao = T[2].startsWith('Parcelado') ? 'p' : 'r1', vis = G.lines.filter(l => !l.car);
-    modal(T[0], `${card ? '<p class="small">Para uma <b>compra</b> (à vista ou parcelada), use o botão <b>+ Compra</b>: ele põe cada parcela na fatura certa. Aqui é para o que <b>cobra todo mês</b> no cartão.</p>' : ''}<div class="form"><label>Nome<input type="text" id="nn" placeholder="${T[1]}"></label>${ent ? htmlReceb(null, 'n') + '<input type="hidden" id="nd" value="">' : card ? '<input type="hidden" id="nd" value="">' : '<label>Dia de vencimento (1 a 31, opcional)<input type="text" id="nd" inputmode="numeric"></label>'}</div>
+    modal(T[0], `${card ? '<p class="small">Para uma <b>compra</b> (à vista ou parcelada), use o botão <b>+ Compra</b>: ele põe cada parcela na fatura certa. Aqui é para o que <b>cobra todo mês</b> no cartão.</p>' : ''}<div class="form"><label>Nome<input type="text" id="nn" placeholder="${ent ? 'Ex.: Freela, hora extra, venda, aluguel recebido' : T[1]}"></label>${ent && S.nomes.length ? `<label>De quem<select id="npes">${S.nomes.map(n => `<option>${esc(n)}</option>`).join('')}<option value="">Da casa (de ninguém específico)</option></select></label>` : ''}${ent ? htmlReceb(null, 'n') + '<input type="hidden" id="nd" value="">' : card ? '<input type="hidden" id="nd" value="">' : '<label>Dia de vencimento (1 a 31, opcional)<input type="text" id="nd" inputmode="numeric"></label>'}</div>
   <h4>Valor</h4><div class="form"><label>Como se repete<select id="nt"><option value="0">Só uma vez</option>${CADAS.map(([c, t]) => `<option value="r${c}" ${'r' + c === padrao ? 'selected' : ''}>${t} (recorrente)</option>`).join('')}<option value="p" ${padrao === 'p' ? 'selected' : ''}>Parcelado</option></select></label>
   <label>${ent ? 'Valor líquido (o que cai na conta)' : 'Valor'}<input type="text" id="nv" inputmode="decimal" placeholder="0,00"></label><label>Começa em<select id="nm0">${opts(M, M.includes(A) ? A : M[0])}</select></label>
   <label id="lnp" ${padrao === 'p' ? '' : 'hidden'}>${div ? 'Parcelas que faltam' : 'Nº de parcelas'}<input type="text" id="np" inputmode="numeric" placeholder="ex.: 10"></label>${!ent ? `<label>Categoria<select id="ncat">${catOpts(div ? 'dividas' : 'outros')}</select></label>` : ''}
@@ -732,7 +733,8 @@
   ${ent ? '<p class="small mute">Informe o <b>líquido</b> que cai na conta, mas <b>sem</b> tirar o consignado nem os descontos que variam (convênio médico quando usa): esses entram como despesas, para o app acompanhar. Valor que muda todo mês? Deixe em branco e digite mês a mês na tabela.</p>' : '<p class="small mute">Recorrente e parcelado aparecem sozinhos em todos os meses certos, inclusive nos meses que forem incluídos depois. Valor que muda todo mês? Escolha "Só uma vez", deixe em branco e digite mês a mês na tabela.</p>'}`,
       [{ t: 'Cancelar' }, {
         t: 'Criar', c: 'pri', fn: o => {
-          const n = o.querySelector('#nn').value.trim(); if (!n) { toast('Digite um nome'); return false; }
+          let n = o.querySelector('#nn').value.trim(); if (!n) { toast('Digite um nome'); return false; }
+          const pes = o.querySelector('#npes'); if (pes && pes.value && !n.toLowerCase().includes(pes.value.toLowerCase())) n += ' ' + pes.value;
           const dTxt = o.querySelector('#nd').value.trim(), d = CF.diaValido(dTxt); if (dTxt && !d) { toast('O dia de vencimento vai de 1 a 31.'); return false; }
           const vr = CF.lerNumero(o.querySelector('#nv').value); if (!vr.ok || vr.valor < 0) { toast('Confira o valor.'); return false; }
           const a = o.querySelector('#nm0').value, tipo = o.querySelector('#nt').value, np = parseInt(o.querySelector('#np').value, 10) || 0;
@@ -1021,9 +1023,34 @@
   }
   const validarSegredo = (v, tipo) => tipo === 'pin' ? (/^\d{4,8}$/.test(v) ? '' : 'O PIN deve ter de 4 a 8 números.') : (v.length >= 6 ? '' : 'A senha deve ter pelo menos 6 caracteres.');
   const formSegredo = (titulo) => `<fieldset class="opc"><legend class="small mute">Tipo</legend><label class="chk"><input type="radio" name="sg-t" value="pin" checked><span><b>PIN</b>: só números, de 4 a 8 (mais fácil no celular)</span></label><label class="chk"><input type="radio" name="sg-t" value="senha"><span><b>Senha</b>: letras e números, 6 ou mais (mais forte)</span></label></fieldset>
-    <div class="form"><label>${titulo}<input type="password" id="sg-a" inputmode="numeric" autocomplete="new-password"></label><label>Repita<input type="password" id="sg-b" inputmode="numeric" autocomplete="new-password"></label></div>`;
-  const ligarTipo = o => o.querySelectorAll('input[name=sg-t]').forEach(r => r.onchange = () => { const pin = r.value === 'pin' && r.checked; ['#sg-a', '#sg-b'].forEach(id => { const i = o.querySelector(id); if (r.checked) { if (r.value === 'pin') i.setAttribute('inputmode', 'numeric'); else i.removeAttribute('inputmode'); } }); });
-  function lerSegredo(o) { const tipo = o.querySelector('input[name=sg-t]:checked').value, a = o.querySelector('#sg-a').value, b = o.querySelector('#sg-b').value, e = validarSegredo(a, tipo) || (a !== b ? 'Os dois não são iguais.' : ''); if (e) { toast(e); return null; } return { tipo, a }; }
+    <div class="form sg-form"><label>${titulo}<span class="sg-cx"><input type="password" id="sg-a" inputmode="numeric" autocomplete="new-password" aria-describedby="sg-ma"><span class="sg-ok" aria-hidden="true">✓</span></span><small class="sg-m" id="sg-ma" aria-live="polite">PIN: de 4 a 8 números.</small></label>
+      <label>Repita para confirmar<span class="sg-cx"><input type="password" id="sg-b" inputmode="numeric" autocomplete="new-password" aria-describedby="sg-mb"><span class="sg-ok" aria-hidden="true">✓</span></span><small class="sg-m" id="sg-mb" aria-live="polite">Digite de novo, igualzinho.</small></label></div>
+    <label class="chk small"><input type="checkbox" id="sg-ver"><span>Mostrar o que estou digitando</span></label>`;
+  // confere na hora: verde quando está certo, vermelho com o motivo quando não
+  function conferirSegredo(o, forcar) {
+    const tipo = o.querySelector('input[name=sg-t]:checked').value, A = o.querySelector('#sg-a'), B = o.querySelector('#sg-b'), a = A.value, b = B.value;
+    const ma = o.querySelector('#sg-ma'), mb = o.querySelector('#sg-mb'), ea = validarSegredo(a, tipo);
+    const marca = (inp, m, estado, txt) => { const lb = inp.closest('label'); lb.classList.toggle('sg-bom', estado === 'ok'); lb.classList.toggle('sg-ruim', estado === 'erro'); m.textContent = txt; };
+    const fA = forcar === true;
+    if (!a && !fA) marca(A, ma, '', tipo === 'pin' ? 'PIN: de 4 a 8 números.' : 'Senha: 6 ou mais letras e números.');
+    else if (ea) marca(A, ma, fA || (tipo === 'pin' && (/\D/.test(a) || a.length > 8)) || (forcar === 'b' && a) ? 'erro' : '', ea + (tipo === 'pin' && a && !/\D/.test(a) ? ` (${a.length} digitado${a.length > 1 ? 's' : ''})` : ''));
+    else marca(A, ma, 'ok', tipo === 'pin' ? 'PIN válido.' : 'Senha válida.');
+    if (!b && !forcar) marca(B, mb, '', 'Digite de novo, igualzinho.');
+    else if (!b) marca(B, mb, 'erro', 'Repita aqui o mesmo ' + (tipo === 'pin' ? 'PIN.' : 'senha.'));
+    else if (a === b && !ea) marca(B, mb, 'ok', 'Os dois são iguais. ✓');
+    else if (a === b) marca(B, mb, '', 'Iguais, mas veja o aviso acima.');
+    else if (a.startsWith(b) && !forcar) marca(B, mb, '', 'Continue digitando…');
+    else marca(B, mb, 'erro', 'Não é igual ao de cima. Confira e digite de novo.');
+    return ea || (a !== b ? 'Os dois não são iguais.' : '');
+  }
+  const ligarTipo = o => {
+    o.querySelectorAll('input[name=sg-t]').forEach(r => r.onchange = () => { ['#sg-a', '#sg-b'].forEach(id => { const i = o.querySelector(id); if (r.checked) { if (r.value === 'pin') i.setAttribute('inputmode', 'numeric'); else i.removeAttribute('inputmode'); } }); conferirSegredo(o); });
+    ['#sg-a', '#sg-b'].forEach(id => o.querySelector(id).addEventListener('input', () => conferirSegredo(o)));
+    o.querySelector('#sg-b').addEventListener('blur', () => { if (o.querySelector('#sg-b').value) conferirSegredo(o, 'b'); });
+    const v = o.querySelector('#sg-ver'); if (v) v.onchange = () => ['#sg-a', '#sg-b'].forEach(id => { o.querySelector(id).type = v.checked ? 'text' : 'password'; });
+    setTimeout(() => { const a = o.querySelector('#sg-a'); if (a) a.focus(); }, 50);
+  };
+  function lerSegredo(o) { const tipo = o.querySelector('input[name=sg-t]:checked').value, a = o.querySelector('#sg-a').value, e = conferirSegredo(o, true); if (e) { const el = o.querySelector(validarSegredo(a, tipo) ? '#sg-a' : '#sg-b'); if (el) { el.focus(); el.select(); } return null; } return { tipo, a }; }
   function configurarProtecao() {
     if (D.soLeitura()) return toast('Esta janela está só para leitura.');
     modal('Proteger com PIN ou senha', `<p>Os dados passam a ficar <b>criptografados</b> neste aparelho: sem o PIN ou a senha, ninguém consegue ler, nem mexendo no navegador. O app também bloqueia sozinho depois de alguns minutos sem uso.</p>${formSegredo('PIN ou senha')}
@@ -1055,12 +1082,13 @@
     const jaApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone || D.lsGet('cfcm:instalado') === '1';
     if (jaApp) return '';
     const arquivo = location.protocol === 'file:';
+    const depoisEdge = '<details class="small"><summary>Já instalei mas o ícone não está na área de trabalho</summary><ol class="passo-l"><li>No Edge, digite na barra de endereço <b>edge://apps</b> e aperte Enter.</li><li>No <b>Controle Financeiro</b>, clique em <b>⋯</b> (ou com o botão direito) → <b>Criar atalho na área de trabalho</b>.</li><li>No Chrome: <b>chrome://apps</b> → botão direito no ícone → <b>Criar atalhos</b> → marque <b>Área de trabalho</b>.</li></ol></details>';
     let corpo;
-    if (pedidoInstalar) corpo = `<p>Crie um ícone para abrir o controle como um aplicativo, ${cel ? 'na tela inicial do celular' : 'na área de trabalho e no menu Iniciar'}.</p><button class="pri" id="at-inst">📌 Criar o ícone agora</button>`;
+    if (pedidoInstalar) corpo = `<p>Crie um ícone para abrir o controle como um aplicativo, ${cel ? 'na tela inicial do celular' : 'na área de trabalho e no menu Iniciar'}.</p><button class="pri" id="at-inst">📌 Criar o ícone agora</button>${cel ? '' : '<p class="small">Depois de clicar em <b>Instalar</b>, o Edge abre uma janelinha "Aplicativo instalado" com opções: marque <b>Criar atalho na área de trabalho</b> e clique em <b>Permitir</b>. Passou direto? Veja abaixo como criar depois.</p>' + depoisEdge}`;
     else if (arquivo) corpo = `<p>Para abrir sempre pelo ícone, sem procurar a pasta:</p><ol class="passo-l"><li>Abra a pasta do app (<b>Documentos → ControleFinanceiro</b>, onde está o index.html).</li><li>Dê dois cliques em <b>CRIAR ATALHO NA AREA DE TRABALHO</b>.</li><li>Se o Windows mostrar "O Windows protegeu o computador", clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. É o próprio arquivo do app, que só cria o atalho.</li><li>Pronto: o ícone <b>Controle Financeiro</b> aparece na área de trabalho e abre no Edge, como um aplicativo.</li></ol>`;
     else if (ios) corpo = `<ol class="passo-l"><li>No Safari, toque no botão <b>Compartilhar</b> (o quadrado com a seta para cima ⬆️).</li><li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>. O ícone aparece junto com os outros aplicativos.</li></ol>`;
     else if (android) corpo = `<ol class="passo-l"><li>No Chrome, toque no menu <b>⋮</b> (três pontinhos, no canto de cima).</li><li>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li>Confirme. O ícone aparece na tela inicial.</li></ol>`;
-    else corpo = `<ol class="passo-l"><li><b>No Edge:</b> menu <b>⋯</b> (canto de cima) → <b>Aplicativos</b> → <b>Instalar este site como um aplicativo</b>. Depois clique com o botão direito no ícone e escolha <b>Fixar na área de trabalho</b> (ou na barra de tarefas).</li><li><b>No Chrome:</b> clique no ícone de instalar (um monitor com seta) no fim da barra de endereço, ou menu <b>⋮</b> → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b>.</li></ol>`;
+    else corpo = `<p>Pelo endereço da internet, o ícone é criado <b>instalando o site como aplicativo</b> (o navegador não deixa um site criar atalho sozinho):</p><ol class="passo-l"><li><b>No Edge:</b> menu <b>⋯</b> (canto de cima, à direita) → <b>Aplicativos</b> → <b>Instalar este site como um aplicativo</b> → <b>Instalar</b>.</li><li>Na janelinha "Aplicativo instalado" que aparece, marque <b>Criar atalho na área de trabalho</b> (e, se quiser, Fixar na barra de tarefas) e clique em <b>Permitir</b>.</li><li><b>No Chrome:</b> ícone de instalar (um monitor com seta) no fim da barra de endereço → <b>Instalar</b>. O Chrome já cria o atalho na área de trabalho.</li></ol>${depoisEdge}`;
     return `<details class="card sec atalho" data-curto="${curto ? 1 : 0}" ${curto ? '' : 'open'}><summary class="sf-s"><span class="sf-t"><b>📌 Ícone ${cel ? 'na tela inicial' : 'na área de trabalho'}</b><small>${curto ? 'ainda dá tempo: crie o atalho para abrir com um clique' : 'opcional, leva 1 minuto'}</small></span><i class="chev" aria-hidden="true"></i></summary>${corpo}</details>`;
   }
   function ligarAtalho() { const b = $('#at-inst'); if (b) b.onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice.catch(() => null); if (r && r.outcome === 'accepted') D.lsSet('cfcm:instalado', '1'); pedidoInstalar = null; }; }
@@ -1069,7 +1097,10 @@
   /* ---------- ASSISTENTE: começar do zero ---------- */
   const CONTAS_COMUNS = [['Aluguel', 'moradia'], ['Condomínio', 'moradia'], ['Luz', 'casa'], ['Água', 'casa'], ['Gás', 'casa'], ['Internet', 'casa'], ['Celular', 'casa'], ['Plano de saúde', 'saude'], ['Mercado', 'mercado'], ['Escola / faculdade', 'educacao'], ['Streaming (Netflix etc.)', 'assinaturas'], ['Transporte', 'carro']];
   let wz = null;
-  function novoWizard() { wz = { passo: 0, nomes: ['', ''], salarios: [{ n: '', v: '', rt: 'util', rn: 5 }], descFolha: false, contas: {}, extras: [], cartoes: [], temCarro: false, carro: { nome: '', saldo: '', parcela: '', n: '', taxa: '', valor: '', vender: false }, temCons: false, cons: { nome: '', saldo: '', parcela: '', n: '', taxa: '' }, emprest: [], dividas: [], reserva: '', pin: true }; }
+  const TIPOS_RENDA = [['sal', 'Salário'], ['apo', 'Aposentadoria'], ['pen', 'Pensão'], ['aut', 'Renda autônoma (bico, por conta)'], ['alu', 'Aluguel recebido'], ['out', 'Outra renda']];
+  const nomeRenda = x => { const t = (TIPOS_RENDA.find(r => r[0] === x.t) || TIPOS_RENDA[0])[1].replace(/ \(.*\)$/, ''); return (t + ' ' + (x.p || '').trim()).trim(); };
+  const pessoasWz = () => [...new Set(wz.salarios.map(x => (x.p || '').trim()).filter(Boolean))];
+  function novoWizard() { wz = { passo: 0, nomes: [], salarios: [{ p: '', t: 'sal', v: '', rt: 'util', rn: 5, temVa: false, va: '' }], descFolha: false, contas: {}, extras: [], cartoes: [], temCarro: false, carro: { nome: '', saldo: '', parcela: '', n: '', taxa: '', valor: '', vender: false }, temCons: false, cons: { nome: '', saldo: '', parcela: '', n: '', taxa: '' }, emprest: [], dividas: [], reserva: '', pin: true }; }
   const DICA = t => `<small class="dica">${t}</small>`;
   // completa o que falta num empréstimo: juros, saldo ou nº de parcelas (devolve textos para mostrar)
   function completarEmprestimo(x) {
@@ -1082,28 +1113,35 @@
   }
   function rInicio() {
     if (!wz) novoWizard();
-    const P = ['Quem usa', 'Renda', 'Cartões', 'Contas do mês', 'Dívidas', 'Reserva e pronto'], p = wz.passo, nomes = wz.nomes.map(n => n.trim()).filter(Boolean);
-    const cartoesOk = wz.cartoes.filter(c => (c.b || '').trim()), ondeOpts = sel => `<option value="">Boleto / débito / Pix</option>${cartoesOk.map((c, k) => `<option value="${k}" ${String(sel) === String(k) ? 'selected' : ''}>Cartão ${esc(c.b)}${c.d ? ' (' + esc(c.d) + ')' : ''}</option>`).join('')}`;
+    const P = ['Quem traz dinheiro', 'Cartões', 'Contas do mês', 'Dívidas', 'Reserva e pronto'], p = wz.passo; wz.nomes = pessoasWz(); const nomes = wz.nomes;
+    const temVA = wz.salarios.some(x => x.temVa && x.va);
+    const cartoesOk = wz.cartoes.filter(c => (c.b || '').trim()), ondeOpts = sel => `<option value="">Boleto / Pix / débito</option>${wz.cartoes.map((c, k) => (c.b || '').trim() ? `<option value="${k}" ${String(sel) === String(k) ? 'selected' : ''}>Cartão ${esc(c.b)}${c.d ? ' (' + esc(c.d) + ')' : ''}</option>` : '').join('')}<option value="va" ${sel === 'va' ? 'selected' : ''}>VA / VR${temVA ? '' : ' (informe o valor no passo 1)'}</option><option value="novo">Cartão que ainda não cadastrei…</option>`;
     const passo = () => {
-      if (p === 0) return `<div class="av ok" style="margin-bottom:14px"><b>Já usava o controle?</b> (por exemplo, depois de limpar o navegador ou trocar de computador) <label class="arquivo mini"><input type="file" id="wz-rest" accept=".json"><span>Restaurar de um backup ou do meus-dados.json</span></label></div>${htmlAtalho()}<h2>Quem vai usar este controle?</h2><p>Os nomes aparecem no título (ex.: "Controle Financeiro · Ana &amp; João") e nos cartões de cada um.</p>
-        <div class="form">${wz.nomes.map((n, i) => `<label>Pessoa ${i + 1}<input type="text" data-wn="${i}" value="${esc(n)}" placeholder="${i ? 'opcional' : 'seu nome'}"></label>`).join('')}</div><button class="lnk" id="wz-maisnome">+ Mais uma pessoa</button>`;
-      if (p === 1) return `<h2>Quanto entra por mês?</h2>
-        <div class="av"><b>Qual valor colocar?</b> O <b>líquido</b>: o salário bruto menos os descontos que <b>sempre</b> vêm no holerite (INSS, imposto, convênio odontológico…). <b>Não</b> tire o consignado nem os descontos que variam (convênio médico quando usa, faltas): eles entram como despesas, para o app acompanhar. Use "Calcular pelo bruto" se ajudar.</div>
-        ${wz.salarios.map((x, i) => `<div class="card sec wz-sal"><div class="form wl"><label>De quem / o quê<input type="text" data-wsn="${i}" value="${esc(x.n || (nomes[i] ? 'Salário ' + nomes[i] : ''))}" placeholder="ex.: Salário Ana"></label><label>Valor líquido por mês (R$)<input type="text" class="in" data-wsv="${i}" inputmode="decimal" value="${esc(x.v)}"></label>
-          <label>Quando cai<select data-wsr="${i}">${RECEB_OPC.map(([k, t]) => `<option value="${k}" ${k === (x.rt || 'util') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${x.rt === 'ultimo' ? '' : `<label>${x.rt === 'util' || !x.rt ? 'Qual dia útil' : 'Dia'}<input type="text" class="in" data-wsd="${i}" inputmode="numeric" value="${esc(x.rn || 5)}"></label>`}${i ? `<button class="lixo" data-wsx="${i}" aria-label="Tirar esta entrada">${ICON.lixo}</button>` : ''}</div>
-          <details class="calc-bruto"><summary>Calcular pelo bruto</summary><div class="form wl"><label>Salário bruto (R$)<input type="text" class="in" data-wsb="${i}" inputmode="decimal" placeholder="ex.: 4.000,00"></label><label>Descontos que sempre vêm (R$)<input type="text" class="in" data-wsdc="${i}" inputmode="decimal" placeholder="ex.: 380 + 25"></label><button data-wscalc="${i}">Usar o líquido</button></div>${DICA('Some os descontos fixos com +. Ex.: INSS 380 + odontológico 25.')}</details></div>`).join('')}
-        <button class="lnk" id="wz-maissal">+ Outra entrada (outro salário, aposentadoria, pensão…)</button>
-        ${DICA('5º dia útil: pela CLT, o sábado conta como dia útil; domingos e feriados não. "Último dia do próprio mês": o salário de novembro cai em 30/11.')}
+      if (p === 0) return `<div class="av ok" style="margin-bottom:14px"><b>Já usava o controle?</b> (por exemplo, depois de limpar o navegador ou trocar de computador) <label class="arquivo mini"><input type="file" id="wz-rest" accept=".json"><span>Restaurar de um backup ou do meus-dados.json</span></label></div>${htmlAtalho()}
+        <h2>Quem traz dinheiro para casa?</h2><p>Comece pelo que <b>entra</b>: cada salário, aposentadoria ou renda, e <b>de quem</b> é. Os nomes daqui viram os nomes do controle (no título, nos cartões e nas receitas).</p>
+        <div class="av"><b>Qual valor colocar?</b> O <b>líquido</b>: o bruto menos os descontos que <b>sempre</b> vêm no holerite (INSS, imposto, convênio odontológico…). <b>Não</b> tire o consignado nem os descontos que variam (convênio médico quando usa, faltas): eles entram como despesas, para o app acompanhar. Use "Calcular pelo bruto" se ajudar.</div>
+        <datalist id="wz-pessoas">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+        ${wz.salarios.map((x, i) => `<div class="card sec wz-sal"><div class="form wl"><label><span>De quem <b class="neg" aria-hidden="true">*</b></span><input type="text" data-wsp="${i}" list="wz-pessoas" value="${esc(x.p || '')}" placeholder="${i ? 'nome (pode repetir)' : 'seu nome'}" required></label><label>O que é<select data-wst="${i}">${TIPOS_RENDA.map(([k, t]) => `<option value="${k}" ${k === (x.t || 'sal') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Valor líquido por mês (R$)<input type="text" class="in" data-wsv="${i}" inputmode="decimal" value="${esc(x.v)}"></label>
+          <label>Quando cai<select data-wsr="${i}">${RECEB_OPC.map(([k, t]) => `<option value="${k}" ${k === (x.rt || 'util') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${x.rt === 'ultimo' ? '' : `<label>${x.rt === 'util' || !x.rt ? 'Qual dia útil' : 'Dia'}<input type="text" class="in" data-wsd="${i}" inputmode="numeric" value="${esc(x.rn || 5)}"></label>`}${i ? `<button class="lixo" data-wsx="${i}" aria-label="Tirar esta renda">${ICON.lixo}</button>` : ''}</div>
+          <p class="small mute wz-ln">Vai aparecer como <b data-wsln="${i}">${esc(nomeRenda(x) || '—')}</b></p>
+          <label class="chk"><input type="checkbox" data-wsva="${i}" ${x.temVa ? 'checked' : ''}><span>Recebe <b>vale-alimentação / refeição (VA/VR)</b></span></label>${x.temVa ? `<div class="form wl"><label>Valor do VA/VR por mês (R$)<input type="text" class="in" data-wsvv="${i}" inputmode="decimal" value="${esc(x.va || '')}"></label></div>` : ''}
+          <details class="calc-bruto"><summary>Calcular pelo bruto</summary><div class="form wl"><label>Bruto (R$)<input type="text" class="in" data-wsb="${i}" inputmode="decimal" placeholder="ex.: 4.000,00"></label><label>Descontos que sempre vêm (R$)<input type="text" class="in" data-wsdc="${i}" inputmode="decimal" placeholder="ex.: 380 + 25"></label><button data-wscalc="${i}">Usar o líquido</button></div>${DICA('Some os descontos fixos com +. Ex.: INSS 380 + odontológico 25.')}</details></div>`).join('')}
+        <button class="lnk" id="wz-maissal">+ Outra pessoa ou outra renda (2º salário, aposentadoria, pensão…)</button>
+        ${DICA('Mesma pessoa com duas rendas? Repita o nome. 5º dia útil: pela CLT, o sábado conta como dia útil; domingos e feriados não. "Último dia do próprio mês": o salário de novembro cai em 30/11. Ganhos que variam (freela, venda, hora extra) entram depois, mês a mês, em "Receita extra/eventual".')}
         <label class="chk" style="margin-top:12px"><input type="checkbox" id="wz-dfolha" ${wz.descFolha ? 'checked' : ''}><span>Às vezes vem <b>desconto extra no holerite</b> (convênio médico quando usa, faltas, adiantamento). O app cria a linha <b>"Descontos em folha"</b>, sem valor, para preencher só quando acontecer.</span></label>`;
-      if (p === 2) return `<h2>Cartões de crédito</h2><p>Cadastre cada cartão de cada pessoa. O fechamento e o vencimento estão no aplicativo do banco ou na fatura (às vezes mudam 1 dia; o app avisa nas compras perto do fechamento).</p>
+      if (p === 1) return `<h2>Cartões de crédito</h2><p>Cadastre cada cartão de cada pessoa. O fechamento e o vencimento estão no aplicativo do banco ou na fatura (às vezes mudam 1 dia; o app avisa nas compras perto do fechamento).</p>
         ${wz.cartoes.map((c, i) => `<div class="card sec"><div class="form wl"><label>Banco / loja<input type="text" data-wkb="${i}" value="${esc(c.b)}" placeholder="ex.: Nubank"></label><label>De quem<select data-wkd="${i}">${(nomes.length ? nomes : ['Eu']).map(n => `<option ${n === c.d ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>Fecha dia<input type="text" class="in" data-wkf="${i}" inputmode="numeric" value="${esc(c.f)}"></label><label>Vence dia<input type="text" class="in" data-wkv="${i}" inputmode="numeric" value="${esc(c.v)}"></label><label>Limite (R$)<input type="text" class="in" data-wkl="${i}" inputmode="decimal" value="${esc(c.l)}"></label><button class="lixo" data-wkx="${i}" aria-label="Tirar este cartão">${ICON.lixo}</button></div>
           <h4 style="margin:10px 0 4px">Compras parceladas que ainda estão sendo pagas neste cartão</h4>${(c.pc || []).map((x, j) => `<div class="form wl"><label>O quê<input type="text" data-wkpn="${i}|${j}" value="${esc(x.n)}" placeholder="${esc((exemplos(c.b).compra || 'Ex.: Tênis, presente').replace('Ex.', 'ex.'))}"></label><label>Valor da parcela (R$)<input type="text" class="in" data-wkpv="${i}|${j}" inputmode="decimal" value="${esc(x.v)}"></label><label>Parcelas que faltam<input type="text" class="in" data-wkpq="${i}|${j}" inputmode="numeric" value="${esc(x.q)}"></label></div>`).join('')}<button class="lnk" data-wkpadd="${i}">+ Compra parcelada</button></div>`).join('') || '<p class="mute">Nenhum cartão ainda. Se não usam cartão, é só continuar.</p>'}
         <button class="pri" id="wz-cartao">+ Adicionar cartão</button>${DICA('Assinaturas e contas que vêm na fatura (streaming, celular) ficam no próximo passo: lá dá para dizer que são pagas no cartão.')}`;
-      if (p === 3) return `<h2>Quais contas vocês pagam todo mês?</h2><p>Marque, coloque o valor aproximado e diga <b>onde paga</b>. Não precisa ser exato: depois o app compara com o que foi pago de verdade.</p>
+      if (p === 2) return `<h2>Quais contas vocês pagam todo mês?</h2><p>Marque, coloque o valor aproximado e diga <b>onde paga</b>. Não precisa ser exato: depois o app compara com o que foi pago de verdade.</p>
+        <details class="small wz-onde"><summary>Como escolher "onde paga"</summary><ul class="list">
+          <li><span><b>Boleto / Pix / débito</b>: sai direto da conta. Tem dia de vencimento.</span></li>
+          <li><span><b>Cartão</b> (celular, streaming, compras pela carteira do celular): a conta entra na <b>fatura</b> daquele cartão e é paga junto com ela. Ainda não cadastrou o cartão? Escolha <b>"Cartão que ainda não cadastrei…"</b> e dê só o nome: o fechamento e o vencimento podem ser preenchidos depois.</span></li>
+          <li><span><b>VA / VR</b> (mercado, refeição): o vale entra como receita e a conta como despesa. Se o mercado passar do vale, a diferença sai do salário automaticamente; se sobrar vale, aparece como sobra.</span></li></ul></details>
         <ul class="list wz-contas">${CONTAS_COMUNS.map(([n], i) => { const c = wz.contas[n] || {}; return `<li><label class="chk"><input type="checkbox" data-wc="${i}" ${c.on ? 'checked' : ''}><span>${esc(n)}</span></label><input type="text" class="in" data-wcv="${i}" inputmode="decimal" placeholder="R$" value="${esc(c.v || '')}" aria-label="Valor de ${esc(n)}"><select data-wco="${i}" aria-label="Onde paga ${esc(n)}">${ondeOpts(c.o)}</select><input type="text" class="in" data-wcd="${i}" inputmode="numeric" placeholder="dia" value="${esc(c.d || '')}" aria-label="Dia de vencimento de ${esc(n)}" ${c.o !== undefined && c.o !== '' ? 'hidden' : ''}></li>`; }).join('')}
         ${wz.extras.map((c, i) => `<li><label class="chk"><input type="checkbox" checked disabled><span><input type="text" data-wxn="${i}" value="${esc(c.n)}" placeholder="Nome da conta" aria-label="Nome da conta"></span></label><input type="text" class="in" data-wxv="${i}" inputmode="decimal" placeholder="R$" value="${esc(c.v || '')}" aria-label="Valor"><select data-wxo="${i}" aria-label="Onde paga">${ondeOpts(c.o)}</select><input type="text" class="in" data-wxd="${i}" inputmode="numeric" placeholder="dia" value="${esc(c.d || '')}" aria-label="Dia de vencimento" ${c.o ? 'hidden' : ''}></li>`).join('')}</ul>
-        <button class="lnk" id="wz-maisconta">+ Outra conta</button>${DICA('Pago no cartão (ex.: celular, streaming): a conta entra na fatura daquele cartão, sem dia próprio. Valor que muda todo mês: deixe em branco e preencha mês a mês depois.')}`;
-      if (p === 4) {
+        <button class="lnk" id="wz-maisconta">+ Outra conta</button>${DICA('Valor que muda todo mês: deixe em branco e preencha mês a mês depois.')}`;
+      if (p === 3) {
         const car = completarEmprestimo(wz.carro), co = completarEmprestimo(wz.cons);
         return `<h2>Dívidas e empréstimos</h2><p>Tudo opcional. Com isso o app monta a <b>fila de quitação</b>: a sobra de cada mês vai primeiro para o financiamento, depois para o consignado, depois para as dívidas negativadas. Os dados estão no <b>contrato</b> ou no <b>app do banco</b>.</p>
         <label class="chk"><input type="checkbox" id="wz-tc" ${wz.temCarro ? 'checked' : ''}><span>Temos um <b>financiamento</b> (carro, moto, imóvel…)</span></label>
@@ -1128,18 +1166,19 @@
         ${contasMes ? `<p>Pelo que vocês informaram, as contas somam cerca de <b>${f0(contasMes)} por mês</b>. Escolha uma meta:</p><div class="row"><button data-wres="${sug(3)}">3 meses: ${f0(sug(3))}</button><button data-wres="${sug(6)}">6 meses: ${f0(sug(6))}</button></div>` : '<p class="small mute">Ainda não há contas informadas para sugerir um valor; dá para definir depois na aba Metas.</p>'}
         <div class="form" style="margin-top:10px"><label>Meta da reserva (R$)<input type="text" class="in" id="wz-res" inputmode="decimal" value="${esc(wz.reserva)}" placeholder="ex.: ${contasMes ? NUM.format(sug(3)) : '10.000,00'}"></label></div>${DICA('Pode deixar em branco e decidir depois. Na aba Quitação dá para escolher juntar a reserva antes ou depois de adiantar as dívidas.')}
         <h2 style="margin-top:18px">Tudo pronto!</h2><p>O controle de <b>${esc(nomes.join(' & ') || 'vocês')}</b> vai começar em <b>${ml(H.ativa)}</b>, com 12 meses à frente.</p>
-        <ul class="list"><li>${wz.salarios.filter(x => x.v).length} entrada(s) por mês</li><li>${Object.values(wz.contas).filter(c => c.on).length + wz.extras.filter(c => c.n).length} conta(s) do mês</li><li>${cartoesOk.length} cartão(ões), ${wz.cartoes.reduce((a, c) => a + (c.pc || []).filter(x => x.n).length, 0)} compra(s) parcelada(s)</li><li>${(wz.temCarro ? 1 : 0) + (wz.temCons ? 1 : 0) + wz.emprest.filter(x => x.n).length + wz.dividas.length} dívida(s) e empréstimo(s)</li></ul>
+        <ul class="list"><li>${wz.salarios.filter(x => x.v).length} renda(s) por mês${wz.salarios.some(x => x.temVa && x.va) ? ' + VA/VR' : ''}</li><li>${Object.values(wz.contas).filter(c => c.on).length + wz.extras.filter(c => c.n).length} conta(s) do mês</li><li>${cartoesOk.length} cartão(ões), ${wz.cartoes.reduce((a, c) => a + (c.pc || []).filter(x => x.n).length, 0)} compra(s) parcelada(s)</li><li>${(wz.temCarro ? 1 : 0) + (wz.temCons ? 1 : 0) + wz.emprest.filter(x => x.n).length + wz.dividas.length} dívida(s) e empréstimo(s)</li></ul>
         <label class="chk"><input type="checkbox" id="wz-pin" ${wz.pin !== false ? 'checked' : ''}><span><b>Proteger com PIN ou senha</b> (recomendado): os dados ficam criptografados e ninguém que use este aparelho consegue ver.</span></label>
         ${htmlAtalho(true)}
         <p class="small mute">Depois, leia o <b>Manual</b> (botão amarelo no topo). Ele explica cada tela.</p>`;
     };
-    $('#v-inicio').innerHTML = `<div class="hero"><div style="flex:1"><span class="tag">Começar do zero</span><h1 style="margin-top:10px">Vamos montar o seu controle</h1><p style="margin:6px 0 0">São 6 passos curtos. Tudo pode ser mudado depois.</p></div></div>
+    $('#v-inicio').innerHTML = `<div class="hero"><div style="flex:1"><span class="tag">Começar do zero</span><h1 style="margin-top:10px">Vamos montar o seu controle</h1><p style="margin:6px 0 0">São 5 passos curtos. Tudo pode ser mudado depois.</p></div></div>
       <ol class="wz-passos">${P.map((t, i) => `<li class="${i < p ? 'feito' : i === p ? 'atual' : ''}" ${i === p ? 'aria-current="step"' : ''}><span>${i + 1}</span>${t}</li>`).join('')}</ol>
-      <section class="card sec wz">${passo()}<div class="row wz-nav">${p ? '<button id="wz-v">◀ Voltar</button>' : (S ? '<a class="btn" href="#mes">Cancelar</a>' : '')}<span style="flex:1"></span>${p < 5 ? '<button class="pri big" id="wz-p">Continuar ▶</button>' : '<button class="pri big" id="wz-fim">Criar meu controle</button>'}</div></section>`;
+      <section class="card sec wz">${passo()}<div class="row wz-nav">${p ? '<button id="wz-v">◀ Voltar</button>' : (S ? '<a class="btn" href="#mes">Cancelar</a>' : '')}<span style="flex:1"></span>${p < 4 ? '<button class="pri big" id="wz-p">Continuar ▶</button>' : '<button class="pri big" id="wz-fim">Criar meu controle</button>'}</div></section>`;
     lerAssistente = () => { try { ler(); } catch (e) { } };
     const ler = () => {
-      $$('[data-wn]').forEach(e => wz.nomes[+e.dataset.wn] = e.value);
-      $$('[data-wsn]').forEach(e => wz.salarios[+e.dataset.wsn].n = e.value); $$('[data-wsv]').forEach(e => wz.salarios[+e.dataset.wsv].v = e.value);
+      $$('[data-wsp]').forEach(e => wz.salarios[+e.dataset.wsp].p = e.value); $$('[data-wst]').forEach(e => wz.salarios[+e.dataset.wst].t = e.value); $$('[data-wsv]').forEach(e => wz.salarios[+e.dataset.wsv].v = e.value);
+      $$('[data-wsva]').forEach(e => wz.salarios[+e.dataset.wsva].temVa = e.checked); $$('[data-wsvv]').forEach(e => wz.salarios[+e.dataset.wsvv].va = e.value);
+      wz.nomes = pessoasWz();
       $$('[data-wsr]').forEach(e => wz.salarios[+e.dataset.wsr].rt = e.value); $$('[data-wsd]').forEach(e => wz.salarios[+e.dataset.wsd].rn = parseInt(e.value, 10) || 5);
       if ($('#wz-dfolha')) wz.descFolha = $('#wz-dfolha').checked;
       $$('[data-wc]').forEach(e => { const n = CONTAS_COMUNS[+e.dataset.wc][0]; wz.contas[n] = Object.assign(wz.contas[n] || {}, { on: e.checked }); });
@@ -1158,16 +1197,27 @@
     const re = () => { ler(); render(); };
     const ir = n => { ler(); wz.passo = n; render(); window.scrollTo(0, 0); };
     if ($('#wz-v')) $('#wz-v').onclick = () => ir(p - 1);
-    if ($('#wz-p')) $('#wz-p').onclick = () => { ler(); if (p === 0 && !wz.nomes.some(n => n.trim())) return toast('Digite pelo menos um nome.'); ir(p + 1); };
-    if ($('#wz-maisnome')) $('#wz-maisnome').onclick = () => { ler(); wz.nomes.push(''); render(); };
-    if ($('#wz-maissal')) $('#wz-maissal').onclick = () => { ler(); wz.salarios.push({ n: nomes[wz.salarios.length] ? 'Salário ' + nomes[wz.salarios.length] : '', v: '', rt: 'util', rn: 5 }); render(); };
+    if ($('#wz-p')) $('#wz-p').onclick = () => { ler(); if (p === 0) { const semNome = wz.salarios.findIndex(x => !(x.p || '').trim() && (x.v || x.temVa || wz.salarios.length === 1)); if (semNome >= 0 || !pessoasWz().length) { toast('Diga de quem é cada renda (o nome da pessoa).'); const el = $('[data-wsp="' + Math.max(0, semNome) + '"]'); if (el) { el.focus(); el.classList.add('erro-in'); } return; } wz.salarios = wz.salarios.filter(x => (x.p || '').trim()); wz.cartoes.forEach(c => { if (!pessoasWz().includes(c.d)) c.d = pessoasWz()[0]; }); } ir(p + 1); };
+    if ($('#wz-maissal')) $('#wz-maissal').onclick = () => { ler(); wz.salarios.push({ p: '', t: 'sal', v: '', rt: 'util', rn: 5, temVa: false, va: '' }); render(); setTimeout(() => { const el = $('[data-wsp="' + (wz.salarios.length - 1) + '"]'); if (el) el.focus(); }, 30); };
+    $$('[data-wsva]').forEach(e => e.onchange = re); $$('[data-wst]').forEach(e => e.onchange = () => { ler(); const i = e.dataset.wst, b = $('[data-wsln="' + i + '"]'); if (b) b.textContent = nomeRenda(wz.salarios[+i]) || '—'; });
+    $$('[data-wsp]').forEach(e => e.oninput = () => { e.classList.remove('erro-in'); const i = +e.dataset.wsp; wz.salarios[i].p = e.value; const b = $('[data-wsln="' + i + '"]'); if (b) b.textContent = nomeRenda(wz.salarios[i]) || '—'; });
     $$('[data-wsx]').forEach(b => b.onclick = () => { ler(); wz.salarios.splice(+b.dataset.wsx, 1); render(); });
     $$('[data-wsr]').forEach(e => e.onchange = re);
     $$('[data-wscalc]').forEach(b => b.onclick = () => { const i = b.dataset.wscalc, br = CF.lerNumero($('[data-wsb="' + i + '"]').value), dc = CF.lerNumero($('[data-wsdc="' + i + '"]').value || '0'); if (!br.ok || !br.valor || !dc.ok) return toast('Informe o bruto e os descontos.'); ler(); wz.salarios[+i].v = NUM.format(CF.fixo(br.valor - dc.valor)); render(); toast('Líquido: ' + f(br.valor - dc.valor)); });
     if ($('#wz-cartao')) $('#wz-cartao').onclick = () => { ler(); wz.cartoes.push({ b: '', d: nomes[0] || '', f: '', v: '', l: '', pc: [] }); render(); };
     $$('[data-wkx]').forEach(b => b.onclick = () => { ler(); wz.cartoes.splice(+b.dataset.wkx, 1); render(); });
     $$('[data-wkpadd]').forEach(b => b.onclick = () => { ler(); const c = wz.cartoes[+b.dataset.wkpadd]; (c.pc = c.pc || []).push({ n: '', v: '', q: '' }); render(); });
-    $$('[data-wco],[data-wxo]').forEach(e => e.onchange = re);
+    $$('[data-wco],[data-wxo]').forEach(e => e.onchange = () => {
+      if (e.value !== 'novo') return re();
+      ler(); const qual = e.dataset.wco !== undefined ? { t: 'c', k: CONTAS_COMUNS[+e.dataset.wco][0] } : { t: 'x', k: +e.dataset.wxo };
+      const pes = pessoasWz();
+      modal('Cartão ainda não cadastrado', `<p>Só o nome do cartão e de quem é. Fechamento, vencimento e limite podem ser preenchidos depois (na aba <b>Cartões</b> ou voltando ao passo 2).</p><div class="form"><label>Banco / loja<input type="text" id="nc-b" placeholder="ex.: Nubank"></label><label>De quem<select id="nc-d">${pes.map(n => `<option>${esc(n)}</option>`).join('')}</select></label></div>`,
+        [{ t: 'Cancelar' }, { t: 'Criar cartão', c: 'pri', fn: o => { const b = o.querySelector('#nc-b').value.trim(); if (!b) { toast('Digite o nome do cartão.'); return false; } wz.cartoes.push({ b, d: o.querySelector('#nc-d').value, f: '', v: '', l: '', pc: [] }); const k = String(wz.cartoes.length - 1); if (qual.t === 'c') wz.contas[qual.k] = Object.assign(wz.contas[qual.k] || {}, { o: k, on: true }); else wz.extras[qual.k].o = k; render(); toast('Cartão ' + b + ' criado.'); } }],
+        o => { o.querySelector('#nc-b').focus(); });
+      // se cancelar, volta para o que estava
+      if (qual.t === 'c') { if ((wz.contas[qual.k] || {}).o === 'novo') wz.contas[qual.k].o = ''; } else if (wz.extras[qual.k].o === 'novo') wz.extras[qual.k].o = '';
+      e.value = qual.t === 'c' ? ((wz.contas[qual.k] || {}).o || '') : (wz.extras[qual.k].o || '');
+    });
     if ($('#wz-maisconta')) $('#wz-maisconta').onclick = () => { ler(); wz.extras.push({ n: '', v: '', d: '', o: '' }); render(); };
     if ($('#wz-emp')) $('#wz-emp').onclick = () => { ler(); wz.emprest.push({ n: '', v: '', q: '', d: '' }); render(); };
     if ($('#wz-div')) $('#wz-div').onclick = () => { ler(); wz.dividas.push({ n: '', v: '', o: '' }); render(); };
@@ -1177,15 +1227,15 @@
     if ($('#wz-fim')) $('#wz-fim').onclick = async () => { ler(); const st = montarDoZero(wz); if (S) { await D.copia(S, 'antes de começar um controle novo'); D.antesDeMudar(S); } S = CF.migrar(st); const querPin = wz.pin !== false && !D.protegido(); wz = null; await salvar(); faixa(); location.hash = 'mes'; render(); iniciarExtras(); toast('Controle criado. Bem-vindos!'); if (querPin) setTimeout(configurarProtecao, 300); };
     ligarAtalho();
     if ($('#wz-rest')) $('#wz-rest').onchange = e => { const fl = e.target.files[0]; if (fl) restaurarArquivo(fl); };
-    if (!p && $('[data-wn]')) $('[data-wn]').focus();
+    if (!p && $('[data-wsp="0"]') && !$('[data-wsp="0"]').value) $('[data-wsp="0"]').focus();
   }
   function montarDoZero(w) {
     const num = x => { const r = CF.lerNumero(x); return r.ok ? r.valor : 0; }, M = []; let ym = H.ativa; for (let k = 0; k < 12; k++) { M.push(ym); ym = nextYm(ym); }
-    const nomes = w.nomes.map(n => n.trim()).filter(Boolean), rec = r => ({ valor: r, ini: M[0], cada: 1, fim: null });
-    const cartoes = w.cartoes.filter(c => (c.b || '').trim()).map(c => ({ id: uid(), n: c.b.trim() + ' — ' + (c.d || nomes[0] || ''), tipo: 'out', lines: [], cartao: { fech: CF.diaValido(c.f), venc: CF.diaValido(c.v), limite: c.l ? num(c.l) : null, dono: c.d || nomes[0] || '', banco: c.b.trim() } }));
+    const nomes = [...new Set(w.salarios.map(x => (x.p || '').trim()).filter(Boolean))], rec = r => ({ valor: r, ini: M[0], cada: 1, fim: null });
+    const cartoes0 = w.cartoes.map(c => (c.b || '').trim() ? c : null), cartoes = w.cartoes.filter(c => (c.b || '').trim()).map(c => ({ id: uid(), n: c.b.trim() + ' — ' + (c.d || nomes[0] || ''), tipo: 'out', lines: [], cartao: { fech: CF.diaValido(c.f), venc: CF.diaValido(c.v), limite: c.l ? num(c.l) : null, dono: c.d || nomes[0] || '', banco: c.b.trim() } }));
     w.cartoes.filter(c => (c.b || '').trim()).forEach((c, k) => (c.pc || []).filter(x => x.n.trim() && num(x.v) && parseInt(x.q, 10)).forEach(x => cartoes[k].lines.push({ id: uid(), n: x.n.trim(), v: {}, d: null, cat: CF.sugerirCategoria(x.n), pc: { n: parseInt(x.q, 10), ini: M[0], valor: num(x.v) } })));
-    const fix = [];
-    const contaLinha = (n, c, cat) => { const l = { id: uid(), n, v: {}, d: CF.diaValido(c.d), cat: cat || CF.sugerirCategoria(n) }; if (num(c.v)) l.rec = rec(num(c.v)); if (c.o !== undefined && c.o !== '' && cartoes[+c.o]) { l.d = null; cartoes[+c.o].lines.push(l); } else fix.push(l); };
+    const fix = []; const cartaoDe = []; { let k = 0; cartoes0.forEach((c, i) => { if (c) cartaoDe[i] = cartoes[k++]; }); }
+    const contaLinha = (n, c, cat) => { const l = { id: uid(), n, v: {}, d: CF.diaValido(c.d), cat: cat || CF.sugerirCategoria(n) }; if (num(c.v)) l.rec = rec(num(c.v)); if (c.o === 'va') { l.d = null; l.n += ' (VA/VR)'; fix.push(l); } else if (c.o !== undefined && c.o !== '' && c.o !== 'novo' && cartaoDe[+c.o]) { l.d = null; cartaoDe[+c.o].lines.push(l); } else fix.push(l); };
     CONTAS_COMUNS.filter(([n]) => (w.contas[n] || {}).on).forEach(([n, cat]) => contaLinha(n, w.contas[n], cat));
     w.extras.filter(c => (c.n || '').trim()).forEach(c => contaLinha(c.n.trim(), c));
     if (w.descFolha) fix.push({ id: uid(), n: 'Descontos em folha', v: {}, d: null, cat: 'saude' });
@@ -1193,7 +1243,8 @@
     const car = w.temCarro ? completarEmprestimo(w.carro) : null, co = w.temCons ? completarEmprestimo(w.cons) : null;
     const nomeFin = w.temCarro && w.carro.nome.trim() ? w.carro.nome.trim() : 'financiamento', nomeCons = w.temCons && w.cons.nome.trim() ? 'Consignado ' + w.cons.nome.trim() : 'Consignado';
     const g = [
-      { id: 'rec', n: 'Receitas', tipo: 'in', lines: w.salarios.filter(x => num(x.v)).map(x => ({ id: uid(), n: x.n.trim() || 'Salário', v: {}, d: null, rec: rec(num(x.v)), receb: { tipo: x.rt || 'util', n: parseInt(x.rn, 10) || 5 } })).concat([{ id: 'extra_r', n: 'Receita extra/eventual', v: {}, d: null }]) },
+      { id: 'rec', n: 'Receitas', tipo: 'in', lines: w.salarios.filter(x => (x.p || '').trim() && (num(x.v) || !(x.temVa && num(x.va)))).map(x => ({ id: uid(), n: nomeRenda(x), v: {}, d: null, ...(num(x.v) ? { rec: rec(num(x.v)) } : {}), receb: { tipo: x.rt || 'util', n: parseInt(x.rn, 10) || 5 } }))
+        .concat(w.salarios.filter(x => (x.p || '').trim() && x.temVa && num(x.va)).map(x => ({ id: uid(), n: 'VA/VR ' + x.p.trim(), v: {}, d: null, rec: rec(num(x.va)), receb: { tipo: x.rt || 'util', n: parseInt(x.rn, 10) || 5 } }))).concat([{ id: 'extra_r', n: 'Receita extra/eventual', v: {}, d: null }]) },
       { id: 'fix', n: 'Contas do mês', tipo: 'out', lines: fix },
       ...cartoes
     ];
@@ -1204,6 +1255,7 @@
       ver: 9, months: M, nomes, saldoInicial: 0, diaPgto: (w.salarios[0] && w.salarios[0].rt === 'dia' && w.salarios[0].rn) || 5, virada: 20, reserva: num(w.reserva), reservaPrimeiro: false, groups: g, real: {}, arquivo: [], regras: [], importados: [], diario: [{ em: Date.now(), t: 'Controle criado do zero' }], cenarios: [], metas: [], pend: [{ t: 'Ler o Manual (botão amarelo no topo)', ok: false }, { t: 'Conferir os valores na aba Meses', ok: false }],
       car: { tem: !!w.temCarro, nome: w.temCarro ? w.carro.nome.trim() : '', saldoBase: car ? car.saldo : 0, saldoBanco: null, taxa: car ? car.taxa : 0, parcela: car ? car.pmt : 0, auto: true, pct: 100, vendaHoje: w.temCarro ? num(w.carro.valor) : 0, deprec: 0.6 },
       cons: { tem: !!w.temCons, nome: w.temCons ? w.cons.nome.trim() : '', saldo: co ? co.saldo : 0, taxa: co ? co.taxa : 0, parcela: co ? co.pmt : 0 },
+      mercado: { itens: [], va: CF.fixo(w.salarios.filter(x => x.temVa).reduce((a, x) => a + num(x.va), 0)), url: '' },
       dividas: w.dividas.filter(d => d.n.trim()).map(d => ({ id: uid(), n: d.n.trim(), devido: num(d.v), oferta: num(d.o || d.v), st: 'aberta', obs: '' })),
       cats: CF.CATS.map(([id, n]) => ({ id, n }))
     };
@@ -1214,7 +1266,7 @@
   const irAjuda = alvo => { ajudaAlvo = alvo; if (location.hash === '#ajuda') render(); else location.hash = 'ajuda'; };
   function rAjuda() {
     const sec = [
-      ['comecar', 'Primeiros passos', `<p><b>Ícone na área de trabalho:</b> <button class="lnk" onclick="CF.atalho()">ver como criar o atalho</button> (no computador, pelo arquivo CRIAR ATALHO; pelo endereço da internet, instalando como aplicativo; no celular, Adicionar à tela inicial).</p><p>O app guarda tudo <b>neste aparelho</b>. Os seus dados nunca vão para a internet (o app só busca lá as cotações públicas do letreiro). Cada coluna da aba Meses é um <b>mês de competência</b>: as contas de novembro são pagas com os salários que caem no fim de novembro ou no começo de dezembro. O dia em que cada salário cai (ex.: 5º dia útil, último dia do mês) se ajusta clicando no nome da entrada, na aba Meses.</p>
+      ['comecar', 'Primeiros passos', `<p><b>Ícone na área de trabalho:</b> <button class="lnk" onclick="CF.atalho()">ver como criar o atalho</button> (no computador, pelo arquivo CRIAR ATALHO; pelo endereço da internet, instalando como aplicativo; no celular, Adicionar à tela inicial).</p><p>O app guarda tudo <b>neste aparelho</b>. Os seus dados nunca vão para a internet (o app só busca lá as cotações públicas do letreiro). Cada coluna da aba Meses é um <b>mês de competência</b>: as contas de novembro são pagas com os salários que caem no fim de novembro ou no começo de dezembro. O dia em que cada salário cai (ex.: 5º dia útil, último dia do mês) se ajusta clicando no nome da entrada, na aba Meses.</p><p><b>VA / VR (vale-alimentação ou refeição):</b> entra como uma receita (ex.: "VA/VR Ana") e o mercado pago com ele fica marcado "(VA/VR)" nas contas. Se o mercado passar do vale, a diferença sai do salário automaticamente; se sobrar vale, aparece como sobra.</p><p><b>Receita nova depois</b> (freela, hora extra, venda): use <b>+ Adicionar</b> em Receitas e escolha <b>de quem</b> é; o nome da pessoa vai junto (ex.: "Freela Ana").</p>
         <p><b>Qual valor de salário colocar?</b> O <b>líquido</b>: bruto menos os descontos que <b>sempre</b> vêm (INSS, imposto, convênio odontológico). <b>Não</b> tire o consignado nem o que varia (convênio médico quando usa, faltas): o consignado entra em Dívidas e o que varia vai na linha <b>Descontos em folha</b>, preenchida só no mês em que acontece. Exemplo: bruto 4.000,00 − INSS 380,00 − odontológico 25,00 = <b>3.595,00</b>.</p>
         <p><b>Dívidas e empréstimos:</b> o que precisa está no contrato (valor da parcela, "taxa de juros mensal") e no app do banco (quantas parcelas faltam, valor para quitar). Se faltar um dado, o app calcula: com o saldo e as parcelas que faltam ele descobre os juros, e com os juros descobre o saldo. Na aba Quitação também há o botão <b>Calcular pelas parcelas que faltam</b>. Outros empréstimos e carnês entram como <b>parcelas fixas</b> no grupo Dívidas (+ Dívida, "Parcelado").</p>
         <p><b>Reserva de emergência:</b> dinheiro guardado só para imprevistos. O costume é ter de 3 a 6 meses das contas da casa; o assistente sugere o valor somando as contas informadas.</p>
@@ -2051,7 +2103,7 @@
   function render() {
     if (S) coresGrupos();
     document.body.classList.toggle('sem-controle', !S);
-    if (!S && view === 'ajuda') { $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-ajuda')); try { VIEWS.ajuda(); const v = $('#v-ajuda'); if (!v.querySelector('.volta-wz')) v.insertAdjacentHTML('afterbegin', '<p class="volta-wz"><a class="btn pri" href="#inicio">◀ Voltar para os 6 passos</a></p>'); } catch (e) { location.hash = 'inicio'; } return; }
+    if (!S && view === 'ajuda') { $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-ajuda')); try { VIEWS.ajuda(); const v = $('#v-ajuda'); if (!v.querySelector('.volta-wz')) v.insertAdjacentHTML('afterbegin', '<p class="volta-wz"><a class="btn pri" href="#inicio">◀ Voltar para os 5 passos</a></p>'); } catch (e) { location.hash = 'inicio'; } return; }
     if (!S) { if (view === 'inicio') { $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-inicio')); rInicio(); } return; } R = CF.calc(S); observadores.forEach(o => o.disconnect()); observadores = [];
     const y = window.scrollY, foco = chaveFoco(document.activeElement);
     $$('#tabs a').forEach(a => { const on = a.dataset.v === view; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -2072,7 +2124,7 @@
     if (!S && h === 'ajuda') { if (view === 'inicio' && lerAssistente) lerAssistente(); view = 'ajuda'; document.body.classList.add('sem-controle'); render(); window.scrollTo(0, 0); return; }
     if (!S) {
       const ja = view === 'inicio' && $('#v-inicio').classList.contains('on');
-      if (h !== 'inicio') { try { history.replaceState(null, '', '#inicio'); } catch (e) { } if (ja && h) toast('Primeiro termine os 6 passos. Depois todas as abas ficam liberadas.'); }
+      if (h !== 'inicio') { try { history.replaceState(null, '', '#inicio'); } catch (e) { } if (ja && h) toast('Primeiro termine os 5 passos. Depois todas as abas ficam liberadas.'); }
       view = 'inicio'; document.body.classList.add('sem-controle');
       if (!ja) render();   // já está no assistente: não redesenha (não perde o que foi digitado)
       return;
@@ -2088,6 +2140,11 @@
     setSt('Abrindo…');
     D.aoMudarTrava(() => { faixa(); render(); });
     D.aoOutraSalvar(async () => { const c = await D.carregar(); if (c) { S = CF.migrar(c.st); render(); } });
+    // outra janela usou "Começar do zero": esta também recomeça (sem gravar os dados antigos de volta)
+    let recomecando = false;
+    const recomecar = () => { if (recomecando) return; recomecando = true; S = null; $$('.ov').forEach(o => o.remove()); toast('Os dados foram apagados em outra janela. Recomeçando…'); setTimeout(() => { try { history.replaceState(null, '', location.pathname); } catch (e) { } location.reload(); }, 1200); };
+    D.aoApagarOutra(recomecar);
+    window.addEventListener('storage', e => { if (e.key === 'cfcm:apagadoEm' && D.foiApagado()) recomecar(); });
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     await D.travaIniciar();
     if (D.protegido()) await telaBloqueio();

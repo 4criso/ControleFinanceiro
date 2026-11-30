@@ -646,3 +646,21 @@ details.sf[open]>summary.sf-s{border-bottom:1px solid var(--line);padding-bottom
 /* v30: enquanto o controle não foi criado, só o assistente, o manual e a aparência */
 body.sem-controle #tabs,body.sem-controle #menu,body.sem-controle #busca,body.sem-controle #undo,body.sem-controle #redo,body.sem-controle #bloq,body.sem-controle #bk{display:none!important}
 .volta-wz{margin:0 0 14px}
+/* v31: assistente — renda com nome obrigatório */
+.erro-in{border-color:var(--neg)!important;box-shadow:0 0 0 3px rgba(220,38,38,.2)!important}
+.wz-ln{margin:2px 0 8px}
+.wz-onde{margin:0 0 10px}.wz-onde summary{cursor:pointer;color:var(--blue);font-weight:600}
+.wz-contas input[hidden]{display:block!important;visibility:hidden}
+/* v32: PIN/senha conferido na hora */
+.sg-cx{position:relative;display:block}
+.sg-cx input{width:100%;padding-right:36px}
+.sg-ok{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-weight:800;color:var(--pos);display:none;font-size:18px}
+.sg-m{display:block;margin-top:4px;font-size:13px;color:var(--mute);min-height:1.3em}
+label.sg-bom input{border-color:var(--pos)!important;background:light-dark(#e9f9ef,#123222)!important;box-shadow:0 0 0 3px rgba(22,163,74,.18)}
+label.sg-bom .sg-ok{display:block}
+label.sg-bom .sg-m{color:var(--pos);font-weight:600}
+label.sg-ruim input{border-color:var(--neg)!important;box-shadow:0 0 0 3px rgba(220,38,38,.18)}
+label.sg-ruim .sg-m{color:var(--neg);font-weight:600}
+fieldset.opc{border:0;padding:0;margin:0 0 10px;display:grid;gap:6px}
+fieldset.opc label.chk{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;text-align:left;gap:10px}
+fieldset.opc label.chk input{margin:0;flex:none}

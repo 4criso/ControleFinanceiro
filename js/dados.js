@@ -8,6 +8,10 @@
   const K_DADOS = 'cfcm:dados', K_ANTIGA = 'cf_state', K_COFRE = 'cfcm:cofre', MAX_COPIAS = 30, MAX_HIST = 50;
   const ls = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v); return true } catch (e) { return false } }, del(k) { try { localStorage.removeItem(k) } catch (e) { } } };
   const C = () => CF.cofre;
+  /* "Começar do zero" feito em qualquer janela: as outras janelas abertas (atalho, outra aba) não podem gravar os dados antigos de volta */
+  const ABRIU_EM = Date.now(), K_APAGOU = 'cfcm:apagadoEm';
+  const foiApagado = () => (+ls.get(K_APAGOU) || 0) > ABRIU_EM;
+  let aoApagarOutra = () => { };
 
   /* ---------- IndexedDB ---------- */
   let dbp = null;
@@ -40,6 +44,7 @@
 
   /* ---------- cópias automáticas ---------- */
   async function copia(S, motivo) {
+    if (foiApagado()) return false;
     try {
       const pac = await selar(S);
       await tx('copias', 'readwrite', s => s.add({ em: Date.now(), motivo, ver: S.ver, estado: pac.enc ? null : JSON.stringify(S), enc: pac.enc || null }));
@@ -81,6 +86,7 @@
     const em = Date.now(), copiaS = JSON.parse(JSON.stringify(S));
     fila = fila.then(async () => {
       if (META && !DK) return { ok: false };
+      if (foiApagado()) { aoApagarOutra(); return { ok: false, apagado: true }; }
       const pac = await selar(copiaS);
       const ok = ls.set(K_DADOS, JSON.stringify(Object.assign({ em }, pac)));
       await idbPut('estado', pac.enc ? { em, enc: pac.enc } : { em, st: JSON.stringify(copiaS) });
@@ -103,7 +109,7 @@
     if (DK && !semSenha) return JSON.stringify({ versao: S.ver, savedAt: Date.now(), protegido: true, cofre: META, dados: await C().cifrar(DK, S) });
     return JSON.stringify({ state: S, savedAt: Date.now(), versao: S.ver }, null, 1);
   }
-  async function arquivoGravar(S) { const w = await fh.createWritable(); await w.write(await conteudoArquivo(S)); await w.close(); }
+  async function arquivoGravar(S) { if (foiApagado()) return; const w = await fh.createWritable(); await w.write(await conteudoArquivo(S)); await w.close(); }
   async function arquivoEscolher() { const h = await window.showSaveFilePicker({ suggestedName: 'meus-dados.json', startIn: 'documents', id: 'cf-dados', types: [{ description: 'Dados do controle', accept: { 'application/json': ['.json'] } }] }); fh = h; fhPerm = 'granted'; await idbPut('arq', h); return h; }
   async function arquivoReconectar() { fhPerm = await fh.requestPermission({ mode: 'readwrite' }); return fhPerm; }
   const arquivo = () => ({ tem: !!fh, nome: fh && fh.name, ok: fhPerm === 'granted', suportado: 'showSaveFilePicker' in window });
@@ -119,7 +125,7 @@
     const h = await idbGet('hist'); if (!h) return;
     try { const v = h.enc ? (DK ? await C().decifrar(DK, h.enc) : null) : h; if (v) { pilha = v.pilha || []; futuro = v.futuro || []; } } catch (e) { }
   }
-  function histGuardar() { clearTimeout(tHist); tHist = setTimeout(async () => { if (META && !DK) return; const v = { pilha, futuro }; idbPut('hist', DK ? { enc: await C().cifrar(DK, v) } : v); }, 800); }
+  function histGuardar() { clearTimeout(tHist); tHist = setTimeout(async () => { if ((META && !DK) || foiApagado()) return; const v = { pilha, futuro }; idbPut('hist', DK ? { enc: await C().cifrar(DK, v) } : v); }, 800); }
   function antesDeMudar(S) { pilha.push(JSON.stringify(S)); if (pilha.length > MAX_HIST) pilha.shift(); futuro = []; histGuardar(); }
   function desfazer(S) { if (!pilha.length) return null; futuro.push(JSON.stringify(S)); const v = JSON.parse(pilha.pop()); histGuardar(); return v; }
   function refazer(S) { if (!futuro.length) return null; pilha.push(JSON.stringify(S)); const v = JSON.parse(futuro.pop()); histGuardar(); return v; }
@@ -144,7 +150,9 @@
     [K_DADOS, K_ANTIGA, K_COFRE, 'cf_savedAt'].forEach(ls.del);
     await idbDel('estado'); await idbDel('hist'); await idbDel('cofre'); await idbDel('arq');
     try { await tx('copias', 'readwrite', s => s.clear()); } catch (e) { }
-    META = null; DK = null; pilha = []; futuro = [];
+    META = null; DK = null; pilha = []; futuro = []; clearTimeout(tHist);
+    ls.set(K_APAGOU, String(Date.now() + 1));
+    try { canal && canal.postMessage({ t: 'apagou', id: EU }); } catch (e) { }
   }
 
   /* ---------- trava entre janelas ---------- */
@@ -157,6 +165,7 @@
       if (m.t === 'oi' && !soLeitura) canal.postMessage({ t: 'aqui', id: EU });
       if (m.t === 'assumir' && !soLeitura) { soLeitura = true; aoMudarTrava(true); }
       if (m.t === 'salvou' && soLeitura) aoOutraSalvar();
+      if (m.t === 'apagou') aoApagarOutra();
     };
     return new Promise(ok => {
       const ouvir = e => { if (e.data && e.data.t === 'aqui') { soLeitura = true; } };
@@ -170,7 +179,7 @@
     carregar, gravarLocal, copia, listarCopias, lerCopia, ultimaCopiaEm,
     arquivoIniciar, arquivoLer, arquivoGravar, arquivoEscolher, arquivoReconectar, arquivo, conteudoArquivo, abrirBackup,
     histCarregar, antesDeMudar, desfazer, refazer, temDesfazer: () => pilha.length > 0, temRefazer: () => futuro.length > 0,
-    travaIniciar, assumir, soLeitura: () => soLeitura, aoMudarTrava: fn => { aoMudarTrava = fn }, aoOutraSalvar: fn => { aoOutraSalvar = fn },
+    travaIniciar, assumir, soLeitura: () => soLeitura, aoMudarTrava: fn => { aoMudarTrava = fn }, aoOutraSalvar: fn => { aoOutraSalvar = fn }, aoApagarOutra: fn => { aoApagarOutra = fn }, foiApagado,
     protegido, aberto, tipoSegredo: () => META && META.tipo, desbloquear, desbloquearComCodigo, bloquear, ativarProtecao, trocarSegredo, removerProtecao, apagarTudo,
     lerBackupAntigo: () => ls.get(K_ANTIGA), lsGet: ls.get, lsSet: ls.set
   };
