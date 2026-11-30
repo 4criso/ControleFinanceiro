@@ -670,3 +670,15 @@ fieldset.opc label.chk input{margin:0;flex:none}
 .bv h2{margin-top:0}
 .bv .bv-inst,.bv #at-edge{font-size:18px;padding:14px 22px;display:inline-flex;margin:6px 0 4px}
 .bv .bv-p{margin-top:10px}
+/* v34: passo a passo ilustrado do Edge */
+.ge{display:grid;gap:14px;margin-top:8px}
+.ge .bv-inst{justify-self:start}
+.ge-p{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.ge-t h4{margin:0 0 6px;display:flex;align-items:center;gap:6px;font-size:17px}
+.ge-n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#dc2626;color:#fff;font-size:14px;font-weight:800}
+.ge-img{width:300px;max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.12);background:#fff}
+.ge-ic{width:24px;height:22px;vertical-align:middle;border-radius:4px;border:1px solid var(--line)}
+.ge-ja{padding:10px 14px;border-radius:10px;background:light-dark(#fff7e6,#2b2414)}
+.ge-ja summary{cursor:pointer;font-weight:700}
+@media (max-width:720px){.ge-p{grid-template-columns:1fr}.ge-img{width:100%}}
+.ge-p{align-items:start}

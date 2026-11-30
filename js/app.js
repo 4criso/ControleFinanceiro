@@ -1075,12 +1075,13 @@
 
   /* ---------- ÍCONE NA ÁREA DE TRABALHO / TELA INICIAL ---------- */
   let pedidoInstalar = null;
+  const veioInstalar = location.hash === '#instalar';   // veio do botão Abrir no Edge
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; if (!S && wz && wz.passo === -1 && view === 'inicio') { rInicio(); return; } $$('.atalho').forEach(el => { el.outerHTML = htmlAtalho(el.dataset.curto === '1'); }); ligarAtalho(); });
   window.addEventListener('appinstalled', () => { pedidoInstalar = null; D.lsSet('cfcm:instalado', '1'); if (!S && wz && wz.passo === -1 && view === 'inicio') { wz.instalou = true; rInicio(); } toast('Pronto: o ícone do Controle Financeiro foi criado.'); $$('.atalho').forEach(el => el.remove()); });
-  function htmlAtalho(curto) {
+  function htmlAtalho(curto, forcar) {
     const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua), cel = ios || android;
     const jaApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone || D.lsGet('cfcm:instalado') === '1';
-    if (jaApp) return '';
+    if (jaApp && !(forcar && !matchMedia('(display-mode: standalone)').matches)) return '';
     const arquivo = location.protocol === 'file:';
     const edge = /Edg\//.test(ua), windows = /Windows/.test(ua);
     // passo a passo do Edge (igual às telas dele)
@@ -1090,16 +1091,16 @@
     if (arquivo) corpo = `<p>Para abrir sempre pelo ícone, sem procurar a pasta:</p><ol class="passo-l"><li>Abra a pasta do app (<b>Documentos → ControleFinanceiro</b>, onde está o index.html).</li><li>Dê dois cliques em <b>CRIAR ATALHO NA AREA DE TRABALHO</b>.</li><li>Se o Windows mostrar "O Windows protegeu o computador", clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. É o próprio arquivo do app, que só cria o atalho.</li><li>Pronto: o ícone <b>Controle Financeiro</b> aparece na área de trabalho e abre no Edge, como um aplicativo.</li></ol>`;
     else if (ios) corpo = `<ol class="passo-l"><li>No Safari, toque no botão <b>Compartilhar</b> (o quadrado com a seta para cima ⬆️).</li><li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>. O ícone aparece junto com os outros aplicativos.</li></ol>`;
     else if (android) corpo = pedidoInstalar ? `<p>Crie um ícone na tela inicial do celular.</p><button class="pri" id="at-inst">📌 Criar o ícone agora</button>` : `<ol class="passo-l"><li>No Chrome, toque no menu <b>⋮</b> (três pontinhos, no canto de cima).</li><li>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li>Confirme. O ícone aparece na tela inicial.</li></ol>`;
-    else if (edge) corpo = `<p>O Edge transforma o controle num <b>aplicativo</b>, com ícone na área de trabalho e janela própria.</p>${pedidoInstalar ? '<button class="pri" id="at-inst">📌 Criar o ícone agora</button>' : ''}${passosEdge}${depois}`;
+    else if (edge) corpo = `<p>O Edge transforma o controle num <b>aplicativo</b>, com ícone na área de trabalho e janela própria. São 4 cliques:</p>${guiaEdge(!!pedidoInstalar)}`;
     else corpo = `<p>Para criar o ícone, use o <b>Microsoft Edge</b>${windows ? ' (já vem no Windows)' : ''}: ele instala o controle como aplicativo e cria o atalho na área de trabalho em 3 cliques.</p>
-      ${windows ? `<div class="row"><a class="btn pri" id="at-edge" href="microsoft-edge:${esc(location.href.split('#')[0])}">🌐 ${S ? 'Baixar backup e abrir no Edge' : 'Abrir no Edge'}</a></div>
+      ${windows ? `<div class="row"><a class="btn pri" id="at-edge" href="microsoft-edge:${esc(location.href.split('#')[0])}#instalar">🌐 ${S ? 'Baixar backup e abrir no Edge' : 'Abrir no Edge'}</a></div>
       <p class="small">${S ? '<b>Importante:</b> cada navegador guarda os dados separados. O botão baixa um <b>backup</b> (vai para Downloads) e abre o controle no Edge; lá, na primeira tela, use <b>Restaurar de um backup</b> e escolha esse arquivo. Depois continue usando só pelo Edge.' : 'Se o navegador perguntar "Abrir Microsoft Edge?", clique em <b>Abrir</b>. Lá, siga os passos abaixo.'}</p>` : '<p class="small">Abra este mesmo endereço no Edge e siga os passos abaixo.</p>'}
       <details class="small"${S ? '' : ' open'}><summary>Passo a passo no Edge</summary>${passosEdge}</details>`;
     return `<details class="card sec atalho" data-curto="${curto ? 1 : 0}" ${curto ? '' : 'open'}><summary class="sf-s"><span class="sf-t"><b>📌 Ícone ${cel ? 'na tela inicial' : 'na área de trabalho'}</b><small>${curto ? 'ainda dá tempo: crie o atalho para abrir com um clique' : 'opcional, leva 1 minuto'}</small></span><i class="chev" aria-hidden="true"></i></summary>${corpo}</details>`;
   }
   function ligarAtalho() {
-    if (S) $$('[id="at-edge"]').forEach(ed => ed.onclick = async ev => { ev.preventDefault(); const destino = ed.getAttribute('href'); setTimeout(() => { location.href = destino; }, 900); try { const u = URL.createObjectURL(new Blob([await D.conteudoArquivo(S)], { type: 'application/octet-stream' })), x = document.createElement('a'); x.href = u; x.download = 'controle-financeiro-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); D.lsSet('cf_backup', String(Date.now())); toast('Backup salvo em Downloads. Abrindo o Edge…'); } catch (e) { } }); $$('[id="at-inst"]').forEach(b => b.onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice.catch(() => null); if (r && r.outcome === 'accepted') D.lsSet('cfcm:instalado', '1'); pedidoInstalar = null; }); }
-  CF.atalho = () => modal('Ícone na área de trabalho', htmlAtalho().replace('<details', '<div').replace('</details>', '</div>').replace(/<summary[\s\S]*?<\/summary>/, ''), [{ t: 'Fechar', c: 'pri' }], () => ligarAtalho());
+    if (S) $$('[id="at-edge"]').forEach(ed => ed.onclick = async ev => { ev.preventDefault(); const destino = ed.getAttribute('href'); setTimeout(() => { location.href = destino; }, 900); try { const u = URL.createObjectURL(new Blob([await D.conteudoArquivo(S)], { type: 'application/octet-stream' })), x = document.createElement('a'); x.href = u; x.download = 'controle-financeiro-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); D.lsSet('cf_backup', String(Date.now())); toast('Backup salvo em Downloads. Abrindo o Edge…'); } catch (e) { } }); $$('[id="at-inst"], .atalho [data-inst], .md [data-inst]').forEach(b => b.onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice.catch(() => null); if (r && r.outcome === 'accepted') D.lsSet('cfcm:instalado', '1'); pedidoInstalar = null; }); }
+  CF.atalho = () => modal('Ícone na área de trabalho', (htmlAtalho(false, true) || '<p>O controle já está aberto como aplicativo. ✓</p>').replace('<details', '<div').replace('</details>', '</div>').replace(/<summary[\s\S]*?<\/summary>/, ''), [{ t: 'Fechar', c: 'pri' }], () => ligarAtalho());
 
   /* ---------- ASSISTENTE: começar do zero ---------- */
   const CONTAS_COMUNS = [['Aluguel', 'moradia'], ['Condomínio', 'moradia'], ['Luz', 'casa'], ['Água', 'casa'], ['Gás', 'casa'], ['Internet', 'casa'], ['Celular', 'casa'], ['Plano de saúde', 'saude'], ['Mercado', 'mercado'], ['Escola / faculdade', 'educacao'], ['Streaming (Netflix etc.)', 'assinaturas'], ['Transporte', 'carro']];
@@ -1107,7 +1108,7 @@
   const TIPOS_RENDA = [['sal', 'Salário'], ['apo', 'Aposentadoria'], ['pen', 'Pensão'], ['aut', 'Renda autônoma (bico, por conta)'], ['alu', 'Aluguel recebido'], ['out', 'Outra renda']];
   const nomeRenda = x => { const t = (TIPOS_RENDA.find(r => r[0] === x.t) || TIPOS_RENDA[0])[1].replace(/ \(.*\)$/, ''); return (t + ' ' + (x.p || '').trim()).trim(); };
   const pessoasWz = () => [...new Set(wz.salarios.map(x => (x.p || '').trim()).filter(Boolean))];
-  function novoWizard() { const jaApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone || D.lsGet('cfcm:instalado') === '1'; wz = { passo: jaApp || S ? 0 : -1, nomes: [], salarios: [{ p: '', t: 'sal', v: '', rt: 'util', rn: 5, temVa: false, va: '' }], descFolha: false, contas: {}, extras: [], cartoes: [], temCarro: false, carro: { nome: '', saldo: '', parcela: '', n: '', taxa: '', valor: '', vender: false }, temCons: false, cons: { nome: '', saldo: '', parcela: '', n: '', taxa: '' }, emprest: [], dividas: [], reserva: '', pin: true }; }
+  function novoWizard() { const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone, jaApp = app || D.lsGet('cfcm:instalado') === '1'; wz = { passo: S ? 0 : (veioInstalar && !app) ? -1 : jaApp ? 0 : -1, nomes: [], salarios: [{ p: '', t: 'sal', v: '', rt: 'util', rn: 5, temVa: false, va: '' }], descFolha: false, contas: {}, extras: [], cartoes: [], temCarro: false, carro: { nome: '', saldo: '', parcela: '', n: '', taxa: '', valor: '', vender: false }, temCons: false, cons: { nome: '', saldo: '', parcela: '', n: '', taxa: '' }, emprest: [], dividas: [], reserva: '', pin: true }; }
   const DICA = t => `<small class="dica">${t}</small>`;
   // completa o que falta num empréstimo: juros, saldo ou nº de parcelas (devolve textos para mostrar)
   function completarEmprestimo(x) {
@@ -1238,26 +1239,36 @@
     if ($('#wz-rest')) $('#wz-rest').onchange = e => { const fl = e.target.files[0]; if (fl) restaurarArquivo(fl); };
     if (!p && $('[data-wsp="0"]') && !$('[data-wsp="0"]').value) $('[data-wsp="0"]').focus();
   }
+  /* passo a passo ilustrado do Edge (prints reais das janelas, com os cliques marcados) */
+  function guiaEdge(comBotao) {
+    return `<div class="ge">${comBotao ? '<button class="pri big bv-inst" data-inst>📌 Instalar e criar o ícone</button><p class="small">Esse botão já abre a janela do passo 2. Depois é só seguir:</p>' : ''}
+      <div class="ge-p"><div class="ge-t"><h4><span class="ge-n">1</span><span class="ge-n">2</span> Instalar</h4><p>Na barra de endereço, bem à direita, clique no ícone <img src="img/edge-icone.png" class="ge-ic" alt="ícone Aplicativo disponível"> (<b>"Aplicativo disponível"</b>). Na janela <b>"Instalar Controle Financeiro app"</b>, clique em <b>Instalar</b>.</p><p class="small mute">Não achou o ícone? Menu <b>⋯</b> (canto de cima) → <b>Aplicativos</b> → <b>Instalar este site como um aplicativo</b>.</p></div><img class="ge-img" src="img/edge-instalar.png" alt="Janela do Edge: Instalar Controle Financeiro app, com o botão Instalar"></div>
+      <div class="ge-p"><div class="ge-t"><h4><span class="ge-n">3</span><span class="ge-n">4</span> Criar o atalho</h4><p>Na janela <b>"Aplicativo instalado"</b>, marque <b>Criar atalho na área de trabalho</b> e clique em <b>Permitir</b>.</p><p class="small mute">Pronto: o ícone aparece na área de trabalho, e o controle abre numa janela própria.</p></div><img class="ge-img" src="img/edge-permitir.png" alt="Janela do Edge: Aplicativo instalado, com Criar atalho na área de trabalho e Permitir"></div>
+      <details class="ge-ja"><summary>O ícone <img src="img/edge-icone.png" class="ge-ic" alt=""> não aparece na barra de endereço?</summary><p>Então o Controle Financeiro <b>já está instalado</b> neste Edge (ele só oferece instalar uma vez). Para criar só o atalho:</p><ol class="passo-l"><li>Digite <b>edge://apps</b> na barra de endereço e aperte <b>Enter</b>.</li><li>No <b>Controle Financeiro</b>, clique em <b>⋯</b> → <b>Criar atalho na área de trabalho</b>.</li></ol><p class="small">Ele também está no <b>menu Iniciar</b>: procure "Controle Financeiro".</p></details></div>`;
+  }
   /* tela 0: boas-vindas + ícone na área de trabalho (a pessoa decide se quer) */
   function rBoasVindas() {
     const ua = navigator.userAgent, edge = /Edg\//.test(ua), windows = /Windows/.test(ua), ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua), cel = ios || android, arquivo = location.protocol === 'file:';
     const onde = cel ? 'na tela inicial do celular' : 'na área de trabalho';
     let icone;
     if (wz.instalou) icone = `<p class="av ok">✓ <b>Ícone criado!</b> Da próxima vez, abra o controle pelo ícone ${onde}. Pode continuar aqui mesmo.</p>`;
+    else if (edge && !cel) icone = `<p>O controle vira um <b>aplicativo</b>: ícone na área de trabalho, janela própria, sem procurar endereço. São 4 cliques:</p>${guiaEdge(!!pedidoInstalar)}`;
     else if (pedidoInstalar) icone = `<p>Com um clique, o controle vira um <b>aplicativo</b>: ícone ${onde}, janela própria, sem procurar endereço.</p>
       <button class="pri big bv-inst" id="bv-inst">📌 Instalar e criar o ícone</button>
       ${cel ? '' : `<ol class="passo-l small bv-p"><li>Na janela <b>"Instalar Controle Financeiro app"</b>, clique em <b>Instalar</b>.</li><li>Na janela <b>"Aplicativo instalado"</b>, marque <b>Criar atalho na área de trabalho</b> e clique em <b>Permitir</b>.</li></ol>`}`;
     else if (arquivo) icone = `<p>Feche esta janela, abra a pasta do app (<b>Documentos → ControleFinanceiro</b>) e dê dois cliques em <b>CRIAR ATALHO NA AREA DE TRABALHO</b>. Se o Windows avisar "O Windows protegeu o computador": <b>Mais informações</b> → <b>Executar assim mesmo</b>. O ícone abre o controle no Edge, como aplicativo.</p>`;
     else if (ios) icone = `<ol class="passo-l"><li>No Safari, toque em <b>Compartilhar</b> (quadrado com seta ⬆️).</li><li>Toque em <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.</li></ol>`;
-    else if (!edge && windows) icone = `<p>O ícone ${onde} é criado pelo <b>Microsoft Edge</b> (já vem no Windows), em 3 cliques.</p><a class="btn pri big" id="at-edge" href="microsoft-edge:${esc(location.href.split('#')[0])}">🌐 Abrir no Edge para criar o ícone</a><p class="small">Se aparecer "Abrir Microsoft Edge?", clique em <b>Abrir</b>. No Edge, esta mesma tela mostra o botão de instalar.</p>`;
+    else if (!edge && windows) icone = `<p>O ícone ${onde} é criado pelo <b>Microsoft Edge</b> (já vem no Windows), em 3 cliques.</p><a class="btn pri big" id="at-edge" href="microsoft-edge:${esc(location.href.split('#')[0])}#instalar">🌐 Abrir no Edge para criar o ícone</a><p class="small">Se aparecer "Abrir Microsoft Edge?", clique em <b>Abrir</b>. No Edge abre o passo a passo com as telas (4 cliques).</p>`;
     else if (edge) icone = `<p>Clique no ícone <b>⊞+</b> ("Aplicativo disponível") no fim da barra de endereço (ou menu <b>⋯</b> → <b>Aplicativos</b> → <b>Instalar este site como um aplicativo</b>).</p><ol class="passo-l small bv-p"><li>Na janela <b>"Instalar Controle Financeiro app"</b>, clique em <b>Instalar</b>.</li><li>Na janela <b>"Aplicativo instalado"</b>, marque <b>Criar atalho na área de trabalho</b> e clique em <b>Permitir</b>.</li></ol><p class="small mute">O botão de instalar aparece aqui sozinho em alguns segundos, quando o Edge liberar.</p>`;
     else icone = `<p>Abra este endereço no <b>Microsoft Edge</b> para instalar o controle como aplicativo, com ícone ${onde}.</p>`;
     $('#v-inicio').innerHTML = `<div class="hero"><div style="flex:1"><span class="tag">Bem-vindos</span><h1 style="margin-top:10px">Controle Financeiro</h1><p style="margin:6px 0 0">Contas, cartões, dívidas e metas da casa, num lugar só. Os dados ficam <b>só neste aparelho</b>.</p></div></div>
       <section class="card sec bv"><h2>📌 Primeiro: quer um ícone ${onde}?</h2>${icone}</section>
       <section class="card sec"><h2>Já usava o controle?</h2><p class="small">Depois de limpar o navegador, trocar de computador ou de navegador.</p><label class="arquivo mini"><input type="file" id="wz-rest" accept=".json"><span>Restaurar de um backup ou do meus-dados.json</span></label></section>
       <div class="row wz-nav"><span style="flex:1"></span><button class="${wz.instalou ? 'pri ' : ''}big" id="bv-ir">${wz.instalou ? 'Começar o controle ▶' : 'Agora não, começar o controle ▶'}</button></div>`;
-    const bi = $('#bv-inst'); if (bi) bi.onclick = async () => { if (!pedidoInstalar) return; const pe = pedidoInstalar; pe.prompt(); const r = await pe.userChoice.catch(() => null); pedidoInstalar = null; if (r && r.outcome === 'accepted') { D.lsSet('cfcm:instalado', '1'); wz.instalou = true; } rInicio(); };
+    const bi = $('#v-inicio [data-inst]') || $('#bv-inst'); if (bi) bi.onclick = async () => { if (!pedidoInstalar) return; const pe = pedidoInstalar; pe.prompt(); const r = await pe.userChoice.catch(() => null); pedidoInstalar = null; if (r && r.outcome === 'accepted') { D.lsSet('cfcm:instalado', '1'); wz.instalou = true; } rInicio(); };
     $('#bv-ir').onclick = () => { wz.passo = 0; rInicio(); window.scrollTo(0, 0); };
+    // sem o botão do Edge depois de alguns segundos: provavelmente já está instalado — abre a explicação
+    if (edge && !pedidoInstalar && !wz.instalou) setTimeout(() => { if (!pedidoInstalar) { const dj = $('#v-inicio .ge-ja'); if (dj) dj.open = true; } }, 3500);
     if ($('#wz-rest')) $('#wz-rest').onchange = e => { const fl = e.target.files[0]; if (fl) restaurarArquivo(fl); };
     ligarAtalho();
     if (bi) bi.focus();
@@ -2157,7 +2168,7 @@
     if (!S && h === 'ajuda') { if (view === 'inicio' && lerAssistente) lerAssistente(); view = 'ajuda'; document.body.classList.add('sem-controle'); render(); window.scrollTo(0, 0); return; }
     if (!S) {
       const ja = view === 'inicio' && $('#v-inicio').classList.contains('on');
-      if (h !== 'inicio') { try { history.replaceState(null, '', '#inicio'); } catch (e) { } if (ja && h) toast('Primeiro termine os 5 passos. Depois todas as abas ficam liberadas.'); }
+      if (h !== 'inicio' && h !== 'instalar') { try { history.replaceState(null, '', '#inicio'); } catch (e) { } if (ja && h) toast('Primeiro termine os 5 passos. Depois todas as abas ficam liberadas.'); }
       view = 'inicio'; document.body.classList.add('sem-controle');
       if (!ja) render();   // já está no assistente: não redesenha (não perde o que foi digitado)
       return;
@@ -2194,7 +2205,9 @@
     H = CF.hoje(S.virada); sel = S.months.includes(H.ativa) ? H.ativa : S.months[0];
     if (!D.soLeitura()) { if (Date.now() - await D.ultimaCopiaEm() > 6 * 3600e3) await D.copia(S, 'ao abrir o app'); salvar(); }
     else setSt('Só leitura', true);
+    if (veioInstalar) { try { history.replaceState(null, '', '#mes'); } catch (e) { } }
     faixa(); route(); armarBloqueio(); iniciarExtras();
+    if (veioInstalar && !matchMedia('(display-mode: standalone)').matches) setTimeout(() => CF.atalho(), 600);
   })();
   if (/^https?:/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 })(window.CF);
