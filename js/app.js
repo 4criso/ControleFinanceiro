@@ -580,7 +580,7 @@
     const cell = (l, ym) => {
       const cur = ym === A ? ' cur' : '';
       if (isAuto(l)) { const v = CF.valor(R, l, ym), tt = l.car === 'neg' && R.neg[ym].pagas.length ? 'Pagos: ' + R.neg[ym].pagas.map(d => d.n).join(', ') : 'Calculado sozinho (aba Quitação)'; return `<td class="auto${cur}" data-t="cv|${esc(l.id)}|${ym}" title="${esc(tt)}">${v > 0.005 ? NUM.format(v) : '—'}</td>`; }
-      if (l.pc) { const v = CF.valorLinha(l, ym), p = CF.parcelaDe(l, ym); return `<td class="auto${cur}" title="Parcelamento: edite pelo nome da linha">${v ? NUM.format(v) + '<small class="xn">' + p + '</small>' : '—'}</td>`; }
+      if (l.pc) { const v = CF.valorLinha(l, ym), p = CF.parcelaDe(l, ym); return `<td class="auto${cur}" title="Parcelamento: edite pelo nome da linha">${v ? '<span class="pcx">' + NUM.format(v) + '<small class="xn">' + p + '</small></span>' : '—'}</td>`; }
       const v = CF.valorLinha(l, ym), sit = CF.situacao(S, l, ym, v), sobre = l.rec && l.v[ym] !== undefined;
       const marca = sit.estado === 'pago' ? `<small class="rl ok" title="Pago">✓ ${Math.abs(sit.dif) > 0.005 ? 'pago ' + NUM.format(sit.pago) : 'pago'}</small>` : sit.estado === 'parcial' ? `<small class="rl" title="Pagamento parcial">pago ${NUM.format(sit.pago)}</small>` : '';
       return `<td class="${cur}${l.rec ? ' rec' : ''}"><input class="in${sobre ? ' sobre' : ''}" inputmode="decimal" data-l="${esc(l.id)}" data-m="${ym}" value="${v || sobre ? NUM.format(v) : ''}" aria-label="${esc(l.n)} em ${ml(ym)}${l.rec ? ' (repete sozinho)' : ''}">${marca}</td>`;

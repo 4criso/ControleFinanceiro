@@ -3,9 +3,9 @@
 window.CF = window.CF || {};
 (function (CF) {
   'use strict';
-  const VERSAO = 13;
+  const VERSAO = 14;
   /* categorias padrão (dá para renomear e criar outras na tela Visão geral) */
-  const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa (luz, água, internet)'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora e delivery'], ['saude', 'Saúde e farmácia'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas e calçados'], ['beleza', 'Beleza e cuidados'], ['utilidades', 'Casa e utilidades'], ['educacao', 'Educação'], ['streaming', 'Streaming (filmes, séries, música)'], ['assinaturas', 'Assinaturas e apps'], ['esporte', 'Esporte e academia'], ['lazer', 'Lazer e passeios'], ['viagens', 'Viagens'], ['pets', 'Animais de estimação'], ['presentes', 'Presentes e festas'], ['doacoes', 'Igreja e doações'], ['impostos', 'Impostos, taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
+  const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['beleza', 'Beleza'], ['utilidades', 'Utilidades'], ['educacao', 'Educação'], ['streaming', 'Streaming'], ['assinaturas', 'Assinaturas'], ['esporte', 'Esporte'], ['lazer', 'Lazer'], ['viagens', 'Viagens'], ['pets', 'Pets'], ['presentes', 'Presentes'], ['doacoes', 'Igreja e doações'], ['impostos', 'Taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
   // a ordem importa: a primeira regra que combinar decide
   const REGRAS_CAT = [
     [/consignado|acordo|negativad|financiamento|parcela do carro|amortiza|empr[eé]stimo|carn[eê]/i, 'dividas'],
@@ -239,6 +239,11 @@ window.CF = window.CF || {};
         if (l.car) continue; const nova = sugerirCategoria(l.n);
         if (!l.cat || l.cat === 'outros' || (l.cat === 'assinaturas' && nova === 'streaming') || (l.cat === 'lazer' && nova === 'alimentacao')) if (nova !== 'outros') l.cat = nova;
       }
+    }
+    if (antes < 14) {
+      /* v14: nomes de categoria curtos (cabem numa linha). Só troca os que ainda estão com o nome longo padrão. */
+      const LONGO = {casa: 'Contas da casa (luz, água, internet)', streaming: 'Streaming (filmes, séries, música)', alimentacao: 'Comer fora e delivery', roupas: 'Roupas e calçados', utilidades: 'Casa e utilidades', assinaturas: 'Assinaturas e apps', esporte: 'Esporte e academia', lazer: 'Lazer e passeios', pets: 'Animais de estimação', presentes: 'Presentes e festas', doacoes: 'Igreja e doações', impostos: 'Impostos, taxas e tarifas', saude: 'Saúde e farmácia', beleza: 'Beleza e cuidados'};
+      for (const c of st.cats || []) if (LONGO[c.id] && c.n === LONGO[c.id]) c.n = (CATS.find(x => x[0] === c.id) || [, c.n])[1];
     }
     st.ver = VERSAO;
     return validar(st).st;

@@ -635,3 +635,11 @@ details.sf[open]>summary.sf-s{border-bottom:1px solid var(--line);padding-bottom
 .tg td.pos{color:var(--pos)}.tg td.neg{color:var(--neg)}
 .tbar .sp{flex:1}
 .tg th:first-child,.tg td:first-child{min-width:270px;max-width:320px}
+/* v29: blocos separados por um respiro; categorias numa linha só; parcelas com quadrinho próprio */
+.tg tbody tr.gh:not(:first-child)>th,.tg tbody tr.gh:not(:first-child)>td{border-top:4px solid var(--bg)}
+.tg tbody tr.tsep>th,.tg tbody tr.tsep>td{border-top:4px solid var(--bg)}
+.cats li{grid-template-columns:minmax(110px,150px) minmax(0,1fr) 112px 40px;min-height:36px;padding:6px 0}
+.cats .cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.tg td.auto{text-align:right}
+.tg td.auto .pcx{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;min-width:92px;max-width:118px;height:32px;padding:0 8px;border-radius:6px;background:light-dark(#eef1ff,#1c2340);border:1px solid light-dark(#d3dbff,#2f3a66);color:light-dark(#2a3a8f,#c5d0ff);font-variant-numeric:tabular-nums;vertical-align:middle}
+.tg td.auto .pcx .xn{margin:0;background:light-dark(#dfe5ff,#2a3566)}
