@@ -21,7 +21,7 @@ USAR PELO ENDEREÇO NA INTERNET (computador e celular)
 
 IMPORTANTE
 - Anote o CÓDIGO DE RECUPERAÇÃO que aparece ao criar o PIN.
-- Faça backup de vez em quando (botão Backup e segurança). O backup sai
+- Faça backup de vez em quando (botão ⚙️ Configurações, no topo). O backup sai
   protegido com o mesmo PIN.
 - Os dados de um aparelho não aparecem no outro sozinhos. Para levar,
   use Backup > Baixar backup e, no outro aparelho, Backup > Restaurar.

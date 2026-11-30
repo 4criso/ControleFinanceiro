@@ -29,8 +29,24 @@
   function parcelaDe(l, ym) { if (!l.pc) return ''; const k = CF.entreMeses(l.pc.ini, ym); return k >= 0 && k < l.pc.n ? (k + 1) + '/' + l.pc.n : ''; }
   function findLine(st, tipo) { for (const g of st.groups) for (const l of g.lines) if (l.car === tipo) return l; return null; }
 
+  /* VA/VR: o vale só "entra" até o que foi gasto com ele; o que sobra fica no cartão do VA e passa para o mês seguinte */
+  function mapaVA(st) {
+    const M = st.months, vas = [], gas = [];
+    for (const g of st.groups) for (const l of g.lines) { if (l.va && g.tipo === 'in') vas.push(l); if (l.pagaVa && g.tipo === 'out') gas.push(l); }
+    const porLinha = {}, mes = {}; if (!vas.length) return { porLinha, mes, tem: false };
+    let carry = 0;
+    for (const ym of M) {
+      const bases = vas.map(l => C(efetivo(st, l, ym))), base = bases.reduce((a, b) => a + b, 0), gasto = gas.reduce((a, l) => a + C(efetivo(st, l, ym)), 0);
+      const disp = carry + base, usado = Math.min(disp, gasto), sobra = disp - usado;
+      let resto = usado; vas.forEach((l, i) => { const v = i === vas.length - 1 ? resto : (base ? Math.round(usado * bases[i] / base) : (i === 0 ? usado : 0)); porLinha[l.id + '|' + ym] = R$(v); resto -= v; });
+      mes[ym] = { base: R$(base), anterior: R$(carry), gasto: R$(gasto), usado: R$(usado), sobra: R$(sobra), faltou: R$(Math.max(0, gasto - disp)) };
+      carry = sobra;
+    }
+    return { porLinha, mes, tem: true };
+  }
   function calc(st) {
-    const r = { ent: {}, sai: {}, saldo: {}, acum: {}, g: {}, car: {}, cons: {}, neg: {}, fundo: {}, quit: null, quitCons: null, pagaEm: {}, fimNeg: null };
+    const VA = mapaVA(st);
+    const r = { va: VA.mes, vaLinha: VA.porLinha, temVA: VA.tem, ent: {}, sai: {}, saldo: {}, acum: {}, g: {}, car: {}, cons: {}, neg: {}, fundo: {}, quit: null, quitCons: null, pagaEm: {}, fimNeg: null };
     const c = st.car, k = st.cons, M = st.months;
     const ic = (+c.taxa || 0) / 100, ik = (+k.taxa || 0) / 100, pct = Math.max(0, Math.min(100, +c.pct || 0));
     let ac = C(st.saldoInicial), B = C(c.saldoBanco || c.saldoBase), Bc = C(k.saldo), fundo = 0;
@@ -42,7 +58,7 @@
       let e = 0, s0 = 0;
       if (venda && ym === venda.ym) vendido = true;
       for (const g of st.groups) {
-        let t = 0; for (const l of g.lines) if (!AUTO.includes(l.car) && !(vendido && g.id === 'avos')) t += C(efetivo(st, l, ym));
+        let t = 0; for (const l of g.lines) if (!AUTO.includes(l.car) && !(vendido && g.id === 'avos')) t += l.va && VA.tem ? C(VA.porLinha[l.id + '|' + ym] || 0) : C(efetivo(st, l, ym));
         r.g[g.id + '|' + ym] = t; if (g.tipo === 'in') e += t; else s0 += t;
       }
       // juros do mês e parcelas fixas (centavos arredondados como no banco)
@@ -98,7 +114,7 @@
     }
   }
   /* valor usado no saldo (realizado quando houver) */
-  function valorEfetivo(st, R, l, ym) { return AUTO.includes(l.car) ? valor(R, l, ym) : efetivo(st, l, ym); }
+  function valorEfetivo(st, R, l, ym) { return AUTO.includes(l.car) ? valor(R, l, ym) : l.va && R && R.vaLinha && (l.id + '|' + ym) in R.vaLinha ? R.vaLinha[l.id + '|' + ym] : efetivo(st, l, ym); }
   function jurosSoParcelas(st) {
     const c = st.car, i = (+c.taxa || 0) / 100; let B = C(c.saldoBanco || c.saldoBase), t = 0, n = 0;
     while (B > 0 && n < 400) { const j = Math.round(B * i); t += j; B = B + j - Math.min(C(c.parcela), B + j); n++; }
@@ -264,5 +280,5 @@
     return { metas: out.map(m => ({ id: m.id, n: m.n, alvo: m.alvo, porMes: m.porMes, conclui: m.conclui, estimado: m.estimado })), invest: inv, media: CF.fixo(media), somaLimites: CF.fixo(somaLimites) };
   }
   Object.assign(CF, { planoSobra, taxaImplicita, saldoPorParcelas, parcelasRestantes, faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
-  Object.assign(CF, { AUTO, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
+  Object.assign(CF, { AUTO, calc, mapaVA, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
 })(window.CF);

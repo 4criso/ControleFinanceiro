@@ -636,8 +636,8 @@ details.sf[open]>summary.sf-s{border-bottom:1px solid var(--line);padding-bottom
 .tbar .sp{flex:1}
 .tg th:first-child,.tg td:first-child{min-width:270px;max-width:320px}
 /* v29: blocos separados por um respiro; categorias numa linha só; parcelas com quadrinho próprio */
-.tg tbody tr.gh:not(:first-child)>th,.tg tbody tr.gh:not(:first-child)>td{border-top:8px solid var(--bg)}
-.tg tbody tr.tsep>th,.tg tbody tr.tsep>td{border-top:8px solid var(--bg)}
+.tg tbody tr.gh:not(:first-child)>th,.tg tbody tr.gh:not(:first-child)>td{border-top:12px solid var(--bg)}
+.tg tbody tr.tsep>th,.tg tbody tr.tsep>td{border-top:12px solid var(--bg)}
 .cats li{grid-template-columns:minmax(110px,150px) minmax(0,1fr) 112px 40px;min-height:36px;padding:6px 0}
 .cats .cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .tg td.auto{text-align:right}
@@ -682,3 +682,24 @@ fieldset.opc label.chk input{margin:0;flex:none}
 .ge-ja summary{cursor:pointer;font-weight:700}
 @media (max-width:720px){.ge-p{grid-template-columns:1fr}.ge-img{width:100%}}
 .ge-p{align-items:start}
+#bk{font-size:18px;padding:0 12px}
+#bk .bk-t{font-size:15px}
+@media (max-width:1800px){#bk .bk-t{display:none}}
+/* v35: VA/VR — quanto ainda tem no cartão */
+.tg td.va-c small.va-s{display:block;margin-top:2px;font-size:11.5px;font-weight:700;color:var(--pos);text-align:right}
+.tg td.va-c small.va-f{display:block;margin-top:2px;font-size:11.5px;font-weight:700;color:var(--neg);text-align:right}
+.va-q h2{margin-top:0}
+.va-n{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:6px 0 10px}
+.va-n>div{padding:10px 12px;border-radius:10px;background:light-dark(#f4f6fb,#1b2030)}
+.va-n small{display:block;font-size:12.5px;color:var(--mute)}
+.va-n b{font-size:19px}
+.va-n .va-saldo{background:light-dark(#e9f9ef,#123222)}
+.va-q .barra{height:10px;border-radius:6px;background:light-dark(#e5e9f2,#2a3142);overflow:hidden}
+.va-q .barra i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#6366f1)}
+@media (max-width:720px){.va-n{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.merc-tiles .tile.bom{background:light-dark(#e9f9ef,#123222)}
+.merc-tiles .tile.ruim{background:light-dark(#fdecec,#3a1717)}
+.va-n .va-saldo.zero{background:light-dark(#fdecec,#3a1717)}
+/* v36: a linha que divide a 1ª coluna não atravessa o espaço entre os blocos */
+.tg th:first-child,.tg td:first-child{box-shadow:none}
+.tg th:first-child::after,.tg td:first-child::after{content:'';position:absolute;top:0;bottom:0;right:-2px;width:2px;background:var(--line);pointer-events:none}

@@ -3,7 +3,7 @@
 window.CF = window.CF || {};
 (function (CF) {
   'use strict';
-  const VERSAO = 14;
+  const VERSAO = 15;
   /* categorias padrão (dá para renomear e criar outras na tela Visão geral) */
   const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['beleza', 'Beleza'], ['utilidades', 'Utilidades'], ['educacao', 'Educação'], ['streaming', 'Streaming'], ['assinaturas', 'Assinaturas'], ['esporte', 'Esporte'], ['lazer', 'Lazer'], ['viagens', 'Viagens'], ['pets', 'Pets'], ['presentes', 'Presentes'], ['doacoes', 'Igreja e doações'], ['impostos', 'Taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
   // a ordem importa: a primeira regra que combinar decide
@@ -58,15 +58,24 @@ window.CF = window.CF || {};
   const FERIADOS_FIXOS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'];
   function ehFeriado(dt) { const md = String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); if (FERIADOS_FIXOS.includes(md)) return true; const p = pascoa(dt.getFullYear()), sx = new Date(p); sx.setDate(p.getDate() - 2); return dt.getMonth() === sx.getMonth() && dt.getDate() === sx.getDate(); }
   function diaUtil(ym, n) { const [a, m] = ym.split('-').map(Number); let c = 0; for (let d = 1; d <= 31; d++) { const dt = new Date(a, m - 1, d); if (dt.getMonth() !== m - 1) break; if (dt.getDay() === 0 || ehFeriado(dt)) continue; if (++c === n) return dt; } return new Date(a, m, 0); }
-  // l.receb = { tipo: 'util' | 'dia' | 'diaMesmo' | 'ultimo', n }   (ym = mês de competência)
+  // l.receb = { tipo: 'util' | 'dia' | 'diaMesmo' | 'ultimo' | 'semana' | 'varia', n }   (ym = mês de competência)
+  // semana: n = dia da semana (0 domingo … 6 sábado), cai toda semana no próprio mês · varia: sem data certa (bicos)
+  const DIAS_SEM = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  function datasReceb(l, ym, diaPadrao) {
+    const r = l && l.receb;
+    if (r && r.tipo === 'semana') { const [a, m] = ym.split('-').map(Number), out = []; for (let d = 1; d <= 31; d++) { const dt = new Date(a, m - 1, d); if (dt.getMonth() !== m - 1) break; if (dt.getDay() === +r.n) out.push(dt); } return out; }
+    if (r && r.tipo === 'varia') return [];
+    return [dataReceb(l, ym, diaPadrao)];
+  }
   function dataReceb(l, ym, diaPadrao) {
     const r = l && l.receb || { tipo: 'dia', n: diaPadrao || 5 }, seg = nextYm(ym), [a, m] = ym.split('-').map(Number), [a2, m2] = seg.split('-').map(Number);
-    if (r.tipo === 'ultimo') return new Date(a, m, 0);
+    if (r.tipo === 'ultimo' || r.tipo === 'varia') return new Date(a, m, 0);
+    if (r.tipo === 'semana') { for (let d = 1; d <= 7; d++) { const dt = new Date(a, m - 1, d); if (dt.getDay() === +r.n) return dt; } }
     if (r.tipo === 'util') return diaUtil(seg, Math.max(1, Math.min(22, +r.n || 5)));
     if (r.tipo === 'diaMesmo') return new Date(a, m - 1, Math.min(+r.n || 1, new Date(a, m, 0).getDate()));
     return new Date(a2, m2 - 1, Math.min(+r.n || diaPadrao || 5, new Date(a2, m2, 0).getDate()));
   }
-  const textoReceb = (r, diaPadrao) => { r = r || { tipo: 'dia', n: diaPadrao || 5 }; return r.tipo === 'ultimo' ? 'último dia do próprio mês' : r.tipo === 'util' ? (r.n || 5) + 'º dia útil do mês seguinte' : r.tipo === 'diaMesmo' ? 'dia ' + r.n + ' do próprio mês' : 'dia ' + (r.n || diaPadrao || 5) + ' do mês seguinte'; };
+  const textoReceb = (r, diaPadrao) => { r = r || { tipo: 'dia', n: diaPadrao || 5 }; return r.tipo === 'semana' ? 'toda ' + DIAS_SEM[+r.n] + ' (por semana)' : r.tipo === 'varia' ? 'sem data certa (varia)' : r.tipo === 'ultimo' ? 'último dia do próprio mês' : r.tipo === 'util' ? (r.n || 5) + 'º dia útil do mês seguinte' : r.tipo === 'diaMesmo' ? 'dia ' + r.n + ' do próprio mês' : 'dia ' + (r.n || diaPadrao || 5) + ' do mês seguinte'; };
   const ddmm = dt => String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0');
   /* competência "ativa" = a que está sendo paga agora; a partir do dia `virada` já olhamos o mês corrente */
   function hoje(virada, agora) {
@@ -155,7 +164,8 @@ window.CF = window.CF || {};
     st.cenarios = st.cenarios.filter(c => c && typeof c === 'object').slice(0, 3); for (const c of st.cenarios) { if (!c.id) c.id = uid(); c.n = String(c.n || 'Cenário'); if (!Array.isArray(c.mudancas)) c.mudancas = []; }
     if (!st.envelopes || typeof st.envelopes !== 'object') st.envelopes = {};
     for (const [k, l] of Object.entries(st.envelopes)) { if (!Array.isArray(l)) { delete st.envelopes[k]; continue; } st.envelopes[k] = l.filter(x => x && typeof x.v === 'number' && isFinite(x.v)).map(x => ({ v: fixo(x.v), d: typeof x.d === 'string' ? x.d : null, obs: String(x.obs || '') })); }
-    for (const g of st.groups || []) for (const l of g.lines || []) if (l.receb) { if (!['util', 'dia', 'diaMesmo', 'ultimo'].includes(l.receb.tipo)) delete l.receb; else l.receb.n = Math.max(1, Math.min(31, parseInt(l.receb.n, 10) || 5)); }
+    for (const g of st.groups || []) for (const l of g.lines || []) if (l.receb) { if (!['util', 'dia', 'diaMesmo', 'ultimo', 'semana', 'varia'].includes(l.receb.tipo)) delete l.receb; else if (l.receb.tipo === 'semana') l.receb.n = Math.max(0, Math.min(6, parseInt(l.receb.n, 10) || 5)); else l.receb.n = Math.max(1, Math.min(31, parseInt(l.receb.n, 10) || 5)); }
+    for (const g of st.groups || []) for (const l of g.lines || []) { if (l.va !== true || g.tipo !== 'in') delete l.va; if (l.pagaVa !== true || g.tipo !== 'out') delete l.pagaVa; }
     if (!Array.isArray(st.anuais)) { st.anuais = []; const av = (st.groups || []).find(g => g.id === 'avos'); if (av) for (const l of av.lines) { let ult = null; for (const k of Object.keys(l.v || {}).sort()) if (+l.v[k]) ult = k; st.anuais.push({ id: uid(), n: l.n, cat: 'carro', mes: ult ? +nextYm(ult).slice(5) : null, ultimo: 0, reaj: 5, linha: l.id }); } }
     st.anuais = st.anuais.filter(x => x && typeof x === 'object'); for (const x of st.anuais) { if (!x.id) x.id = uid(); x.n = String(x.n || 'Conta do ano'); x.mes = +x.mes >= 1 && +x.mes <= 12 ? +x.mes : null; x.ultimo = typeof x.ultimo === 'number' && isFinite(x.ultimo) ? x.ultimo : 0; x.reaj = typeof x.reaj === 'number' && isFinite(x.reaj) ? x.reaj : 0; if (x.linha && typeof x.linha !== 'string') x.linha = null; }
     if (!st.mercado || typeof st.mercado !== 'object' || !Array.isArray(st.mercado.itens)) st.mercado = { itens: [], va: 0 };
@@ -245,9 +255,13 @@ window.CF = window.CF || {};
       const LONGO = {casa: 'Contas da casa (luz, água, internet)', streaming: 'Streaming (filmes, séries, música)', alimentacao: 'Comer fora e delivery', roupas: 'Roupas e calçados', utilidades: 'Casa e utilidades', assinaturas: 'Assinaturas e apps', esporte: 'Esporte e academia', lazer: 'Lazer e passeios', pets: 'Animais de estimação', presentes: 'Presentes e festas', doacoes: 'Igreja e doações', impostos: 'Impostos, taxas e tarifas', saude: 'Saúde e farmácia', beleza: 'Beleza e cuidados'};
       for (const c of st.cats || []) if (LONGO[c.id] && c.n === LONGO[c.id]) c.n = (CATS.find(x => x[0] === c.id) || [, c.n])[1];
     }
+    if (antes < 15) {
+      /* v15: linhas de VA/VR criadas antes passam a ter a sobra calculada (receita "VA/VR …" e despesas "… (VA/VR)") */
+      for (const g of st.groups || []) for (const l of g.lines || []) { if (g.tipo === 'in' && /^\s*(VA|VR|VA\/VR|vale[- ](alimenta|refei))/i.test(l.n)) l.va = true; if (g.tipo === 'out' && /\((VA|VR|VA\/VR)\)/i.test(l.n)) l.pagaVa = true; }
+    }
     st.ver = VERSAO;
     return validar(st).st;
   }
 
-  Object.assign(CF, { dataReceb, textoReceb, diaUtil, ehFeriado, ddmm, VERSAO, esc, f, f0, fs, fixo, centavos, NUM, MN, MNL, ml, nomeMes, okYm, nextYm, prevYm, entreMeses, pagoEm, hoje, hojeISO, dataBR, lerNumero, CATS, sugerirCategoria, parseNum, diaValido, uid, validar, migrar });
+  Object.assign(CF, { dataReceb, datasReceb, DIAS_SEM, textoReceb, diaUtil, ehFeriado, ddmm, VERSAO, esc, f, f0, fs, fixo, centavos, NUM, MN, MNL, ml, nomeMes, okYm, nextYm, prevYm, entreMeses, pagoEm, hoje, hojeISO, dataBR, lerNumero, CATS, sugerirCategoria, parseNum, diaValido, uid, validar, migrar });
 })(window.CF);
