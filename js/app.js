@@ -1075,8 +1075,8 @@
 
   /* ---------- ÍCONE NA ÁREA DE TRABALHO / TELA INICIAL ---------- */
   let pedidoInstalar = null;
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $$('.atalho').forEach(el => { el.outerHTML = htmlAtalho(el.dataset.curto === '1'); }); ligarAtalho(); });
-  window.addEventListener('appinstalled', () => { pedidoInstalar = null; D.lsSet('cfcm:instalado', '1'); toast('Pronto: o ícone do Controle Financeiro foi criado.'); $$('.atalho').forEach(el => el.remove()); });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; if (!S && wz && wz.passo === -1 && view === 'inicio') { rInicio(); return; } $$('.atalho').forEach(el => { el.outerHTML = htmlAtalho(el.dataset.curto === '1'); }); ligarAtalho(); });
+  window.addEventListener('appinstalled', () => { pedidoInstalar = null; D.lsSet('cfcm:instalado', '1'); if (!S && wz && wz.passo === -1 && view === 'inicio') { wz.instalou = true; rInicio(); } toast('Pronto: o ícone do Controle Financeiro foi criado.'); $$('.atalho').forEach(el => el.remove()); });
   function htmlAtalho(curto) {
     const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua), cel = ios || android;
     const jaApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone || D.lsGet('cfcm:instalado') === '1';
@@ -1107,7 +1107,7 @@
   const TIPOS_RENDA = [['sal', 'Salário'], ['apo', 'Aposentadoria'], ['pen', 'Pensão'], ['aut', 'Renda autônoma (bico, por conta)'], ['alu', 'Aluguel recebido'], ['out', 'Outra renda']];
   const nomeRenda = x => { const t = (TIPOS_RENDA.find(r => r[0] === x.t) || TIPOS_RENDA[0])[1].replace(/ \(.*\)$/, ''); return (t + ' ' + (x.p || '').trim()).trim(); };
   const pessoasWz = () => [...new Set(wz.salarios.map(x => (x.p || '').trim()).filter(Boolean))];
-  function novoWizard() { wz = { passo: 0, nomes: [], salarios: [{ p: '', t: 'sal', v: '', rt: 'util', rn: 5, temVa: false, va: '' }], descFolha: false, contas: {}, extras: [], cartoes: [], temCarro: false, carro: { nome: '', saldo: '', parcela: '', n: '', taxa: '', valor: '', vender: false }, temCons: false, cons: { nome: '', saldo: '', parcela: '', n: '', taxa: '' }, emprest: [], dividas: [], reserva: '', pin: true }; }
+  function novoWizard() { const jaApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone || D.lsGet('cfcm:instalado') === '1'; wz = { passo: jaApp || S ? 0 : -1, nomes: [], salarios: [{ p: '', t: 'sal', v: '', rt: 'util', rn: 5, temVa: false, va: '' }], descFolha: false, contas: {}, extras: [], cartoes: [], temCarro: false, carro: { nome: '', saldo: '', parcela: '', n: '', taxa: '', valor: '', vender: false }, temCons: false, cons: { nome: '', saldo: '', parcela: '', n: '', taxa: '' }, emprest: [], dividas: [], reserva: '', pin: true }; }
   const DICA = t => `<small class="dica">${t}</small>`;
   // completa o que falta num empréstimo: juros, saldo ou nº de parcelas (devolve textos para mostrar)
   function completarEmprestimo(x) {
@@ -1120,11 +1120,12 @@
   }
   function rInicio() {
     if (!wz) novoWizard();
+    if (wz.passo === -1) return rBoasVindas();
     const P = ['Quem traz dinheiro', 'Cartões', 'Contas do mês', 'Dívidas', 'Reserva e pronto'], p = wz.passo; wz.nomes = pessoasWz(); const nomes = wz.nomes;
     const temVA = wz.salarios.some(x => x.temVa && x.va);
     const cartoesOk = wz.cartoes.filter(c => (c.b || '').trim()), ondeOpts = sel => `<option value="">Boleto / Pix / débito</option>${wz.cartoes.map((c, k) => (c.b || '').trim() ? `<option value="${k}" ${String(sel) === String(k) ? 'selected' : ''}>Cartão ${esc(c.b)}${c.d ? ' (' + esc(c.d) + ')' : ''}</option>` : '').join('')}<option value="va" ${sel === 'va' ? 'selected' : ''}>VA / VR${temVA ? '' : ' (informe o valor no passo 1)'}</option><option value="novo">Cartão que ainda não cadastrei…</option>`;
     const passo = () => {
-      if (p === 0) return `<div class="av ok" style="margin-bottom:14px"><b>Já usava o controle?</b> (por exemplo, depois de limpar o navegador ou trocar de computador) <label class="arquivo mini"><input type="file" id="wz-rest" accept=".json"><span>Restaurar de um backup ou do meus-dados.json</span></label></div>${htmlAtalho()}
+      if (p === 0) return `<div class="av ok" style="margin-bottom:14px"><b>Já usava o controle?</b> (por exemplo, depois de limpar o navegador ou trocar de computador) <label class="arquivo mini"><input type="file" id="wz-rest" accept=".json"><span>Restaurar de um backup ou do meus-dados.json</span></label></div>
         <h2>Quem traz dinheiro para casa?</h2><p>Comece pelo que <b>entra</b>: cada salário, aposentadoria ou renda, e <b>de quem</b> é. Os nomes daqui viram os nomes do controle (no título, nos cartões e nas receitas).</p>
         <div class="av"><b>Qual valor colocar?</b> O <b>líquido</b>: o bruto menos os descontos que <b>sempre</b> vêm no holerite (INSS, imposto, convênio odontológico…). <b>Não</b> tire o consignado nem os descontos que variam (convênio médico quando usa, faltas): eles entram como despesas, para o app acompanhar. Use "Calcular pelo bruto" se ajudar.</div>
         <datalist id="wz-pessoas">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -1180,7 +1181,7 @@
     };
     $('#v-inicio').innerHTML = `<div class="hero"><div style="flex:1"><span class="tag">Começar do zero</span><h1 style="margin-top:10px">Vamos montar o seu controle</h1><p style="margin:6px 0 0">São 5 passos curtos. Tudo pode ser mudado depois.</p></div></div>
       <ol class="wz-passos">${P.map((t, i) => `<li class="${i < p ? 'feito' : i === p ? 'atual' : ''}" ${i === p ? 'aria-current="step"' : ''}><span>${i + 1}</span>${t}</li>`).join('')}</ol>
-      <section class="card sec wz">${passo()}<div class="row wz-nav">${p ? '<button id="wz-v">◀ Voltar</button>' : (S ? '<a class="btn" href="#mes">Cancelar</a>' : '')}<span style="flex:1"></span>${p < 4 ? '<button class="pri big" id="wz-p">Continuar ▶</button>' : '<button class="pri big" id="wz-fim">Criar meu controle</button>'}</div></section>`;
+      <section class="card sec wz">${passo()}<div class="row wz-nav">${p ? '<button id="wz-v">◀ Voltar</button>' : (S ? '<a class="btn" href="#mes">Cancelar</a>' : '<button id="wz-v0">◀ Início</button>')}<span style="flex:1"></span>${p < 4 ? '<button class="pri big" id="wz-p">Continuar ▶</button>' : '<button class="pri big" id="wz-fim">Criar meu controle</button>'}</div></section>`;
     lerAssistente = () => { try { ler(); } catch (e) { } };
     const ler = () => {
       $$('[data-wsp]').forEach(e => wz.salarios[+e.dataset.wsp].p = e.value); $$('[data-wst]').forEach(e => wz.salarios[+e.dataset.wst].t = e.value); $$('[data-wsv]').forEach(e => wz.salarios[+e.dataset.wsv].v = e.value);
@@ -1204,6 +1205,7 @@
     const re = () => { ler(); render(); };
     const ir = n => { ler(); wz.passo = n; render(); window.scrollTo(0, 0); };
     if ($('#wz-v')) $('#wz-v').onclick = () => ir(p - 1);
+    if ($('#wz-v0')) $('#wz-v0').onclick = () => ir(-1);
     if ($('#wz-p')) $('#wz-p').onclick = () => { ler(); if (p === 0) { const semNome = wz.salarios.findIndex(x => !(x.p || '').trim() && (x.v || x.temVa || wz.salarios.length === 1)); if (semNome >= 0 || !pessoasWz().length) { toast('Diga de quem é cada renda (o nome da pessoa).'); const el = $('[data-wsp="' + Math.max(0, semNome) + '"]'); if (el) { el.focus(); el.classList.add('erro-in'); } return; } wz.salarios = wz.salarios.filter(x => (x.p || '').trim()); wz.cartoes.forEach(c => { if (!pessoasWz().includes(c.d)) c.d = pessoasWz()[0]; }); } ir(p + 1); };
     if ($('#wz-maissal')) $('#wz-maissal').onclick = () => { ler(); wz.salarios.push({ p: '', t: 'sal', v: '', rt: 'util', rn: 5, temVa: false, va: '' }); render(); setTimeout(() => { const el = $('[data-wsp="' + (wz.salarios.length - 1) + '"]'); if (el) el.focus(); }, 30); };
     $$('[data-wsva]').forEach(e => e.onchange = re); $$('[data-wst]').forEach(e => e.onchange = () => { ler(); const i = e.dataset.wst, b = $('[data-wsln="' + i + '"]'); if (b) b.textContent = nomeRenda(wz.salarios[+i]) || '—'; });
@@ -1235,6 +1237,30 @@
     ligarAtalho();
     if ($('#wz-rest')) $('#wz-rest').onchange = e => { const fl = e.target.files[0]; if (fl) restaurarArquivo(fl); };
     if (!p && $('[data-wsp="0"]') && !$('[data-wsp="0"]').value) $('[data-wsp="0"]').focus();
+  }
+  /* tela 0: boas-vindas + ícone na área de trabalho (a pessoa decide se quer) */
+  function rBoasVindas() {
+    const ua = navigator.userAgent, edge = /Edg\//.test(ua), windows = /Windows/.test(ua), ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua), cel = ios || android, arquivo = location.protocol === 'file:';
+    const onde = cel ? 'na tela inicial do celular' : 'na área de trabalho';
+    let icone;
+    if (wz.instalou) icone = `<p class="av ok">✓ <b>Ícone criado!</b> Da próxima vez, abra o controle pelo ícone ${onde}. Pode continuar aqui mesmo.</p>`;
+    else if (pedidoInstalar) icone = `<p>Com um clique, o controle vira um <b>aplicativo</b>: ícone ${onde}, janela própria, sem procurar endereço.</p>
+      <button class="pri big bv-inst" id="bv-inst">📌 Instalar e criar o ícone</button>
+      ${cel ? '' : `<ol class="passo-l small bv-p"><li>Na janela <b>"Instalar Controle Financeiro app"</b>, clique em <b>Instalar</b>.</li><li>Na janela <b>"Aplicativo instalado"</b>, marque <b>Criar atalho na área de trabalho</b> e clique em <b>Permitir</b>.</li></ol>`}`;
+    else if (arquivo) icone = `<p>Feche esta janela, abra a pasta do app (<b>Documentos → ControleFinanceiro</b>) e dê dois cliques em <b>CRIAR ATALHO NA AREA DE TRABALHO</b>. Se o Windows avisar "O Windows protegeu o computador": <b>Mais informações</b> → <b>Executar assim mesmo</b>. O ícone abre o controle no Edge, como aplicativo.</p>`;
+    else if (ios) icone = `<ol class="passo-l"><li>No Safari, toque em <b>Compartilhar</b> (quadrado com seta ⬆️).</li><li>Toque em <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.</li></ol>`;
+    else if (!edge && windows) icone = `<p>O ícone ${onde} é criado pelo <b>Microsoft Edge</b> (já vem no Windows), em 3 cliques.</p><a class="btn pri big" id="at-edge" href="microsoft-edge:${esc(location.href.split('#')[0])}">🌐 Abrir no Edge para criar o ícone</a><p class="small">Se aparecer "Abrir Microsoft Edge?", clique em <b>Abrir</b>. No Edge, esta mesma tela mostra o botão de instalar.</p>`;
+    else if (edge) icone = `<p>Clique no ícone <b>⊞+</b> ("Aplicativo disponível") no fim da barra de endereço (ou menu <b>⋯</b> → <b>Aplicativos</b> → <b>Instalar este site como um aplicativo</b>).</p><ol class="passo-l small bv-p"><li>Na janela <b>"Instalar Controle Financeiro app"</b>, clique em <b>Instalar</b>.</li><li>Na janela <b>"Aplicativo instalado"</b>, marque <b>Criar atalho na área de trabalho</b> e clique em <b>Permitir</b>.</li></ol><p class="small mute">O botão de instalar aparece aqui sozinho em alguns segundos, quando o Edge liberar.</p>`;
+    else icone = `<p>Abra este endereço no <b>Microsoft Edge</b> para instalar o controle como aplicativo, com ícone ${onde}.</p>`;
+    $('#v-inicio').innerHTML = `<div class="hero"><div style="flex:1"><span class="tag">Bem-vindos</span><h1 style="margin-top:10px">Controle Financeiro</h1><p style="margin:6px 0 0">Contas, cartões, dívidas e metas da casa, num lugar só. Os dados ficam <b>só neste aparelho</b>.</p></div></div>
+      <section class="card sec bv"><h2>📌 Primeiro: quer um ícone ${onde}?</h2>${icone}</section>
+      <section class="card sec"><h2>Já usava o controle?</h2><p class="small">Depois de limpar o navegador, trocar de computador ou de navegador.</p><label class="arquivo mini"><input type="file" id="wz-rest" accept=".json"><span>Restaurar de um backup ou do meus-dados.json</span></label></section>
+      <div class="row wz-nav"><span style="flex:1"></span><button class="${wz.instalou ? 'pri ' : ''}big" id="bv-ir">${wz.instalou ? 'Começar o controle ▶' : 'Agora não, começar o controle ▶'}</button></div>`;
+    const bi = $('#bv-inst'); if (bi) bi.onclick = async () => { if (!pedidoInstalar) return; const pe = pedidoInstalar; pe.prompt(); const r = await pe.userChoice.catch(() => null); pedidoInstalar = null; if (r && r.outcome === 'accepted') { D.lsSet('cfcm:instalado', '1'); wz.instalou = true; } rInicio(); };
+    $('#bv-ir').onclick = () => { wz.passo = 0; rInicio(); window.scrollTo(0, 0); };
+    if ($('#wz-rest')) $('#wz-rest').onchange = e => { const fl = e.target.files[0]; if (fl) restaurarArquivo(fl); };
+    ligarAtalho();
+    if (bi) bi.focus();
   }
   function montarDoZero(w) {
     const num = x => { const r = CF.lerNumero(x); return r.ok ? r.valor : 0; }, M = []; let ym = H.ativa; for (let k = 0; k < 12; k++) { M.push(ym); ym = nextYm(ym); }

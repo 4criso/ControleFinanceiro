@@ -665,3 +665,8 @@ fieldset.opc{border:0;padding:0;margin:0 0 10px;display:grid;gap:6px}
 fieldset.opc label.chk{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;text-align:left;gap:10px}
 fieldset.opc label.chk input{margin:0;flex:none}
 #at-edge{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}#at-edge:hover{filter:brightness(1.1)}
+/* v33: boas-vindas com o ícone */
+.bv{border:2px solid var(--blue)}
+.bv h2{margin-top:0}
+.bv .bv-inst,.bv #at-edge{font-size:18px;padding:14px 22px;display:inline-flex;margin:6px 0 4px}
+.bv .bv-p{margin-top:10px}
