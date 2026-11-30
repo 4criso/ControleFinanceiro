@@ -1136,6 +1136,7 @@
     $('#v-inicio').innerHTML = `<div class="hero"><div style="flex:1"><span class="tag">Começar do zero</span><h1 style="margin-top:10px">Vamos montar o seu controle</h1><p style="margin:6px 0 0">São 6 passos curtos. Tudo pode ser mudado depois.</p></div></div>
       <ol class="wz-passos">${P.map((t, i) => `<li class="${i < p ? 'feito' : i === p ? 'atual' : ''}" ${i === p ? 'aria-current="step"' : ''}><span>${i + 1}</span>${t}</li>`).join('')}</ol>
       <section class="card sec wz">${passo()}<div class="row wz-nav">${p ? '<button id="wz-v">◀ Voltar</button>' : (S ? '<a class="btn" href="#mes">Cancelar</a>' : '')}<span style="flex:1"></span>${p < 5 ? '<button class="pri big" id="wz-p">Continuar ▶</button>' : '<button class="pri big" id="wz-fim">Criar meu controle</button>'}</div></section>`;
+    lerAssistente = () => { try { ler(); } catch (e) { } };
     const ler = () => {
       $$('[data-wn]').forEach(e => wz.nomes[+e.dataset.wn] = e.value);
       $$('[data-wsn]').forEach(e => wz.salarios[+e.dataset.wsn].n = e.value); $$('[data-wsv]').forEach(e => wz.salarios[+e.dataset.wsv].v = e.value);
@@ -2049,6 +2050,8 @@
   const NF = () => (S && S.car && S.car.nome) || 'Carro', nf = () => (S && S.car && S.car.nome) ? S.car.nome : 'carro';
   function render() {
     if (S) coresGrupos();
+    document.body.classList.toggle('sem-controle', !S);
+    if (!S && view === 'ajuda') { $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-ajuda')); try { VIEWS.ajuda(); const v = $('#v-ajuda'); if (!v.querySelector('.volta-wz')) v.insertAdjacentHTML('afterbegin', '<p class="volta-wz"><a class="btn pri" href="#inicio">◀ Voltar para os 6 passos</a></p>'); } catch (e) { location.hash = 'inicio'; } return; }
     if (!S) { if (view === 'inicio') { $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-inicio')); rInicio(); } return; } R = CF.calc(S); observadores.forEach(o => o.disconnect()); observadores = [];
     const y = window.scrollY, foco = chaveFoco(document.activeElement);
     $$('#tabs a').forEach(a => { const on = a.dataset.v === view; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -2062,7 +2065,20 @@
     const bq = $('#bloq'); bq.innerHTML = ICON_CADEADO; bq.title = D.protegido() ? 'Bloquear agora' : 'Proteger com PIN ou senha'; bq.setAttribute('aria-label', bq.title); bq.classList.toggle('ligado', D.protegido());
     window.scrollTo(0, y); if (foco) { const el = document.querySelector(foco); if (el) el.focus({ preventScroll: true }); }
   }
-  function route() { let h = location.hash.slice(1); if (h === 'carro') h = 'quitacao'; const nv = VIEWS[h] ? h : 'mes'; const mudou = nv !== view; if (mudou) scrollX = null; view = nv; render(); if (mudou) window.scrollTo(0, 0); }
+  let lerAssistente = null;   // guarda o que já foi digitado no assistente antes de sair dele
+  function route() {
+    let h = location.hash.slice(1); if (h === 'carro') h = 'quitacao';
+    // antes de terminar o "Vamos montar o seu controle" só existe o assistente (e o manual em janela)
+    if (!S && h === 'ajuda') { if (view === 'inicio' && lerAssistente) lerAssistente(); view = 'ajuda'; document.body.classList.add('sem-controle'); render(); window.scrollTo(0, 0); return; }
+    if (!S) {
+      const ja = view === 'inicio' && $('#v-inicio').classList.contains('on');
+      if (h !== 'inicio') { try { history.replaceState(null, '', '#inicio'); } catch (e) { } if (ja && h) toast('Primeiro termine os 6 passos. Depois todas as abas ficam liberadas.'); }
+      view = 'inicio'; document.body.classList.add('sem-controle');
+      if (!ja) render();   // já está no assistente: não redesenha (não perde o que foi digitado)
+      return;
+    }
+    document.body.classList.remove('sem-controle');
+    const nv = VIEWS[h] ? h : 'mes'; const mudou = nv !== view; if (mudou) scrollX = null; view = nv; render(); if (mudou) window.scrollTo(0, 0); }
   window.addEventListener('hashchange', route);
   const reavaliarHoje = () => { if (!S) return; const n = CF.hoje(S.virada); if (n.ym !== H.ym || n.dia !== H.dia) { H = n; render(); } };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reavaliarHoje(); }); setInterval(reavaliarHoje, 10 * 60 * 1000);
@@ -2081,7 +2097,7 @@
     const a = D.arquivo();
     if (a.tem && a.ok) { try { const d = await D.arquivoLer(); if (d && (!c || (d.savedAt || 0) > c.em)) { st = d.state; origem = 'arquivo'; } } catch (e) { } }
     if (!st && window.DADOS_INICIAIS && D.lsGet('cfcm:zerado') !== '1') { st = JSON.parse(JSON.stringify(window.DADOS_INICIAIS)); origem = 'inicial'; }
-    if (!st) { setSt('Novo'); view = 'inicio'; $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-inicio')); rInicio(); return; }
+    if (!st) { setSt('Novo'); view = 'inicio'; document.body.classList.add('sem-controle'); if (location.hash && location.hash !== '#inicio') try { history.replaceState(null, '', '#inicio'); } catch (e) { } $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-inicio')); rInicio(); return; }
     if ((st.ver || 1) < CF.VERSAO && origem !== 'inicial') await D.copia(st, 'antes de atualizar para a versão ' + CF.VERSAO);
     try { const v = CF.validar(CF.migrar(st)); S = v.st; avisosValid = v.avisos; if (typeof window.AJUSTES_PESSOAIS === 'function') { const msg = window.AJUSTES_PESSOAIS(S); if (msg) setTimeout(() => toast(msg), 800); } }
     catch (e) { setSt('Dados com problema', true); $('#v-mes').classList.add('on'); $('#v-mes').innerHTML = '<div class="empty card"><h2>Não consegui ler os dados</h2><p>' + esc(e.message) + '</p><p class="mute">Use Backup → Cópias automáticas para voltar para uma cópia boa.</p></div>'; return; }

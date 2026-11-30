@@ -643,3 +643,6 @@ details.sf[open]>summary.sf-s{border-bottom:1px solid var(--line);padding-bottom
 .tg td.auto{text-align:right}
 .tg td.auto .pcx{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;min-width:92px;max-width:118px;height:32px;padding:0 8px;border-radius:6px;background:light-dark(#eef1ff,#1c2340);border:1px solid light-dark(#d3dbff,#2f3a66);color:light-dark(#2a3a8f,#c5d0ff);font-variant-numeric:tabular-nums;vertical-align:middle}
 .tg td.auto .pcx .xn{margin:0;background:light-dark(#dfe5ff,#2a3566)}
+/* v30: enquanto o controle não foi criado, só o assistente, o manual e a aparência */
+body.sem-controle #tabs,body.sem-controle #menu,body.sem-controle #busca,body.sem-controle #undo,body.sem-controle #redo,body.sem-controle #bloq,body.sem-controle #bk{display:none!important}
+.volta-wz{margin:0 0 14px}
