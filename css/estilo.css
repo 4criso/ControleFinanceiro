@@ -707,3 +707,26 @@ fieldset.opc label.chk input{margin:0;flex:none}
 .pasta-c .row{margin:6px 0}
 .pasta-c details{margin-top:6px}
 .bv a.btn.pri,#v-inicio a.btn.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
+/* v37: ⇄ Celular e computador — um botão só */
+#troca{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;padding:0 12px}
+#troca .ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
+@media (max-width:1700px){#troca .tr-t{display:none}}
+.troca-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.troca-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:120px;padding:16px;border-radius:14px;border:2px solid var(--blue);background:light-dark(#eef3ff,#14203a);color:var(--ink);cursor:pointer;text-align:center;font:inherit}
+.troca-b:hover,.troca-b:focus-within{background:light-dark(#dfe8ff,#1b2b4f)}
+.troca-b .tb-i{font-size:34px;line-height:1}
+.troca-b b{font-size:17px}
+.troca-b small{color:var(--mute)}
+.troca-b.arquivo-b input{position:absolute;opacity:0;width:1px;height:1px}
+@media (max-width:520px){.troca-g{grid-template-columns:1fr}}
+/* v37: alto contraste — botões do topo sempre visíveis; o do contraste fica amarelo e diz "Sair do contraste" */
+:root[data-theme=contraste] .top button,:root[data-theme=contraste] .top .btn{background:#000;color:#fff;border:2px solid #fff}
+:root[data-theme=contraste] .top .ic{stroke:#fff}
+:root[data-theme=contraste] #contraste{background:#ffe14d!important;color:#000!important;border:3px solid #fff!important;width:auto;padding:0 12px;display:inline-flex!important;align-items:center;gap:6px;font-weight:800}
+:root[data-theme=contraste] #contraste .ic{stroke:#000;fill:none}
+:root[data-theme=contraste] #contraste .ic path{fill:#000}
+#contraste .ctr-t{font-size:14px}
+:root[data-theme=contraste] .troca-b{background:#000;border-color:#ffe14d}
+@media (max-width:1700px){:root[data-theme=contraste] #contraste .ctr-t{display:none}:root[data-theme=contraste] #contraste{padding:0 10px}}
+@media (min-width:901px) and (max-width:1500px){#tabs a{padding-left:7px!important;padding-right:7px!important}#troca,#bk{padding:0 9px}.top{gap:6px}}
+@media (max-width:1700px){:root[data-theme=contraste] #contraste{width:revert;padding:revert;gap:0}}
