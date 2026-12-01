@@ -181,6 +181,7 @@
     histCarregar, antesDeMudar, desfazer, refazer, temDesfazer: () => pilha.length > 0, temRefazer: () => futuro.length > 0,
     travaIniciar, assumir, soLeitura: () => soLeitura, aoMudarTrava: fn => { aoMudarTrava = fn }, aoOutraSalvar: fn => { aoOutraSalvar = fn }, aoApagarOutra: fn => { aoApagarOutra = fn }, foiApagado,
     protegido, aberto, tipoSegredo: () => META && META.tipo, desbloquear, desbloquearComCodigo, bloquear, ativarProtecao, trocarSegredo, removerProtecao, apagarTudo,
-    lerBackupAntigo: () => ls.get(K_ANTIGA), lsGet: ls.get, lsSet: ls.set
+    lerBackupAntigo: () => ls.get(K_ANTIGA), lsGet: ls.get, lsSet: ls.set,
+    pastaLer: () => idbGet('pasta'), pastaGuardar: h => idbPut('pasta', h), pastaTirar: () => tx('h', 'readwrite', s => s.delete('pasta')).catch(() => null)
   };
 })(window.CF);

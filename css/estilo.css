@@ -704,3 +704,6 @@ fieldset.opc label.chk input{margin:0;flex:none}
 .tg th:first-child,.tg td:first-child{box-shadow:none}
 .tg th:first-child::after,.tg td:first-child::after{content:'';position:absolute;top:0;bottom:0;right:-2px;width:2px;background:var(--line);pointer-events:none}
 #troca{font-size:18px;padding:0 12px}
+.pasta-c .row{margin:6px 0}
+.pasta-c details{margin-top:6px}
+.bv a.btn.pri,#v-inicio a.btn.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
