@@ -126,7 +126,7 @@
     try { const v = h.enc ? (DK ? await C().decifrar(DK, h.enc) : null) : h; if (v) { pilha = v.pilha || []; futuro = v.futuro || []; } } catch (e) { }
   }
   function histGuardar() { clearTimeout(tHist); tHist = setTimeout(async () => { if ((META && !DK) || foiApagado()) return; const v = { pilha, futuro }; idbPut('hist', DK ? { enc: await C().cifrar(DK, v) } : v); }, 800); }
-  function antesDeMudar(S) { pilha.push(JSON.stringify(S)); if (pilha.length > MAX_HIST) pilha.shift(); futuro = []; histGuardar(); }
+  function antesDeMudar(S) { ls.set('cfcm:alteradoEm', String(Date.now())); pilha.push(JSON.stringify(S)); if (pilha.length > MAX_HIST) pilha.shift(); futuro = []; histGuardar(); }
   function desfazer(S) { if (!pilha.length) return null; futuro.push(JSON.stringify(S)); const v = JSON.parse(pilha.pop()); histGuardar(); return v; }
   function refazer(S) { if (!futuro.length) return null; pilha.push(JSON.stringify(S)); const v = JSON.parse(futuro.pop()); histGuardar(); return v; }
 

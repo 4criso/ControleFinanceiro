@@ -21,6 +21,8 @@ USAR PELO ENDEREÇO NA INTERNET (computador e celular)
 
 IMPORTANTE
 - Anote o CÓDIGO DE RECUPERAÇÃO que aparece ao criar o PIN.
+- Para usar no celular e no computador: botão 📲 Enviar para o celular (ou 💻 Enviar
+  para o computador, no celular) e, no outro aparelho, ⚙️ Configurações → 📥 Receber.
 - Faça backup de vez em quando (botão ⚙️ Configurações, no topo). O backup sai
   protegido com o mesmo PIN.
 - Os dados de um aparelho não aparecem no outro sozinhos. Para levar,
