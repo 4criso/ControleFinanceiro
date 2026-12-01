@@ -730,3 +730,56 @@ fieldset.opc label.chk input{margin:0;flex:none}
 @media (max-width:1700px){:root[data-theme=contraste] #contraste .ctr-t{display:none}:root[data-theme=contraste] #contraste{padding:0 10px}}
 @media (min-width:901px) and (max-width:1500px){#tabs a{padding-left:7px!important;padding-right:7px!important}#troca,#bk{padding:0 9px}.top{gap:6px}}
 @media (max-width:1700px){:root[data-theme=contraste] #contraste{width:revert;padding:revert;gap:0}}
+/* v38: contraste só com o ícone visível; destaque no Celular e PC (não no Manual); Configurações em gaveta à direita */
+:root[data-theme=contraste] #contraste{background:#000!important;color:#fff!important;border:2px solid #fff!important;width:revert;padding:revert;gap:0}
+:root[data-theme=contraste] #contraste .ic{stroke:#fff}
+:root[data-theme=contraste] #contraste .ic path{fill:#fff}
+.top .manual,.top .manual:hover{background:transparent;color:inherit;border-color:rgba(255,255,255,.35);font-weight:700}
+.top .manual .ic{stroke:currentColor}
+:root[data-theme=contraste] .top .manual{background:#000;color:#fff;border-color:#fff}
+#troca{background:#ffd54a;color:#0b1d5e;border-color:#ffd54a;font-weight:800}
+#troca:hover{background:#ffe27a;border-color:#fff}
+#troca .ic{stroke:#0b1d5e}
+:root[data-theme=contraste] #troca{background:#ffe14d!important;color:#000!important;border:2px solid #fff!important}
+:root[data-theme=contraste] #troca .ic{stroke:#000}
+.ov.lado{justify-content:flex-end;align-items:stretch;padding:0}
+.ov.lado .md{margin:0;height:100%;max-height:100vh;width:min(520px,100vw);max-width:100vw;border-radius:18px 0 0 18px;overflow-y:auto;animation:gav-entra .22s ease-out}
+@keyframes gav-entra{from{transform:translateX(100%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.ov.lado .md{animation:none}}
+.ov.lado .md>h3{position:sticky;top:-1px;z-index:2;display:flex;align-items:center;gap:8px;margin:-4px -4px 8px;padding:8px 4px 10px;background:var(--card)}
+.ov.lado .gav-x{margin-left:auto;width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;font-size:18px;line-height:1}
+.ov.lado .md{padding-top:0}
+.ov.lado .md>h3{top:0;margin-top:0;padding-top:16px}
+/* v39 (auditoria celular): "Contas do ano" nunca passa da largura da tela */
+.anu{grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr))}
+@media (max-width:700px){.anu{grid-template-columns:1fr}}
+/* v39: Meses no celular — grupos que abrem/fecham, campos amarelos, parcelas azuis, VA, organizar linhas, resumo completo */
+#v-meses .mlg{margin-top:12px;border-left:6px solid var(--gc,var(--blue))}
+#v-meses .mlg-h{display:flex;align-items:center;gap:10px}
+#v-meses .mlg-h .gtg{display:flex;align-items:center;gap:8px;flex:1;min-width:0;border:0;background:none;box-shadow:none;padding:0;min-height:44px;color:var(--gc,var(--ink));font:inherit;font-size:17px;font-weight:800;text-align:left}
+#v-meses .mlg-h .gtg .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v-meses .mlg-h .chev{flex:none;width:10px;height:10px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin:0 4px 4px 2px;transition:transform .15s}
+#v-meses .mlg.fech .chev{transform:rotate(-45deg);margin-bottom:0}
+#v-meses .mlg-t{font-size:17px;white-space:nowrap;color:var(--gc,var(--ink))}
+#v-meses .mlg-l li{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 0}
+#v-meses .mlg-l .ml-n{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+#v-meses .mlg-l .ln{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:none;box-shadow:none;padding:4px 0;font:inherit;font-weight:600;color:var(--ink)}
+#v-meses .mv-in,#v-meses .mv-auto{flex:none;display:flex;flex-direction:column;align-items:flex-end;width:128px}
+#v-meses .mv-in .in{width:100%;height:40px;min-height:40px;font-size:16px;text-align:right;border-radius:8px;background:light-dark(#fffbe6,#2a2614);border:1px solid light-dark(#efdc94,#5a4e22)}
+#v-meses .mv-in.rec .in{border-style:dashed}
+#v-meses .mv-in .in:placeholder-shown{background:light-dark(#fffdf3,#1f1d14);border-color:light-dark(#f3e7b8,#3d3720)}
+#v-meses .mv-in small.rl{margin-top:2px;font-size:12px}
+#v-meses .mv-in small.va-s{color:var(--pos);font-weight:700}#v-meses .mv-in small.va-f{color:var(--neg);font-weight:700}
+#v-meses .mlg-l .pcx{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;width:128px;height:40px;padding:0 10px;border-radius:8px;background:light-dark(#eef1ff,#1c2340);border:1px solid light-dark(#d3dbff,#2f3a66);color:light-dark(#2a3a8f,#c5d0ff);font-variant-numeric:tabular-nums}
+#v-meses .mv-auto{font-weight:700;color:var(--mute);text-align:right}
+#v-meses .ml-mv{display:flex;flex-direction:column;gap:2px}
+#v-meses .ml-mv .ico{width:30px;height:22px;min-height:22px;padding:0;font-size:11px}
+#v-meses .ml-acoes{flex-wrap:wrap;gap:8px;margin-top:10px}
+#v-meses .ml-acoes button{min-height:40px}
+#v-meses .addb.add2{margin-top:8px;width:100%}
+#v-meses .ml-res li{min-height:40px}
+#v-meses .ml-res .ml-sob{border-top:2px solid var(--ink);font-size:17px}
+#v-meses .ml-res .t-adi .v{color:var(--c-div)}
+#v-meses .ml-res li{display:flex;align-items:center;gap:12px}
+#v-meses .ml-res li>span{flex:1;min-width:0}
+#v-meses .ml-res li>.v{flex:none;margin:0;white-space:nowrap}
