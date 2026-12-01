@@ -810,3 +810,12 @@ fieldset.opc label.chk input{margin:0;flex:none}
 @keyframes ml-e{from{transform:translateX(-60px);opacity:.3}}
 @media (prefers-reduced-motion:reduce){#v-meses.ml-ent-d,#v-meses.ml-ent-e{animation:none}}
 @media (max-width:700px){#v-meses{touch-action:pan-y pinch-zoom}body{overflow-x:clip}}
+/* v42: a gaveta desliza mesmo com "efeitos de animação" desligados no Windows (pedido deles) */
+@media (prefers-reduced-motion:reduce){
+  .ov.lado{animation:gav-veu .6s ease-out}
+  .ov.lado .md{animation:gav-entra .75s cubic-bezier(.16,.84,.3,1)}
+  .ov.lado.saindo{animation:gav-veu-s .5s ease-in forwards}
+  .ov.lado.saindo .md{animation:gav-sai .5s cubic-bezier(.6,0,.85,.4) forwards}
+  #v-meses.ml-ent-d{animation:ml-d .32s ease-out}
+  #v-meses.ml-ent-e{animation:ml-e .32s ease-out}
+}

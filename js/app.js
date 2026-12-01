@@ -70,7 +70,7 @@
   function modal(title, body, acts, onOpen) {
     const volta = document.activeElement, o = document.createElement('div'); o.className = 'ov';
     o.innerHTML = '<div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt"><h3 id="mdt">' + esc(title) + '</h3><div class="mb">' + body + '</div><div class="acts"></div></div>';
-    const a = o.querySelector('.acts'); const fechar = () => { document.removeEventListener('keydown', k); const sai = o.classList.contains('lado') && !matchMedia('(prefers-reduced-motion: reduce)').matches; if (sai && !o.classList.contains('saindo')) { o.classList.add('saindo'); setTimeout(() => o.remove(), 500); } else o.remove(); if (volta && document.contains(volta)) volta.focus(); };
+    const a = o.querySelector('.acts'); const fechar = () => { document.removeEventListener('keydown', k); const sai = o.classList.contains('lado'); if (sai && !o.classList.contains('saindo')) { o.classList.add('saindo'); setTimeout(() => o.remove(), 500); } else o.remove(); if (volta && document.contains(volta)) volta.focus(); };
     function k(e) { if (e.key === 'Escape') fechar(); }
     (acts || [{ t: 'Fechar' }]).forEach(b => { const x = document.createElement('button'); x.textContent = b.t; if (b.c) x.className = b.c; x.onclick = () => { if (b.fn && b.fn(o) === false) return; fechar(); }; a.appendChild(x); });
     o.addEventListener('click', e => { if (e.target === o) fechar(); }); document.addEventListener('keydown', k);
