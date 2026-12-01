@@ -783,3 +783,17 @@ fieldset.opc label.chk input{margin:0;flex:none}
 #v-meses .ml-res li{display:flex;align-items:center;gap:12px}
 #v-meses .ml-res li>span{flex:1;min-width:0}
 #v-meses .ml-res li>.v{flex:none;margin:0;white-space:nowrap}
+/* v40: gaveta mais suave (entra e sai devagar) */
+.ov.lado{animation:gav-veu .35s ease-out}
+.ov.lado .md{animation:gav-entra .45s cubic-bezier(.22,.8,.3,1)}
+@keyframes gav-veu{from{background:transparent}}
+.ov.lado.saindo{animation:gav-veu-s .3s ease-in forwards}
+.ov.lado.saindo .md{animation:gav-sai .3s ease-in forwards}
+@keyframes gav-sai{to{transform:translateX(100%)}}
+@keyframes gav-veu-s{to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.ov.lado,.ov.lado .md,.ov.lado.saindo,.ov.lado.saindo .md{animation:none}}
+/* v40: ⇄ Celular e computador em destaque também na gaveta do celular */
+.gav-extra #troca-g{order:-1;background:#ffd54a!important;color:#0b1d5e!important;border-color:#ffd54a!important;font-weight:800}
+:root[data-theme=contraste] .gav-extra #troca-g{background:#ffe14d!important;color:#000!important;border:2px solid #fff!important}
+.dr-cfg{margin-top:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
+.dr-cfg summary{cursor:pointer}

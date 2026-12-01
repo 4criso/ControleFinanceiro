@@ -70,7 +70,7 @@
   function modal(title, body, acts, onOpen) {
     const volta = document.activeElement, o = document.createElement('div'); o.className = 'ov';
     o.innerHTML = '<div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt"><h3 id="mdt">' + esc(title) + '</h3><div class="mb">' + body + '</div><div class="acts"></div></div>';
-    const a = o.querySelector('.acts'); const fechar = () => { o.remove(); document.removeEventListener('keydown', k); if (volta && document.contains(volta)) volta.focus(); };
+    const a = o.querySelector('.acts'); const fechar = () => { document.removeEventListener('keydown', k); const sai = o.classList.contains('lado') && !matchMedia('(prefers-reduced-motion: reduce)').matches; if (sai && !o.classList.contains('saindo')) { o.classList.add('saindo'); setTimeout(() => o.remove(), 300); } else o.remove(); if (volta && document.contains(volta)) volta.focus(); };
     function k(e) { if (e.key === 'Escape') fechar(); }
     (acts || [{ t: 'Fechar' }]).forEach(b => { const x = document.createElement('button'); x.textContent = b.t; if (b.c) x.className = b.c; x.onclick = () => { if (b.fn && b.fn(o) === false) return; fechar(); }; a.appendChild(x); });
     o.addEventListener('click', e => { if (e.target === o) fechar(); }); document.addEventListener('keydown', k);
@@ -108,14 +108,14 @@
 
   /* ---------- botão "voltar" do celular: fecha a gaveta ou a janela aberta, em vez de sair do app ----------
      Enquanto há algo aberto, fica um passo "guarda" no histórico; o voltar consome esse passo e fecha o que estiver por cima. */
-  const temCamada = () => document.body.classList.contains('gaveta') || !!document.querySelector('.ov');
+  const temCamada = () => document.body.classList.contains('gaveta') || !!document.querySelector('.ov:not(.saindo)');
   const ehGuarda = () => !!(history.state && history.state.cfGuarda);
   const guardar = () => { try { if (!ehGuarda()) history.pushState({ cfGuarda: 1 }, ''); } catch (e) { } };
   let tGuarda = 0;
   const soltarGuarda = () => { clearTimeout(tGuarda); tGuarda = setTimeout(() => { if (!temCamada() && ehGuarda()) { try { history.back(); } catch (e) { } } }, 350); };
   window.addEventListener('popstate', () => {
     if (document.body.classList.contains('gaveta')) gaveta(false, true);
-    else { const ovs = $$('.ov'); if (ovs.length) { const o = ovs[ovs.length - 1], bt = [...o.querySelectorAll('.acts button')].find(b => /^(cancelar|fechar|agora não)$/i.test(b.textContent.trim())); if (bt) bt.click(); else o.remove(); } }
+    else { const ovs = $$('.ov:not(.saindo)'); if (ovs.length) { const o = ovs[ovs.length - 1], bt = [...o.querySelectorAll('.acts button')].find(b => /^(cancelar|fechar|agora não)$/i.test(b.textContent.trim())); if (bt) bt.click(); else o.remove(); } }
     if (temCamada()) guardar();
   });
   new MutationObserver(ms => { if (ms.some(m => [...m.removedNodes].some(n => n.classList && n.classList.contains('ov')))) soltarGuarda(); if (ms.some(m => [...m.addedNodes].some(n => n.classList && n.classList.contains('ov')))) guardar(); }).observe(document.body, { childList: true });
@@ -1540,7 +1540,7 @@
         <p class="small">São estimativas para comparar caminhos, não recomendação financeira. Antes de assinar, peçam ao banco a simulação com o <b>CET</b> (custo efetivo total, com seguros e taxas) e comparem pelo menos dois bancos.</p>`],
       ['importar', 'Importar extrato do banco', `<ol><li>No app ou site do banco: <b>Extrato → Exportar</b>, em <b>OFX</b> (melhor) ou CSV.</li><li>Em Este mês, clique em <b>Importar extrato do banco</b> e escolha o arquivo.</li><li>O app confere cada lançamento: <b>✓ É a conta</b> (Luz, Condomínio…), <b>✓ É a fatura</b> do cartão, ou <b>+ Lançar</b> como gasto. Mude o que quiser na lista e clique em <b>Aplicar</b>.</li><li>Marque <b>"Sempre que aparecer…"</b> para o app aprender. Ex.: tudo da DROGASIL vai para Farmácia.</li></ol><p class="small">Importar o mesmo extrato de novo não duplica nada.</p>`],
       ['ir', 'Imposto de Renda', `<p>Na <b>Visão geral</b>, no final, fica o quadro do Imposto de Renda. Ele mostra a renda tributável de cada um pela planilha e se fica até R$ 5 mil por mês (sem imposto desde 2026), entre R$ 5 mil e R$ 7.350 (imposto reduzido) ou acima. Lembra quando costuma ser o prazo e traz uma lista de documentos para ir guardando durante o ano; marque cada um quando tiver em mãos.</p><p>Quem precisa declarar é definido pela Receita todo ano (renda, bens, investimentos…). O app ajuda a conferir, mas a palavra final é do programa da Receita ou de um contador.</p>`],
-      ['backup', 'Configurações', `<p><b>📁 Pasta do controle</b> (no computador): escolha uma vez uma pasta só para o controle (ex.: Documentos → Controle Financeiro, ou uma pasta dentro do <b>Google Drive para computador</b>, que aparece sozinha no Drive do celular). Backups, envios e a cópia antes de apagar vão sempre para ela, em vez de Downloads. Fica na tela de boas-vindas e em ⚙️ Configurações.</p><p><b>⇄ Celular e computador.</b> Cada aparelho guarda os seus dados. Um botão só, no menu (no computador, no topo, com o desenho de um computador e um celular; no celular, no menu ☰), abre duas opções: <b>📤 Enviar deste aparelho</b> e <b>📥 Receber neste aparelho</b>. O caminho é o <b>Google Drive</b> da sua conta Google (o WhatsApp do celular guarda os arquivos numa pasta escondida, por isso não serve). <b>Enviar do computador:</b> salve o arquivo (vai para a pasta do controle) e arraste-o para o Google Drive (botão "Abrir o Google Drive"); se a pasta do controle está dentro do <b>Google Drive para computador</b>, isso é automático. <b>Enviar do celular:</b> "Salvar no Google Drive" → Drive → Salvar. <b>Receber no celular:</b> 📥 Receber → no seletor, <b>☰ → Drive</b> → o arquivo mais novo (sem o app Google Drive, o app mostra o link para instalar). <b>Receber no computador:</b> baixe o arquivo do Google Drive e escolha-o em 📥 Receber. O arquivo é <b>.txt</b> e o app carrega sozinho (não precisa copiar nada). Antes de trocar, o app mostra as datas, <b>avisa em vermelho</b> se o aparelho tem alterações mais novas e guarda uma cópia automática; com PIN, o arquivo vai trancado. Regra do bastão: <b>quem recebe fica igual a quem mandou</b>. Num aparelho novo, o <b>Receber</b> já está na tela de boas-vindas, sem preencher nada.</p><p>O botão <b>⚙️</b> no topo (antes chamado "Backup") abre uma <b>gaveta pela direita</b> (feche no <b>✕</b>, com Esc ou, no celular, com o voltar) e reúne: <b>📌 Ícone na área de trabalho</b> (com o passo a passo do Edge), <b>PIN ou senha</b>, <b>backup</b> (baixar e restaurar), cópias automáticas e <b>Começar do zero</b>.</p><p><b>Começar do zero</b> pede para escrever APAGAR e apaga tudo deste navegador. Se o app estiver aberto em <b>outra janela</b> (a do ícone e uma aba, por exemplo), ela também recomeça sozinha e <b>não grava os dados antigos de volta</b>. O ícone da área de trabalho continua: ele é só a porta, não guarda dados.</p><p><b>O mais importante: o arquivo meus-dados.json.</b> Ele deve ficar na pasta do app (Documentos → ControleFinanceiro), e não em Downloads. O aviso "Seus dados estão só no navegador" tem o botão <b>Proteger agora</b>, que mostra o passo a passo.</p><p><button class="pri" onclick="CF.guiaArquivo()">Abrir o passo a passo do arquivo</button></p><ul><li>Tudo salva sozinho. O app guarda as <b>30 últimas cópias automáticas</b> (Backup → Cópias automáticas → Voltar para esta).</li><li><b>Guardar os dados num arquivo</b>: cria o meus-dados.json. Se ficar numa pasta do OneDrive, também fica na nuvem.</li>
+      ['backup', 'Configurações', `<p><b>⇄ Envio direto para o Google Drive (computador):</b> instale o <b>Google Drive para computador</b> (grátis). Ele cria uma unidade no computador (normalmente <b>G:</b>). Em <b>⇄ Celular e computador → Enviar</b> → <b>⚙️ Deixar o envio direto</b>, escolha a pasta <b>G:\\Meu Drive\\envio</b>. Daí em diante, <b>Enviar agora</b> grava o arquivo lá e o Drive sobe sozinho, sem baixar e subir. Para receber no computador, o botão <b>📥 Receber o mais novo da pasta envio</b> pega o último arquivo que veio do celular. Dá também para colar o <b>link da sua pasta envio</b> do site do Drive: o botão <b>Abrir o Google Drive</b> passa a abrir direto nela.</p><p><b>📁 Pasta do controle</b> (no computador): escolha uma vez uma pasta só para o controle (ex.: Documentos → Controle Financeiro, ou uma pasta dentro do <b>Google Drive para computador</b>, que aparece sozinha no Drive do celular). Backups, envios e a cópia antes de apagar vão sempre para ela, em vez de Downloads. Fica na tela de boas-vindas e em ⚙️ Configurações.</p><p><b>⇄ Celular e computador.</b> Cada aparelho guarda os seus dados. Um botão só, no menu (no computador, no topo, com o desenho de um computador e um celular; no celular, no menu ☰), abre duas opções: <b>📤 Enviar deste aparelho</b> e <b>📥 Receber neste aparelho</b>. O caminho é o <b>Google Drive</b> da sua conta Google (o WhatsApp do celular guarda os arquivos numa pasta escondida, por isso não serve). <b>Enviar do computador:</b> salve o arquivo (vai para a pasta do controle) e arraste-o para o Google Drive (botão "Abrir o Google Drive"); se a pasta do controle está dentro do <b>Google Drive para computador</b>, isso é automático. <b>Enviar do celular:</b> "Salvar no Google Drive" → Drive → Salvar. <b>Receber no celular:</b> 📥 Receber → no seletor, <b>☰ → Drive</b> → o arquivo mais novo (sem o app Google Drive, o app mostra o link para instalar). <b>Receber no computador:</b> baixe o arquivo do Google Drive e escolha-o em 📥 Receber. O arquivo é <b>.txt</b> e o app carrega sozinho (não precisa copiar nada). Antes de trocar, o app mostra as datas, <b>avisa em vermelho</b> se o aparelho tem alterações mais novas e guarda uma cópia automática; com PIN, o arquivo vai trancado. Regra do bastão: <b>quem recebe fica igual a quem mandou</b>. Num aparelho novo, o <b>Receber</b> já está na tela de boas-vindas, sem preencher nada.</p><p>O botão <b>⚙️</b> no topo (antes chamado "Backup") abre uma <b>gaveta pela direita</b> (feche no <b>✕</b>, com Esc ou, no celular, com o voltar) e reúne: <b>📌 Ícone na área de trabalho</b> (com o passo a passo do Edge), <b>PIN ou senha</b>, <b>backup</b> (baixar e restaurar), cópias automáticas e <b>Começar do zero</b>.</p><p><b>Começar do zero</b> pede para escrever APAGAR e apaga tudo deste navegador. Se o app estiver aberto em <b>outra janela</b> (a do ícone e uma aba, por exemplo), ela também recomeça sozinha e <b>não grava os dados antigos de volta</b>. O ícone da área de trabalho continua: ele é só a porta, não guarda dados.</p><p><b>O mais importante: o arquivo meus-dados.json.</b> Ele deve ficar na pasta do app (Documentos → ControleFinanceiro), e não em Downloads. O aviso "Seus dados estão só no navegador" tem o botão <b>Proteger agora</b>, que mostra o passo a passo.</p><p><button class="pri" onclick="CF.guiaArquivo()">Abrir o passo a passo do arquivo</button></p><ul><li>Tudo salva sozinho. O app guarda as <b>30 últimas cópias automáticas</b> (Backup → Cópias automáticas → Voltar para esta).</li><li><b>Guardar os dados num arquivo</b>: cria o meus-dados.json. Se ficar numa pasta do OneDrive, também fica na nuvem.</li>
         <li><b>Começar do zero (apagar tudo)</b>: apaga todos os dados, o histórico, as cópias automáticas e o PIN deste aparelho, e abre o app como na primeira vez. Pede confirmação (escrever APAGAR) e oferece baixar um backup antes.</li><li><b>Baixar backup (.json)</b>: uma cópia para guardar em outro lugar. <b>Baixar planilha do Excel (.xlsx)</b>: tudo em abas.</li><li>Use o app em <b>uma janela só</b>. Se abrir duas, a segunda fica só para leitura.</li><li><b>Começar do zero</b> (Backup): monta um controle novo pelo assistente. O atual vira uma cópia automática.</li></ul>`],
       ['senha', 'PIN, senha e privacidade', `<ul><li><b>Alto contraste</b> (botão ◐): fundo preto, letras brancas e amarelas. Todos os botões do topo, inclusive o ◐ (para desligar), ficam com <b>ícone e borda brancos</b>, fáceis de achar.</li><li>Ao criar o PIN, cada campo é <b>conferido na hora</b>: fica <b class="pos">verde com ✓</b> quando está certo e <b class="neg">vermelho</b> com o motivo quando não está (ex.: "Não é igual ao de cima"). Há a opção <b>Mostrar o que estou digitando</b>.</li><li><b>Proteger com PIN ou senha</b> (cadeado no topo, ou ⚙️ Configurações): os dados passam a ficar <b>criptografados</b> neste aparelho. Sem o PIN, ninguém consegue ler, nem mexendo no navegador.</li>
         <li>O app <b>bloqueia sozinho</b> depois de alguns minutos sem uso (escolha o tempo em Configurações). O cadeado ou a tecla L bloqueiam na hora.</li><li>Ao ligar a proteção aparece um <b>código de recuperação</b>. Anote: se esquecer o PIN, é com ele que se abre os dados (depois o app pede um PIN novo).</li>
@@ -1687,7 +1687,7 @@
     });
   }
   document.addEventListener('keydown', e => {
-    if (!S || document.querySelector('.ov')) return;
+    if (!S || document.querySelector('.ov:not(.saindo)')) return;
     const tipo = (e.target.tagName || '').toLowerCase(); if (tipo === 'input' || tipo === 'textarea' || tipo === 'select') return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); buscar(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -2309,16 +2309,51 @@
   const dataHora = ms => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const DRIVE = { play: 'https://play.google.com/store/apps/details?id=com.google.android.apps.docs', ios: 'https://apps.apple.com/br/app/google-drive/id507874739', web: 'https://drive.google.com/drive/my-drive' };
   const linkInstalarDrive = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ? DRIVE.ios : DRIVE.play;
+  /* 📂 pasta "envio" dentro do Google Drive do computador (Google Drive para computador, grátis): o app grava direto lá e o Drive sobe sozinho */
+  let envioH = null;
+  async function envioAtual(pedir) {
+    if (!temPastaApi()) return null;
+    if (!envioH) { try { envioH = await D.envioLer(); } catch (e) { } }
+    if (!envioH) return null;
+    try { let p = await envioH.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && pedir) p = await envioH.requestPermission({ mode: 'readwrite' }); return p === 'granted' ? envioH : null; } catch (e) { return null; }
+  }
+  async function escolherEnvio() {
+    try { const h = await window.showDirectoryPicker({ id: 'cf-envio', mode: 'readwrite' }); envioH = h; await D.envioGuardar(h); toast('Pasta de envio: ' + h.name + '. Os envios vão direto para lá.'); return h; }
+    catch (e) { if (e && e.name !== 'AbortError') toast('Não consegui usar essa pasta: ' + (e.message || e)); return null; }
+  }
+  /* o arquivo mais novo do controle que está na pasta de envio */
+  async function maisNovoNoEnvio() {
+    const h = await envioAtual(true); if (!h) return null; let melhor = null;
+    for await (const [n, x] of h.entries()) { if (x.kind !== 'file' || !/^controle-financeiro.*\.(txt|json)$/i.test(n)) continue; const fl = await x.getFile(); if (!melhor || fl.lastModified > melhor.lastModified) melhor = fl; }
+    return melhor;
+  }
+  /* link da pasta "envio" no site do Drive (cada pessoa tem o seu; fica só neste aparelho) */
+  const linkDrive = () => { const l = D.lsGet('cfcm:driveLink'); return l && /^https:\/\/drive\.google\.com\//.test(l) ? l : DRIVE.web; };
+  function htmlCaminhoDrive() {
+    if (ehCelular()) return '';
+    const l = D.lsGet('cfcm:driveLink') || '';
+    return `<details class="small dr-cfg"${envioH ? '' : ' open'}><summary><b>⚙️ Deixar o envio direto (sem baixar e subir)</b></summary>
+      ${temPastaApi() ? `<p><b>1. Pasta de envio:</b> com o <b>Google Drive para computador</b> (grátis) instalado, o Drive aparece como uma unidade no computador (normalmente <b>G:</b>). Escolha a pasta <b>G:\\Meu Drive\\envio</b>: o app grava o arquivo lá e o Drive sobe sozinho — um clique só. Também dá para <b>receber</b> o arquivo mais novo dali com um clique.</p>
+      <div class="row"><button data-envio class="${envioH ? '' : 'pri'}">📂 ${envioH ? 'Trocar a pasta de envio (' + esc(envioH.name) + ')' : 'Escolher a pasta de envio'}</button><a class="btn" href="https://www.google.com/intl/pt-BR/drive/download/" target="_blank" rel="noopener">Baixar o Google Drive para computador</a></div>` : ''}
+      <p style="margin-top:10px"><b>2. Link da sua pasta no site do Drive</b> (opcional): abra a pasta <b>envio</b> no Drive, copie o endereço lá de cima e cole aqui. O botão <b>Abrir o Google Drive</b> passa a abrir direto nela.</p>
+      <div class="row"><input type="url" id="dr-link" placeholder="https://drive.google.com/drive/folders/..." value="${esc(l)}" style="flex:1;min-width:220px"><button id="dr-ok">Guardar link</button></div></details>`;
+  }
+  function ligarCaminhoDrive(o, refazer) {
+    const b = o.querySelector('[data-envio]'); if (b) b.onclick = async () => { if (await escolherEnvio()) refazer(); };
+    const ok = o.querySelector('#dr-ok'); if (ok) ok.onclick = () => { const v = o.querySelector('#dr-link').value.trim(); if (v && !/^https:\/\/drive\.google\.com\//.test(v)) return toast('Esse link não é do Google Drive (precisa começar com https://drive.google.com/).'); D.lsSet('cfcm:driveLink', v); toast(v ? 'Link guardado. "Abrir o Google Drive" vai direto na sua pasta.' : 'Link removido.'); refazer(); };
+  }
   /* ⇄ um botão só: enviar daqui ou receber aqui (pelo Google Drive) */
   function abrirTroca() {
     if (!S) return;
     const cel = ehCelular(), aqui = cel ? 'celular' : 'computador', outro = cel ? 'computador' : 'celular';
     modal('⇄ Celular e computador', `<p>Cada aparelho guarda os seus dados. Para continuar no outro, <b>envie</b> deste e <b>receba</b> no outro. O caminho é o <b>Google Drive</b> da sua conta Google.</p>
       <div class="troca-g"><button class="troca-b" id="tr-env"><span class="tb-i">📤</span><b>Enviar deste ${aqui}</b><small>para usar no ${outro}</small></button>
-      <label class="troca-b arquivo-b"><input type="file" data-receber accept=".txt,.json,text/plain,application/json"><span class="tb-i">📥</span><b>Receber neste ${aqui}</b><small>o arquivo que veio do ${outro}</small></label></div>
+      <label class="troca-b arquivo-b"><input type="file" data-receber accept=".txt,.json,text/plain,application/json"><span class="tb-i">📥</span><b>Receber neste ${aqui}</b><small>${envioH && !cel ? 'escolher o arquivo' : 'o arquivo que veio do ' + outro}</small></label></div>
+      ${envioH && !cel ? `<div class="row"><button class="pri" id="tr-novo">📥 Receber o mais novo da pasta ${esc(envioH.name)}</button></div>` : ''}
       <p class="small mute">Regra do bastão: <b>quem recebe fica igual a quem mandou</b>. Mexeu num aparelho? Envie para o outro antes de mexer lá.</p>
-      ${cel ? `<p class="small">Para receber, o app abre o seletor de arquivos: toque em <b>☰</b> → <b>Drive</b> e escolha o arquivo mais novo. <a href="${linkInstalarDrive()}" target="_blank" rel="noopener">Não tem o app Google Drive? Instale (grátis)</a>.</p>` : `<p class="small">Para receber: abra o <a href="${DRIVE.web}" target="_blank" rel="noopener">Google Drive</a>, baixe o arquivo mais novo e escolha-o em <b>Receber</b>${pastaH ? ' (ou pegue direto na pasta do controle, se ela está dentro do Drive)' : ''}.</p>`}`,
-      [{ t: 'Fechar' }], (o, fechar) => { ligarReceber(o); o.querySelector('#tr-env').onclick = () => { fechar(); setTimeout(enviarParaOutro, 0); }; });
+      ${cel ? `<p class="small">Para receber, o app abre o seletor de arquivos: toque em <b>☰</b> → <b>Drive</b> e escolha o arquivo mais novo. <a href="${linkInstalarDrive()}" target="_blank" rel="noopener">Não tem o app Google Drive? Instale (grátis)</a>.</p>` : `<p class="small">Para receber: abra o <a href="${linkDrive()}" target="_blank" rel="noopener">Google Drive</a>, baixe o arquivo mais novo e escolha-o em <b>Receber</b>${pastaH ? ' (ou pegue direto na pasta do controle, se ela está dentro do Drive)' : ''}.</p>`}`,
+      [{ t: 'Fechar' }], (o, fechar) => { ligarReceber(o); o.querySelector('#tr-env').onclick = () => { fechar(); setTimeout(enviarParaOutro, 0); };
+        const nv = o.querySelector('#tr-novo'); if (nv) nv.onclick = async () => { const fl = await maisNovoNoEnvio(); if (!fl) return toast('Não achei arquivo do controle na pasta ' + envioH.name + '. Ele já chegou do celular? O Drive às vezes leva um minutinho para baixar.'); fechar(); receberDeOutro(fl); }; });
   }
   async function enviarParaOutro() {
     if (!S) return;
@@ -2336,12 +2371,20 @@
       <h4>1. Colocar no Google Drive</h4>
       ${cel ? (podeCompartilhar ? `<div class="row"><button class="pri big" id="ev-sh">📤 Salvar no Google Drive</button></div><p class="small">No menu que abre, toque em <b>Drive</b> (às vezes aparece como "Salvar no Drive") → <b>Salvar</b>. <a href="${linkInstalarDrive()}" target="_blank" rel="noopener">Não aparece o Drive? Instale o app Google Drive</a>.</p><p class="small mute">Não deu? <button class="lnk" id="ev-dl">baixar o arquivo</button> e, no app Drive, toque em <b>+</b> → <b>Fazer upload</b> → Downloads.</p>`
           : `<div class="row"><button class="pri big" id="ev-dl">⬇️ Salvar o arquivo</button></div><ol class="passo-l"><li>O arquivo vai para <b>Downloads</b>.</li><li>No app <b>Google Drive</b>, toque em <b>+</b> → <b>Fazer upload</b> → escolha <b>${esc(arq.name)}</b>. <a href="${linkInstalarDrive()}" target="_blank" rel="noopener">Instalar o Google Drive</a>.</li></ol>`)
-        : `<div class="row"><button class="pri big" id="ev-dl">⬇️ Salvar o arquivo</button><a class="btn" href="${DRIVE.web}" target="_blank" rel="noopener" id="ev-gd">Abrir o Google Drive</a></div>
+        : envioH ? `<div class="row"><button class="pri big" id="ev-dir">📤 Enviar agora para ${esc(envioH.name)}</button></div><p class="small">O arquivo vai direto para a pasta <b>${esc(envioH.name)}</b> e o <b>Google Drive</b> sobe sozinho em alguns segundos.</p>${htmlCaminhoDrive()}`
+        : `<div class="row"><button class="pri big" id="ev-dl">⬇️ Salvar o arquivo</button><a class="btn" href="${linkDrive()}" target="_blank" rel="noopener" id="ev-gd">Abrir o Google Drive${D.lsGet('cfcm:driveLink') ? ' (pasta envio)' : ''}</a></div>
           <ol class="passo-l"><li>Clique em <b>Salvar o arquivo</b> (vai para ${pastaH ? 'a <b>pasta do controle</b> (' + esc(pastaH.name) + ')' : temPastaApi() ? 'a pasta que escolher' : '<b>Downloads</b>'}).</li><li>Clique em <b>Abrir o Google Drive</b> e <b>arraste o arquivo</b> para a janela do Drive (ou <b>+ Novo</b> → <b>Upload de arquivo</b>).</li></ol>
-          <p class="small mute">Tem o <b>Google Drive para computador</b> e a pasta do controle está dentro do <b>Meu Drive</b>? Então o passo 2 é automático.</p>`}
+          ${htmlCaminhoDrive()}`}
       <h4>2. Receber no ${lado}</h4>${passosRecebe}
-      <p class="small mute">Quem recebe fica <b>igual</b> a quem mandou. Mexeu num aparelho? Envie para o outro antes de mexer lá.</p>`, [{ t: 'Fechar' }], o => {
+      <p class="small mute">Quem recebe fica <b>igual</b> a quem mandou. Mexeu num aparelho? Envie para o outro antes de mexer lá.</p>`, [{ t: 'Fechar' }], (o, fechar) => {
       const sh = o.querySelector('#ev-sh'); if (sh) sh.onclick = async () => { try { await navigator.share({ files: [arq], title: arq.name }); D.lsSet('cf_backup', String(Date.now())); toast('Pronto. No ' + lado + ', use ⇄ Celular e computador → Receber.'); } catch (e) { if (e && e.name !== 'AbortError') { baixarCel(); toast('Não deu para compartilhar; o arquivo foi para Downloads.'); } } };
+      ligarCaminhoDrive(o, () => { fechar(); setTimeout(enviarParaOutro, 0); });
+      const dir = o.querySelector('#ev-dir'); if (dir) dir.onclick = async () => {
+        const h = await envioAtual(true); if (!h) return toast('Sem permissão para a pasta ' + envioH.name + '. Clique de novo e escolha "Permitir".');
+        try { const fh = await h.getFileHandle(arq.name, { create: true }), w = await fh.createWritable(); await w.write(txt); await w.close(); D.lsSet('cf_backup', String(Date.now()));
+          dir.disabled = true; dir.textContent = '✓ Enviado para ' + h.name; toast('Enviado: ' + arq.name + '. O Drive sobe sozinho; no celular, use ⇄ → Receber.'); }
+        catch (e) { toast('Não consegui gravar na pasta: ' + (e.message || e)); }
+      };
       const dl = o.querySelector('#ev-dl'); if (dl) dl.onclick = async () => {
         if (!cel) { const r = await baixar(arq.name, txt, 'text/plain'); if (r) D.lsSet('cf_backup', String(Date.now())); return; }
         baixarCel(); toast('Arquivo salvo em Downloads: ' + arq.name);
@@ -2373,7 +2416,7 @@
       <div class="form"><label>Para confirmar, escreva APAGAR<input type="text" id="z-conf" autocomplete="off" placeholder="APAGAR"></label></div>`,
       [{ t: 'Cancelar', c: 'pri' }, { t: 'Apagar tudo', c: 'dang', fn: o => {
         if (o.querySelector('#z-conf').value.trim().toUpperCase() !== 'APAGAR') { toast('Escreva APAGAR para confirmar.'); return false; }
-        (async () => { await D.apagarTudo(); ['cf_backup', 'cfcm:erros', 'cfcm:bloqueio', 'cfcm:tkparado', 'cfcm:mfech'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+        (async () => { await D.apagarTudo(); ['cf_backup', 'cfcm:erros', 'cfcm:bloqueio', 'cfcm:tkparado', 'cfcm:mfech', 'cfcm:driveLink'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
         D.lsSet('cfcm:zerado', '1'); history.replaceState(null, '', location.pathname); location.reload(); })(); } }],
       o => { o.querySelector('#z-bk').onclick = async () => { baixar('controle-financeiro-antes-de-apagar-' + new Date().toISOString().slice(0, 10) + '.json', await D.conteudoArquivo(S), 'application/json'); }; o.querySelector('#z-conf').focus(); });
   }
@@ -2461,7 +2504,7 @@
     if (D.protegido()) await telaBloqueio();
     await D.histCarregar();
     await D.arquivoIniciar();
-    if (temPastaApi()) { try { pastaH = await D.pastaLer(); } catch (e) { } }
+    if (temPastaApi()) { try { pastaH = await D.pastaLer(); } catch (e) { } try { envioH = await D.envioLer(); } catch (e) { } }
     let c = await D.carregar(), st = c ? c.st : null, origem = c ? c.origem : null;
     const a = D.arquivo();
     if (a.tem && a.ok) { try { const d = await D.arquivoLer(); if (d && (!c || (d.savedAt || 0) > c.em)) { st = d.state; origem = 'arquivo'; } } catch (e) { } }
