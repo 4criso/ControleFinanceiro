@@ -797,3 +797,16 @@ fieldset.opc label.chk input{margin:0;flex:none}
 :root[data-theme=contraste] .gav-extra #troca-g{background:#ffe14d!important;color:#000!important;border:2px solid #fff!important}
 .dr-cfg{margin-top:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 .dr-cfg summary{cursor:pointer}
+/* v41: gaveta bem mais calma no computador */
+.ov.lado{animation:gav-veu .6s ease-out}
+.ov.lado .md{animation:gav-entra .75s cubic-bezier(.16,.84,.3,1)}
+.ov.lado.saindo{animation:gav-veu-s .5s ease-in forwards}
+.ov.lado.saindo .md{animation:gav-sai .5s cubic-bezier(.6,0,.85,.4) forwards}
+@media (prefers-reduced-motion:reduce){.ov.lado,.ov.lado .md,.ov.lado.saindo,.ov.lado.saindo .md{animation:none}}
+/* v41: Meses no celular — o mês novo entra deslizando */
+#v-meses.ml-ent-d{animation:ml-d .32s ease-out}
+#v-meses.ml-ent-e{animation:ml-e .32s ease-out}
+@keyframes ml-d{from{transform:translateX(60px);opacity:.3}}
+@keyframes ml-e{from{transform:translateX(-60px);opacity:.3}}
+@media (prefers-reduced-motion:reduce){#v-meses.ml-ent-d,#v-meses.ml-ent-e{animation:none}}
+@media (max-width:700px){#v-meses{touch-action:pan-y pinch-zoom}body{overflow-x:clip}}
