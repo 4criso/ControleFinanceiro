@@ -3,13 +3,18 @@
 window.CF = window.CF || {};
 (function (CF) {
   'use strict';
-  const VERSAO = 16;
+  const VERSAO = 17;
   /* categorias padrão (dá para renomear e criar outras na tela Visão geral) */
-  const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['beleza', 'Beleza'], ['utilidades', 'Utilidades'], ['educacao', 'Educação'], ['streaming', 'Streaming'], ['assinaturas', 'Assinaturas'], ['esporte', 'Esporte'], ['lazer', 'Lazer'], ['viagens', 'Viagens'], ['pets', 'Pets'], ['presentes', 'Presentes'], ['doacoes', 'Igreja e doações'], ['impostos', 'Taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
+  const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['beleza', 'Beleza'], ['utilidades', 'Utilidades'], ['eletro', 'Eletrodomésticos'], ['tecnologia', 'Tecnologia'], ['moveis', 'Móveis e decoração'], ['reformas', 'Obras e consertos'], ['educacao', 'Educação'], ['streaming', 'Streaming'], ['assinaturas', 'Assinaturas'], ['esporte', 'Esporte'], ['lazer', 'Lazer'], ['viagens', 'Viagens'], ['pets', 'Pets'], ['filhos', 'Filhos'], ['presentes', 'Presentes'], ['doacoes', 'Igreja e doações'], ['impostos', 'Taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
   // a ordem importa: a primeira regra que combinar decide
   const REGRAS_CAT = [
     [/consignado|acordo|negativad|financiamento|parcela do carro|amortiza|empr[eé]stimo|carn[eê]/i, 'dividas'],
     [/netflix|spotify|prime video|amazon prime|disney|globoplay|max\b|hbo|paramount|youtube|deezer|apple tv|crunchyroll|star\+|streaming|telecine|premiere/i, 'streaming'],
+    [/geladeira|refrigerador|fog[aã]o|cooktop|forno el|micro-?ondas|m[aá]quina de lavar|lava-?lou[cç]a|lavadora|secadora|tanquinho|climatiz|ar[- ]condicionado|ventilador|liquidific|batedeira|air ?fryer|fritadeira|cafeteira|aspirador|ferro de passar|purificador|freezer|exaustor|depurador|eletrodom|panela el[eé]trica|sanduicheira|torradeira/i, 'eletro'],
+    [/smartphone|aparelho (de )?celular|celular novo|iphone|galaxy|xiaomi|motorola|notebook|computador|\bpc\b|tablet|ipad|fone de ouvido|airpods|headset|carregador|mouse|teclado|monitor|impressora|smartwatch|rel[oó]gio inteligente|alexa|echo dot|kindle|smart ?tv|televis(or|[aã]o)|videogame|console|hd externo|pen ?drive|cabo usb|roteador|caixa de som|tecnologia/i, 'tecnologia'],
+    [/mesa de jantar|m[oó]vel|m[oó]veis|sof[aá]|colch[aã]o|cama\b|guarda-?roupa|arm[aá]rio|mesa\b|cadeira|estante|rack\b|cortina|tapete|decora|lumin[aá]ria|travesseiro|len[cç]ol|edredom|tok ?stok|mobly|madeira ?madeira/i, 'moveis'],
+    [/reforma|pedreiro|pintor|encanador|eletricista|conserto|material de constru|leroy|telhanorte|tinta\b|cimento|marido de aluguel|chaveiro|dedetiz|vidraceiro|marceneiro/i, 'reformas'],
+    [/fralda|beb[eê]|creche|escola infantil|brinquedo|ber[cç]o|carrinho de beb|mamadeira|leite em p[oó]|bab[aá]\b|mesada/i, 'filhos'],
     [/ifood|rappi|delivery|restaurante|lanche|lanchonete|pizza|hamburg|a[cç]a[ií]|sorvete|cafeteria|caf[eé] |almo[cç]o|jantar|marmita|refei[cç][aã]o/i, 'alimentacao'],
     [/academia|smart ?fit|bluefit|crossfit|futebol|nata[cç][aã]o|pilates|muscula|esporte|personal|corrida|bike|bicicleta|t[eê]nis de/i, 'esporte'],
     [/seguro (de )?vida|seguro residencial|seguro do cart|seguro celular|seguros?\b(?!.*carro)/i, 'seguros'],
@@ -20,7 +25,7 @@ window.CF = window.CF || {};
     [/ipva|seguro|manuten|licenc|combust|gasolina|etanol|posto|uber|99\b|[oô]nibus|metr[oô]|bilhete|estaciona|ped[aá]gio|sem parar|oficina|pneu|revis[aã]o|carro|moto\b|car\b/i, 'carro'],
     [/vestido|t[eê]nis|roupa|cal[cç]a|camis|sapato|bolsa|c&a|renner|riachuelo|marisa|pernambucanas|hering|zara|shein|lingerie|uniforme/i, 'roupas'],
     [/sal[aã]o|cabelo|cabeleir|manicure|unha|barbe|perfum|cosm[eé]t|maquiagem|botic[aá]rio|natura|avon|depila|est[eé]tica/i, 'beleza'],
-    [/climatiz|liquidific|armarinho|geladeira|fog[aã]o|m[oó]vel|m[oó]veis|sof[aá]|colch[aã]o|utens|eletro|tv\b|televis|m[aá]quina de lavar|micro-?ondas|ferramenta|reforma|material de constru/i, 'utilidades'],
+    [/armarinho|utens[ií]lio|panela|lou[cç]a|copos?\b|talher|organizador|limpeza|vassoura|ferramenta|utilidade/i, 'utilidades'],
     [/p[oó]s-?gradua|curso|faculdade|escola|livro|mensalidade|material escolar|idioma|ingl[eê]s/i, 'educacao'],
     [/assinatura|icloud|google one|microsoft|office|chatgpt|app\b|clube/i, 'assinaturas'],
     [/viagem|passagem|hotel|pousada|airbnb|excurs/i, 'viagens'],
@@ -109,9 +114,27 @@ window.CF = window.CF || {};
 
   /* ---------- validação (esquema) ----------
      Conserta o que dá para consertar e conta o que foi consertado. Lança erro se faltar o essencial. */
+  /* limpeza de entrada: cada parte do arquivo no formato certo (o que vier estragado é descartado ou volta ao padrão, sem travar o app) */
+  function saneia(st) {
+    if (!st || typeof st !== 'object' || Array.isArray(st)) throw new Error('Arquivo sem dados.');
+    const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    if (!Array.isArray(st.months) || !st.months.length) throw new Error('Arquivo sem a lista de meses.');
+    if (!Array.isArray(st.groups) || !st.groups.length) throw new Error('Arquivo sem os grupos de contas.');
+    for (const k of ['car', 'cons', 'real', 'envelopes', 'mercado', 'ir', 'pagos']) if (st[k] !== undefined && !obj(st[k])) st[k] = {};
+    for (const k of ['groups', 'dividas', 'pend', 'metas', 'cats', 'cenarios', 'anuais']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(obj) : [];
+    for (const k of ['arquivo', 'diario', 'regras', 'importados', 'compras', 'confBanco']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(x => x != null) : [];
+    for (const k of ['nomes', 'months']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(x => typeof x === 'string') : [];
+    for (const g of st.groups || []) {
+      g.lines = Array.isArray(g.lines) ? g.lines.filter(obj) : [];
+      if (g.cartao !== undefined && !obj(g.cartao)) delete g.cartao;
+      for (const l of g.lines) { if (!obj(l.v)) l.v = {}; for (const k of ['rec', 'pc']) if (l[k] !== undefined && !obj(l[k])) delete l[k]; }
+    }
+    for (const [k, v] of Object.entries(st.real || {})) if (!obj(v) || !Array.isArray(v.pg)) delete st.real[k]; else v.pg = v.pg.filter(obj);
+    return st;
+  }
   function validar(st) {
     const avisos = [];
-    if (!st || typeof st !== 'object') throw new Error('Arquivo sem dados.');
+    saneia(st);
     if (!Array.isArray(st.months) || !st.months.length) throw new Error('Arquivo sem a lista de meses.');
     if (!Array.isArray(st.groups) || !st.groups.length) throw new Error('Arquivo sem os grupos de contas.');
     const num = (o, k, def, onde) => { const v = o[k]; if (v === null && def === null) return; if (typeof v !== 'number' || !isFinite(v)) { if (v !== undefined) avisos.push(onde + ': valor inválido trocado por ' + (def ?? 'vazio')); o[k] = def; } };
@@ -185,7 +208,8 @@ window.CF = window.CF || {};
 
   /* ---------- migração de versões ---------- */
   function migrar(st) {
-    const antes = st.ver || 1;
+    saneia(st);
+    const antes = (typeof st.ver === 'number' && st.ver >= 1) ? st.ver : 1;
     if (!st.pagos) st.pagos = {}; if (!st.pend) st.pend = []; if (!st.dividas) st.dividas = [];
     if (antes < 2) {
       const c = st.car || (st.car = {}); c.auto = true; if (c.pct == null) c.pct = 100; st.diaPgto = st.diaPgto || 5;
@@ -269,6 +293,13 @@ window.CF = window.CF || {};
         else { const g = outs.find(g => g.id === 'fix') || outs.find(g => !g.cartao && g.id !== 'div' && g.id !== 'avos'); const valor = fixo(vas.reduce((a, l) => a + (l.rec ? +l.rec.valor || 0 : 0), 0)), ini = vas.map(l => l.rec && l.rec.ini).filter(Boolean).sort()[0] || (st.months || [])[0];
           if (g) { const l = { id: uid(), n: 'Mercado (VA/VR)', v: {}, d: null, cat: 'mercado', pagaVa: true }; if (valor && ini) l.rec = { valor, ini, cada: 1, fim: null }; const k = g.lines.findIndex(x => /extra|eventual/i.test(x.n)); if (k >= 0) g.lines.splice(k, 0, l); else g.lines.push(l); } }
       }
+    }
+    if (antes < 17) {
+      /* v17: categorias novas (Eletrodomésticos, Tecnologia, Móveis e decoração, Obras e consertos, Filhos).
+         Só mudam de categoria as contas que estavam em "Outros" ou "Utilidades" e cujo nome combina com uma nova. */
+      st.cats = Array.isArray(st.cats) ? st.cats : []; const NOVAS = ['eletro', 'tecnologia', 'moveis', 'reformas', 'filhos'];
+      for (const [id, n] of CATS) if (NOVAS.includes(id) && !st.cats.some(x => x.id === id)) { const k = CATS.findIndex(c => c[0] === id), ant = CATS.slice(0, k).map(c => c[0]).reverse().find(a => st.cats.some(x => x.id === a)), i = ant ? st.cats.findIndex(x => x.id === ant) + 1 : st.cats.length; st.cats.splice(i, 0, { id, n }); }
+      for (const g of st.groups || []) if (g.tipo === 'out') for (const l of g.lines || []) { if (l.car) continue; const nova = sugerirCategoria(l.n); if ((l.cat === 'outros' || l.cat === 'utilidades' || !l.cat) && NOVAS.includes(nova)) l.cat = nova; }
     }
     st.ver = VERSAO;
     return validar(st).st;

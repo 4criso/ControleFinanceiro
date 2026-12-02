@@ -26,7 +26,8 @@ IMPORTANTE
 - Faça backup de vez em quando (botão ⚙️ Configurações, no topo). O backup sai
   protegido com o mesmo PIN.
 - Os dados de um aparelho não aparecem no outro sozinhos. Para levar,
-  use Backup > Baixar backup e, no outro aparelho, Backup > Restaurar.
+  use ⇄ Celular e computador (Enviar / Receber), ou ⚙️ Configurações >
+  Backup e planilhas > Baixar backup e, no outro, Restaurar.
 - Cada navegador tem a sua própria "gaveta": dados do Edge não aparecem no
   Chrome. Use sempre o mesmo navegador (o atalho abre no Edge).
 - Lista do mercado no celular: aba Mercado > "Levar para o celular".

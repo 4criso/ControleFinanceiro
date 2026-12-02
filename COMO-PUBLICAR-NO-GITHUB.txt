@@ -39,5 +39,5 @@ PARA ATUALIZAR DEPOIS
   celular > "Endereço do app na internet": assim a lista vai por link.
 - Atenção: os dados que você digitou no app aberto pelo ícone do computador
   (arquivo) NÃO aparecem no endereço do GitHub, e vice-versa. São gavetas
-  diferentes do navegador. Para levar, use Backup > Baixar backup e, no
-  endereço do GitHub, Backup > Restaurar.
+  diferentes do navegador. Para levar, use ⚙️ Configurações > Backup e
+  planilhas > Baixar backup e, no endereço do GitHub, a mesma tela > Restaurar.
