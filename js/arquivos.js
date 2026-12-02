@@ -314,5 +314,101 @@
     L.push('END:VCALENDAR'); return L.join('\r\n') + '\r\n';
   }
 
+  /* ---------- EXTRATO DA CONTA CORRENTE (PDF do Nubank/Itaú, OFX, CSV) ----------
+     cada movimento: { id, data, valor (+ entrada / − saída), desc (texto do banco), tipo (o que o banco diz: Pix, boleto…), nome (de quem/para quem) } */
+  const TIPOS_MOV = /^(transfer[eê]ncia (?:enviada|recebida)(?: pelo pix)?|pagamento de boleto efetuado|pagamento de fatura|compra no d[eé]bito|d[eé]bito em conta|valor adicionado na conta por cart[aã]o de cr[eé]dito|pix transf|pix qrs|pix|ted|doc|rscss|dep din(?: bco24h| atm(?: n\.)?)?|saque din(?: atm(?: biome)?)?|saque|rend pago aplic aut mais|fatura paga|pagto|pagamento|tarifa)\b[\s.-]*/i;
+  function partesDoMov(desc) {
+    let d = String(desc || '').replace(/\s+/g, ' ').trim(), tipo = '', m = d.match(TIPOS_MOV);
+    if (/pix no cr[eé]dito/i.test(d) && /adicionad/i.test(d)) return { tipo: 'pix no crédito', nome: 'Pix no Crédito' };   // dinheiro que entra do cartão para um Pix: vai para a fatura
+    if (m) { tipo = m[1]; d = d.slice(m[0].length); }
+    // "LOJA X - 12.345.678/0001-90 - BANCO Y Agência…" / "FULANO DE TAL - •••.123.456-•• - BANCO Z…" → só o nome
+    let nome = d.split(/\s+-\s+|\s+•{2,}|\s+\d{2}\.\d{3}\.\d{3}\/|\s+(?:ag[eê]ncia|conta|cpf|cnpj)\b/i)[0].replace(/\(transfer[eê]ncia enviada\)/i, '').trim();
+    nome = nome.replace(/(\d{2}\/\d{2}|\d{4})$/, '').replace(/\s+\d{6,}$/, '').trim();   // Itaú: "Fulano08/10", "LOJA ATACADO1611", "BCO24H 123456789"
+    if (/^dep din/i.test(tipo)) nome = 'Depósito em dinheiro'; else if (/^saque/i.test(tipo)) nome = 'Saque em dinheiro'; else if (/^rend/i.test(tipo)) nome = 'Rendimento da conta';
+    else if (/^pagamento de fatura$/i.test(tipo) && !nome) nome = 'Pagamento de fatura';
+    else if (/^ted\b/i.test(tipo)) nome = nome.replace(/^\d{3}\.\d{4}\.?/, '');   // "TED 237.0889.EMPRESA X"
+    if (nome && nome === nome.toUpperCase() && /\p{Lu}{3}/u.test(nome)) nome = nome.toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (x, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g, w => w.toLowerCase()).replace(/\b(Ltda|S\.a\.?|Sa)$/i, m => m.toUpperCase());
+    return { tipo: tipo.toLowerCase(), nome: nome || d || desc };
+  }
+  function ehExtratoTexto(t) { return /saldo inicial|saldo final do per[ií]odo|total de (entradas|sa[ií]das)|extrato conta corrente|saldo anterior|movimenta[cç][oõ]es/i.test(t) && !/total (desta|da) fatura|limite de cr[eé]dito|pagamento m[ií]nimo/i.test(t); }
+  async function lerExtratoPDF(nome, buf) {
+    const L = await linhasDoPdf(buf), tudo = L.map(l => l.its.map(i => i.s).join(' ')).join('\n');
+    if (!tudo.replace(/\s/g, '')) throw new Error('Este PDF não tem texto (parece uma foto). Use o PDF original do banco ou o arquivo OFX/CSV.');
+    const banco = /nu pagamentos|nubank|nu financeira/i.test(tudo) ? 'Nubank' : /ita[uú]/i.test(tudo) ? 'Itaú' : /bradesco/i.test(tudo) ? 'Bradesco' : /santander/i.test(tudo) ? 'Santander' : /caixa/i.test(tudo) ? 'Caixa' : /banco do brasil/i.test(tudo) ? 'Banco do Brasil' : /\binter\b/i.test(tudo) ? 'Inter' : /mercado ?pago/i.test(tudo) ? 'Mercado Pago' : '';
+    const titular = (L[0] && L.slice(0, 4).flatMap(l => l.its).map(i => i.s).find(s => /^[A-ZÀ-Úa-zà-ú]+( [A-ZÀ-Úa-zà-ú]+){1,6}$/.test(s) && !/extrato|lan[cç]amentos|conta|saldo/i.test(s))) || '';
+    const mov = []; let data = null, sinal = -1, ultimo = null, check = null;
+    const DIN = /^[+-]?\s*(R\$\s*)?[+-]?\s*\d{1,3}(\.\d{3})*,\d{2}$/;
+    const NUM_MES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+    const iso = (d, m, a) => a + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    if (/saldo inicial|total de entradas/i.test(tudo) && banco === 'Nubank' || /^\d{2} [A-Z]{3} \d{4}$/m.test(L.map(l => l.its[0] && l.its[0].s).join('\n'))) {
+      // Nubank: "02 NOV 2026 | Total de entradas | + 8,98", depois um movimento por linha (o nome pode continuar nas linhas de baixo)
+      const tEnt = (tudo.match(/Total de entradas\s*\+?\s*([\d.]+,\d{2})/) || [])[1], tSai = (tudo.match(/Total de sa[ií]das\s*-?\s*([\d.]+,\d{2})/) || [])[1];
+      let dentro = false;
+      for (const l of L) {
+        const its = l.its, t0 = its[0] ? its[0].s : '';
+        if (/^Movimenta[cç][oõ]es$/i.test(t0)) { dentro = true; continue; }
+        if (!dentro) continue;
+        if (/^(Tem alguma d[uú]vida|O saldo l[ií]quido|Extrato gerado|Caso a solu|metropolitanas|dispon[ií]veis em|N[aã]o nos respons|Asseguramos|Nu Financeira|Nu Pagamentos|CNPJ|Investimento|Pagamento$)/i.test(t0) || its.some(i => /^\d+ de \d+$/.test(i.s))) { ultimo = null; continue; }
+        const md = t0.match(/^(\d{2}) ([A-Za-z]{3}) (\d{4})$/);
+        if (md && NUM_MES[md[2].toLowerCase()]) { data = iso(+md[1], NUM_MES[md[2].toLowerCase()], +md[3]); its.shift(); ultimo = null; }
+        const tx = its.map(i => i.s).join(' ');
+        if (/Total de entradas/i.test(tx)) { sinal = 1; ultimo = null; continue; }
+        if (/Total de sa[ií]das/i.test(tx)) { sinal = -1; ultimo = null; continue; }
+        const vi = its.findIndex(i => DIN.test(i.s) && i.x > 400);
+        if (vi >= 0 && data) {
+          const valor = CF.fixo(sinal * Math.abs(lerValor(its[vi].s)));
+          const desc = its.filter((_, k) => k !== vi).map(i => i.s).join(' - ');
+          ultimo = { data, valor, desc }; mov.push(ultimo); continue;
+        }
+        if (ultimo && its.length && its[0].x > 115 && its[0].x < 320) ultimo.desc += ' ' + its.map(i => i.s).join(' ');
+      }
+      if (tEnt || tSai) { const e = mov.filter(m => m.valor > 0).reduce((a, m) => a + m.valor, 0), s = mov.filter(m => m.valor < 0).reduce((a, m) => a - m.valor, 0);
+        check = Math.abs(e - lerValor(tEnt || '0')) < 0.05 && Math.abs(s - lerValor(tSai || '0')) < 0.05; }
+    } else {
+      // Itaú e parecidos: "05/10/2026 | PIX TRANSF FRANCIS04/10 | 374,02 | saldo"
+      let saldoIni = null, saldoFim = null;
+      for (const l of L) {
+        const its = l.its, md = its[0] && its[0].s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if (!md) continue;
+        const vals = its.filter(i => DIN.test(i.s)), desc = its.slice(1).filter(i => !DIN.test(i.s)).map(i => i.s).join(' ');
+        if (!vals.length || !desc) continue;
+        if (/saldo anterior/i.test(desc)) { saldoIni = lerValor(vals[vals.length - 1].s); continue; }
+        if (/^saldo|saldo (total|do dia|dispon)/i.test(desc)) { saldoFim = lerValor(vals[vals.length - 1].s); continue; }
+        mov.push({ data: iso(+md[1], +md[2], +md[3]), valor: CF.fixo(lerValor(vals[0].s)), desc });
+      }
+      if (saldoIni !== null && saldoFim !== null) check = Math.abs(saldoIni + mov.reduce((a, m) => a + m.valor, 0) - saldoFim) < 0.05;
+    }
+    if (!mov.length) throw new Error('Não encontrei movimentos neste extrato. Tente o arquivo OFX ou CSV do banco.');
+    return fecharExtrato(mov, { banco, titular, check, pdf: true });
+  }
+  function fecharExtrato(mov, extra) {
+    const n = {};
+    const lista = mov.map(m => { const p = partesDoMov(m.desc), base = 'ext:' + m.data + '|' + m.valor.toFixed(2) + '|' + CF.chave(p.nome).slice(0, 30); n[base] = (n[base] || 0) + 1;
+      return Object.assign({}, m, p, { id: base + (n[base] > 1 ? '#' + n[base] : '') }); }).sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : 0);
+    const ds = lista.map(m => m.data);
+    return Object.assign({ mov: lista, ini: ds[0], fim: ds[ds.length - 1] }, extra);
+  }
+  /* fatura do cartão ou extrato da conta? (um botão só serve os dois) */
+  async function qualArquivo(nome, buf) {
+    const pdf = /\.pdf$/i.test(nome) || (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46);
+    if (pdf) { const L = await linhasDoPdf(buf.slice(0)), t = L.map(l => l.its.map(i => i.s).join(' ')).join('\n'); return { pdf: true, tipo: ehExtratoTexto(t) ? 'extrato' : 'fatura' }; }
+    const txt = decodificar(buf);
+    if (/<OFX>|OFXHEADER/i.test(txt)) return { pdf: false, tipo: /<CCSTMTRS>|<CCACCTFROM>/i.test(txt) ? 'fatura' : /^9{6,}$/.test((txt.match(/<ACCTID>([^<\r\n]*)/i) || [])[1] || '') ? 'fatura' : 'extrato' };
+    const h = semAcento(txt.split(/\r?\n/).slice(0, 5).join(' '));
+    return { pdf: false, tipo: /identificador/.test(h) || /extrato|conta.?corrente|^nu_\d/i.test(nome) ? 'extrato' : 'fatura' };
+  }
+  async function lerExtratoConta(nome, buf) {
+    if (/\.pdf$/i.test(nome) || (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46)) return lerExtratoPDF(nome, buf);
+    const txt = decodificar(buf);
+    if (/<OFX>|OFXHEADER/i.test(txt)) {
+      const tg = t => (txt.match(new RegExp('<' + t + '>([^<\\r\\n]*)', 'i')) || [])[1] || '';
+      const org = tg('ORG'), banco = /nu pagamentos/i.test(org) ? 'Nubank' : /ita/i.test(org) ? 'Itaú' : org.replace(/\s+s\.?\/?a\.?$/i, '');
+      const mov = lerOFX(txt).map(t => ({ data: t.data, valor: t.valor, desc: t.desc.replace(/\s+-\s+/, ' - ') }));
+      const bal = parseFloat((tg('BALAMT') || '').replace(',', '.'));
+      return fecharExtrato(mov, { banco, titular: '', check: null, saldo: isFinite(bal) ? bal : null });
+    }
+    const mov = lerExtratoCSV(txt).map(t => ({ data: t.data, valor: t.valor, desc: t.desc }));
+    return fecharExtrato(mov, { banco: /^nu_/i.test(nome) ? 'Nubank' : '', titular: '', check: null });
+  }
+  Object.assign(CF, { lerExtratoConta, qualArquivo, partesDoMov, ehExtratoTexto });
   Object.assign(CF, { lerFaturaPDF, leitorPdf, linhasDoPdf, lerFatura, partesDaCompra, decodificar, parseCSV, lerData, lerValor, lerExtratoCSV, lerOFX, lerExtrato, compDaData, chave, semAcento, gerarXLSX, gerarICS, crc32 });
 })(window.CF);

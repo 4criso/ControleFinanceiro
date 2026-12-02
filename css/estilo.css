@@ -1006,3 +1006,24 @@ label.btn.arquivo input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .tg tr.hist th .ln{font-style:italic}
 .tg tr.hist th small{font-weight:400}
 .tg tr.hist td.hist-vazio{background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--line) 40%,transparent) 6px 7px)}
+/* v52: extrato da conta */
+.ext-l .fn b{font-weight:600}
+.ext-l .fn small.neg{color:var(--neg,#b42318)}
+.ext-l select{max-width:100%}
+.ext-fora{margin-top:12px}
+.ext-fora summary{cursor:pointer;padding:6px 0;color:var(--mute,#666)}
+.ext-l li .fn small{white-space:normal;flex-basis:100%;overflow-wrap:anywhere}
+.ext-l li .fn b{overflow-wrap:anywhere}
+@media (max-width:700px){
+  .fat-l.ext-l li{grid-template-columns:24px minmax(0,1fr) auto;grid-template-areas:"c n v" "c s s";row-gap:6px}
+  .fat-l.ext-l li .fn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;grid-area:n}
+  .fat-l.ext-l li .fn small{grid-area:auto}
+  .fat-l.ext-l li select{grid-area:s;width:100%}
+  .fat-l.ext-l li>span:empty{display:none}
+}
+.fd-m{display:none}
+@media (max-width:700px){.ext-l .fd-m{display:inline}}
+.ext-l .ext-p{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--mute,#888) 18%,transparent);font-weight:800;font-size:14px}
+.ext-l li.ext-pas{background:color-mix(in srgb,var(--mute,#888) 6%,transparent)}
+.ext-l li .fn small.pas{color:light-dark(#7a5a16,#ffd98a)}
+@media (max-width:700px){.fat-l.ext-l li>.ext-p{grid-area:c;align-self:start;margin-top:4px}}

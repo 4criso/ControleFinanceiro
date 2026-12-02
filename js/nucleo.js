@@ -8,6 +8,7 @@ window.CF = window.CF || {};
   const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['beleza', 'Beleza'], ['utilidades', 'Utilidades'], ['eletro', 'Eletrodomésticos'], ['tecnologia', 'Tecnologia'], ['moveis', 'Móveis e decoração'], ['reformas', 'Obras e consertos'], ['educacao', 'Educação'], ['streaming', 'Streaming'], ['assinaturas', 'Assinaturas'], ['esporte', 'Esporte'], ['lazer', 'Lazer'], ['viagens', 'Viagens'], ['pets', 'Pets'], ['filhos', 'Filhos'], ['presentes', 'Presentes'], ['doacoes', 'Igreja e doações'], ['impostos', 'Taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
   // a ordem importa: a primeira regra que combinar decide
   const REGRAS_CAT = [
+    [/drogasil|droga ?raia|pague ?menos|panvel|drog[aã]o|ultrafarma|drogaria s[aã]o paulo|onofre/i, 'saude'], [/secretaria (municipal )?d[ae] fazenda|sefaz|prefeitura|receita federal|\bipva\b|\bdetran\b/i, 'impostos'],
     [/consignado|acordo|negativad|financiamento|parcela do carro|amortiza|empr[eé]stimo|carn[eê]/i, 'dividas'],
     [/netflix|spotify|prime video|amazon prime|disney|globoplay|max\b|hbo|paramount|youtube|deezer|apple tv|crunchyroll|star\+|streaming|telecine|premiere/i, 'streaming'],
     [/geladeira|refrigerador|fog[aã]o|cooktop|forno el|micro-?ondas|m[aá]quina de lavar|lava-?lou[cç]a|lavadora|secadora|tanquinho|climatiz|ar[- ]condicionado|ventilador|liquidific|batedeira|air ?fryer|fritadeira|cafeteira|aspirador|ferro de passar|purificador|freezer|exaustor|depurador|eletrodom|panela el[eé]trica|sanduicheira|torradeira/i, 'eletro'],
@@ -128,7 +129,7 @@ window.CF = window.CF || {};
     const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
     if (!Array.isArray(st.months) || !st.months.length) throw new Error('Arquivo sem a lista de meses.');
     if (!Array.isArray(st.groups) || !st.groups.length) throw new Error('Arquivo sem os grupos de contas.');
-    for (const k of ['car', 'cons', 'real', 'envelopes', 'mercado', 'ir', 'pagos', 'memoCat']) if (st[k] !== undefined && !obj(st[k])) st[k] = {};
+    for (const k of ['car', 'cons', 'real', 'envelopes', 'mercado', 'ir', 'pagos', 'memoCat', 'memoExt']) if (st[k] !== undefined && !obj(st[k])) st[k] = {};
     for (const k of ['groups', 'dividas', 'pend', 'metas', 'cats', 'cenarios', 'anuais']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(obj) : [];
     for (const k of ['arquivo', 'diario', 'regras', 'importados', 'compras', 'confBanco']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(x => x != null) : [];
     for (const k of ['nomes', 'months']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(x => typeof x === 'string') : [];
@@ -180,7 +181,7 @@ window.CF = window.CF || {};
     for (const [k, r] of Object.entries(st.real)) {
       const [ym, id] = k.split('|');
       if (!okYm(ym) || !id || !r || !Array.isArray(r.pg)) { delete st.real[k]; continue; }
-      r.pg = r.pg.filter(p => p && (p.v === null || (typeof p.v === 'number' && isFinite(p.v) && p.v >= 0))).map(p => ({ v: p.v === null ? null : fixo(p.v), d: typeof p.d === 'string' ? p.d : null }));
+      r.pg = r.pg.filter(p => p && (p.v === null || (typeof p.v === 'number' && isFinite(p.v) && p.v >= 0))).map(p => Object.assign({ v: p.v === null ? null : fixo(p.v), d: typeof p.d === 'string' ? p.d : null }, typeof p.imp === 'string' ? { imp: p.imp.slice(0, 200) } : {}));   // imp = etiqueta do extrato importado
       r.fim = !!r.fim; if (!r.pg.length) delete st.real[k];
     }
     delete st.pagos;

@@ -289,7 +289,7 @@
    <h1 style="margin-top:12px">${abertos.length ? 'Falta pagar <span class="neg">' + f(falta) + '</span>' : it.out.length ? 'Tudo pago neste mês <span class="pos">✓</span>' : 'Nenhuma conta neste mês'}</h1>
    <p style="margin:6px 0 0">${abertos.length ? abertos.length + ' conta(s) em aberto · ' : ''}já pago: <b class="num">${f(jaPago)}</b>${entPrev ? ' · entradas recebidas: <b class="num">' + f(entRec) + '</b> de ' + f(entPrev) : ''}</p>
    <div class="bar big" style="margin-top:12px" role="progressbar" aria-label="Quanto já foi pago" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
-   <div class="col"><button class="pri" id="em-gasto">+ Lançar gasto não previsto</button><button id="em-compra">+ Compra no cartão</button><button id="em-ent">+ Lançar entrada</button><a class="btn" href="#importar">📥 Importar fatura do cartão</a>${sel === A ? '<button id="em-conf">🏦 Conferir com o banco</button>' : ''}</div></div>
+   <div class="col"><button class="pri" id="em-gasto">+ Lançar gasto não previsto</button><button id="em-compra">+ Compra no cartão</button><button id="em-ent">+ Lançar entrada</button><a class="btn" href="#importar">📥 Importar fatura ou extrato</a>${sel === A ? '<button id="em-conf">🏦 Conferir com o banco</button>' : ''}</div></div>
   ${sel === A ? linhaConferencia() : ''}
   <details class="card sec" id="em-cal" ${verCal ? 'open' : ''}><summary><h2 style="display:inline">Calendário de ${esc(nomeMes(pay))}</h2> <span class="mute small">vencimentos dia a dia</span></summary>${calendarioHTML(sel)}<div class="row" style="margin-top:10px"><button id="em-ics">Lembretes no Outlook / celular (.ics)</button><span class="small mute">Avisa às 9h do dia anterior a cada vencimento em aberto.</span></div></details>
   ${quadroAvisos([...alertaAnuais(sel), ...alertaPlano(sel), ...alertasMes(sel, it)])}
@@ -1019,7 +1019,7 @@
   }
 
   /* ---------- IMPORTAR FATURA DO CARTÃO (OFX ou CSV) ---------- */
-  let imp = null, impCartao = null;
+  let imp = null, impCartao = null, ext = null;
   const cartoesAtivos = () => S.groups.filter(g => g.cartao && !g.cartao.cancelado);
   const palavrasDe = x => CF.semAcento(x).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !/^(compra|compras|pagamento|parcela|loja|lojas|comercio|servicos|ltda|brasil|fatura|encargos|diferenca|cartao|credito|debito|mensal|conta)$/.test(w));
   const parecido = (a, b) => { const pb = palavrasDe(b); return palavrasDe(a).some(w => pb.includes(w)); };
@@ -1029,7 +1029,7 @@
   const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const dm = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
   function cartaoDoBanco(banco) {
-    const b = CF.semAcento(banco || ''), mapa = [[/c&a|cea pay/, 'c&a'], [/c&a|cea pay/, 'cea'], [/amazon/, 'amazon'], [/nu pagamentos|nubank/, 'nubank'], [/itau/, 'itau'], [/bradesco|bradescard/, 'bradesco'], [/mercado ?pago|mercado ?livre/, 'mercado'], [/\binter\b/, 'inter'], [/\bc6\b/, 'c6'], [/santander/, 'santander'], [/caixa/, 'caixa'], [/banco do brasil|\bbb\b/, 'brasil'], [/neon/, 'neon'], [/picpay/, 'picpay'], [/porto/, 'porto'], [/renner|realize/, 'renner'], [/riachuelo|midway/, 'riachuelo'], [/luiza|magalu/, 'luiza']];
+    const b = CF.semAcento(banco || ''), mapa = [[/c&a|cea pay/, 'c&a'], [/c&a|cea pay/, 'cea'], [/amazon/, 'amazon'], [/nu pagamentos|nubank/, 'nubank'], [/itau/, 'itau'], [/bradesco|bradescard/, 'bradesco'], [/mercado ?pago?\b|mercado ?livre/, 'mercado'], [/\binter\b/, 'inter'], [/\bc6\b/, 'c6'], [/santander/, 'santander'], [/caixa/, 'caixa'], [/banco do brasil|\bbb\b/, 'brasil'], [/neon/, 'neon'], [/picpay/, 'picpay'], [/porto/, 'porto'], [/renner|realize/, 'renner'], [/riachuelo|midway/, 'riachuelo'], [/luiza|magalu/, 'luiza']];
     for (const [re, k] of mapa) if (re.test(b)) { const g = cartoesAtivos().find(g => CF.semAcento(g.n).includes(k)); if (g) return g; } return null;
   }
   /* vencimento da fatura: o nome do arquivo (Nubank: "Nubank_2026-12-13.ofx"), senão o dia de vencimento do cartão depois do fechamento */
@@ -1039,7 +1039,7 @@
     if (r.fim && g && g.cartao.venc) for (let k = 1; k <= 40; k++) { const d = somaDias(r.fim, k); if (+d.slice(8) === g.cartao.venc) return d; }
     return r.fim ? somaDias(r.fim, 7) : null;
   }
-  /* categorias que vocês já usam no controle: o nome da linha ensina a categoria (ex.: uma linha "Mercado Mochi" em Mercado) */
+  /* categorias que vocês já usam no controle: o nome da linha ensina a categoria (ex.: uma linha "Mercado Bom Preço" em Mercado) */
   function catDasLinhas() { const m = {}; S.groups.forEach(g => { if (g.tipo !== 'out') return; g.lines.forEach(l => { if (l.car || l.imp || !l.cat || l.cat === 'outros') return; const k = chaveMemo(l.n); if (k) m[k] = l.cat; }); }); return m; }
   /* "já importado" só vale enquanto a compra continua no controle (ou no histórico de um mês arquivado).
      Se a linha foi apagada por engano, a compra pode ser importada de novo. */
@@ -1088,7 +1088,7 @@
     const grupo = x => x.t.tot ? 0 : (x.rec || (x.alvo && (x.alvo.rec || CF.tipoNoCartao(x.alvo, S.months) === 1))) ? 1 : 2;
     imp.linhas.forEach(x => { x.ord = grupo(x); });
     imp.linhas.sort((a, b) => a.ord - b.ord || (a.t.tipo === 'estorno') - (b.t.tipo === 'estorno') || (b.t.data > a.t.data ? 1 : b.t.data < a.t.data ? -1 : 0));
-    imp.previsto = g.lines.filter(l => !l.pc && !l.car && !l.imp && !usadas.has(l.id) && CF.valorLinha(l, comp) > 0.005);
+    imp.previsto = g.lines.filter(l => !l.pc && !l.car && (!l.imp || l.imp === 'ext') && !usadas.has(l.id) && CF.valorLinha(l, comp) > 0.005);   // 'ext' = "Fatura paga (extrato)": o valor pago entra no lugar das compras de verdade
     const dF = r.ofx && r.fim && r.fechOk ? +r.fim.slice(8) : r.pdf && r.fechDia ? r.fechDia : null, dV = imp.venc && r.dataArq === imp.venc ? +imp.venc.slice(8) : null;
     imp.dias = dF && dV && (g.cartao.fech !== dF || g.cartao.venc !== dV) ? { f: dF, v: dV, marcar: !!r.pdf || !g.cartao.fech || !g.cartao.venc } : null;
   }
@@ -1096,6 +1096,7 @@
     if (!fl) return;
     try {
       const buf = new Uint8Array(await fl.arrayBuffer()), ehPdf = /\.pdf$/i.test(fl.name) || (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46);
+      if ((await CF.qualArquivo(fl.name, buf)).tipo === 'extrato') return await abrirExtrato(fl.name, buf);
       if (ehPdf) toast('Lendo o PDF da fatura…');
       const r = ehPdf ? await CF.lerFaturaPDF(fl.name, buf) : CF.lerFatura(fl.name, buf);
       const g = (r.final && cartoesAtivos().find(x => x.cartao.final === r.final)) || (impCartao && S.groups.find(x => x.id === impCartao && x.cartao)) || cartaoDoBanco(r.banco) || cartoesAtivos()[0];   // 1º o final do cartão, 2º o cartão que a pessoa escolheu, 3º o nome do banco
@@ -1103,13 +1104,216 @@
       imp = { nome: fl.name, r, gid: g.id, modo: 'juntar', zerar: true }; analisarFatura(); render();
     } catch (e) { toast('Não consegui ler este arquivo: ' + (e.message || e)); }
   }
+  /* ================= EXTRATO DA CONTA CORRENTE =================
+     cada movimento vira uma sugestão: conta paga, fatura paga, entrada recebida, despesa do dia a dia (bloco "Despesas (débito e Pix)"),
+     entrada extra — ou fica de fora (transferência entre as contas de vocês, Pix no Crédito, depósito do próprio dinheiro). Vocês conferem e lançam. */
+  const isoDe = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const entreDias = (a, b) => Math.round((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 864e5);
+  const diaEm = (ym, dia) => { const [a, m] = ym.split('-').map(Number), ult = new Date(a, m, 0).getDate(); return ym + '-' + String(Math.min(+dia, ult)).padStart(2, '0'); };
+  const compDaData = iso => +iso.slice(8) >= (S.virada || 20) ? iso.slice(0, 7) : CF.prevYm(iso.slice(0, 7));   // o mesmo "virar do mês" do app (dia 20)
+  const totCartao = (g, ym) => CF.fixo(g.lines.reduce((a, l) => a + valorDoMes(l, ym), 0));
+  /* nomes do banco × nomes das contas (a Enel é a conta de Luz…) */
+  const SINONIMOS = [[/enel|eletropaulo|cpfl|light\b|cemig|copel|celesc|energisa|equatorial|coelba|celpe|neoenergia|\bedp\b/, /luz|energia/], [/sabesp|sanepar|copasa|cedae|embasa|compesa|saneago|corsan|casan|aegea|\bagua\b/, /agua|saneamento/],
+    [/condomi/, /condom/], [/detran/, /licenc|ipva|detran|multa/], [/fazenda|prefeitura|iptu|municipal/, /iptu/], [/banco bv|votorantim|\bbv\b|financiamento/, /carro|financ/], [/digio|consign/, /consign|digio/],
+    [/vivo|claro|\btim\b|\boi\b|\bnet\b|sky|algar|brisanet|desktop|fibra|telecom|internet/, /internet|celular|telefone|\btv\b|iptv|wi-?fi/], [/comgas|naturgy|\bgas\b|ultragaz|liquigas/, /\bgas\b/], [/escola|colegio|faculdade|universidade/, /escola|faculdade|curso|pos|mensalidade/]];
+  const nomeBate = (nome, ln) => { const a = CF.semAcento(nome), b = CF.semAcento(ln); return parecido(nome, ln) || SINONIMOS.some(([x, y]) => x.test(a) && y.test(b)); };
+  function familia() {
+    const ns = (S.nomes || []).concat(ext && ext.r.titular ? [ext.r.titular] : []).map(n => CF.semAcento(n).split(/\s+/)[0]).filter(n => n && n.length >= 4);
+    return nome => { const t = (CF.semAcento(nome).match(/[a-z]+/) || [''])[0]; return t.length >= 5 && ns.some(n => n.startsWith(t) || t.startsWith(n)); };
+  }
+  function analisarExtrato() {
+    const r = ext.r, M = S.months, ehFam = familia(), memoE = S.memoExt || {}, memoC = Object.assign(catDasLinhas(), S.memoCat || {});
+    const vivos = new Set(S.groups.flatMap(g => g.lines.map(l => l.id))), noReal = new Set(), naLinha = new Set();
+    Object.entries(S.real).forEach(([k, x]) => { if (vivos.has(k.split('|')[1])) x.pg.forEach(p => { if (p.imp) noReal.add(p.imp); }); });
+    S.groups.forEach(g => g.lines.forEach(l => (l.imps || []).forEach(k => naLinha.add(k))));
+    const ja = k => S.importados.includes('ign:' + k) || (S.importados.includes(k) && (noReal.has(k) || naLinha.has(k)));
+    const contas = S.groups.filter(g => g.tipo === 'out' && !g.cartao).flatMap(g => g.lines.filter(l => !l.imp).map(l => ({ g, l })));
+    const rendas = S.groups.filter(g => g.tipo === 'in').flatMap(g => g.lines.filter(l => !l.va).map(l => ({ g, l, extra: /extra|eventual/i.test(l.n) })));
+    const yms = iso => [CF.prevYm(iso.slice(0, 7)), iso.slice(0, 7)].filter(m => M.includes(m));
+    const pago = (l, ym) => CF.situacao(S, l, ym, valorDoMes(l, ym)).estado === 'pago';
+    // Pix no Crédito: a entrada e o Pix que sai no mesmo dia, mesmo valor, já vão aparecer na fatura do cartão
+    const pixCred = new Set(); r.mov.forEach(m => { if (m.tipo === 'pix no crédito') { pixCred.add(m.id); const par = r.mov.find(o => o.valor < 0 && o.data === m.data && Math.abs(o.valor + m.valor) < 0.01 && !pixCred.has(o.id)); if (par) pixCred.add(par.id); } });
+    const usados = new Set();   // cada conta/entrada prevista só casa com um movimento
+    ext.linhas = r.mov.map(m => {
+      const v = Math.abs(m.valor), ent = m.valor > 0, x = { m, key: m.id, nome: m.nome, comp: compDaData(m.data), on: true, nota: '', st: 'novo' };
+      if (ja(x.key)) { x.st = 'dup'; x.on = false; }
+      const ign = nota => { x.dest = ent ? 'x' : 'd|outros'; x.on = false; x.nota = nota; };
+      // 1) o que fica de fora
+      if (pixCred.has(m.id)) ign('Pix no Crédito: o valor já vai aparecer na fatura do cartão');
+      else if (/^rend/.test(m.tipo) || /^rendimento/i.test(m.nome)) ign('rendimento da conta');
+      // 2) pagamento de fatura de cartão
+      if (!x.dest && !ent) {
+        const temFat = /fatura/.test(CF.semAcento(m.tipo + ' ' + m.nome));
+        let cands = cartoesAtivos(); const pelo = cartaoDoBanco(m.nome) || (temFat && /^pagamento de fatura/.test(m.tipo) ? cartaoDoBanco(r.banco) : null);
+        if (pelo) cands = [pelo];
+        let best = null;
+        cands.forEach(g => [CF.prevYm(m.data.slice(0, 7)), m.data.slice(0, 7), CF.prevYm(CF.prevYm(m.data.slice(0, 7)))].forEach(ym => {
+          const venc = diaEm(nextYm(ym), g.cartao.venc || 10), dist = Math.abs(entreDias(m.data, venc)); if (dist > 20) return;
+          const tot = M.includes(ym) ? totCartao(g, ym) : null, bate = tot !== null && Math.abs(tot - v) <= Math.max(1, tot * 0.01);
+          if (!(bate || (pelo && (temFat || tot === null || tot < 0.005 || Math.abs(tot - v) <= tot * 0.25 || dist <= 10)) || (temFat && cands.length === 1))) return;
+          const sc = dist + (bate ? 0 : 30) + (M.includes(ym) ? 0 : 5); if (!best || sc < best.sc) best = { g, ym, sc, tot, bate };
+        }));
+        if (best) { x.dest = 'f|' + best.g.id + '|' + best.ym; x.comp = best.ym; x.nota = M.includes(best.ym) ? 'fatura do ' + best.g.n + (best.bate ? ' — valor confere' : best.tot ? ' — o app previa ' + f(best.tot) : ' — o cartão está vazio em ' + ml(best.ym) + ': entra uma linha com o valor pago') : ''; if (M.includes(best.ym) && best.g.lines.some(l => valorDoMes(l, best.ym) > 0.005) && best.g.lines.filter(l => valorDoMes(l, best.ym) > 0.005).every(l => pago(l, best.ym)) && x.st === 'novo') { x.st = 'pago'; x.on = false; x.nota = 'a fatura do ' + best.g.n + ' já estava marcada como paga'; } }
+      }
+      // 3) entrada prevista (salário…): valor parecido perto da data, ou a mesma origem de uma vez anterior
+      if (!x.dest && ent) {
+        let best = null;
+        rendas.forEach(({ l, extra }) => [CF.prevYm(m.data.slice(0, 7)), m.data.slice(0, 7), nextYm(m.data.slice(0, 7))].filter(ym => M.includes(ym)).forEach(ym => {
+          const prev = valorDoMes(l, ym); if (prev < 0.005 || usados.has(l.id + ym) || pago(l, ym)) return;
+          if (extra) { if (Math.abs(prev - v) < 0.011 && ym === compDaData(m.data) && (!best || best.sc > 5)) best = { l, ym, sc: 5, conf: false }; return; }   // a entrada que vocês já tinham anotado como extra
+          const dist = Math.abs(entreDias(m.data, isoDe(CF.dataReceb(l, ym, S.diaPgto)))), ratio = v / prev, memo = memoE[chaveMemo(m.nome)] === l.id;
+          let sc = null;
+          if (memo && dist <= 20) sc = dist; else if (Math.abs(ratio - 1) <= 0.15 && dist <= 10) sc = 10 + dist; else if (!ehFam(m.nome) && prev >= 500 && v >= 500 && ratio >= 0.5 && ratio <= 2.5 && dist <= 7) sc = 40 + dist;   // salário que veio diferente (13º, férias): só valores grandes
+          if (sc !== null && (!best || sc < best.sc)) best = { l, ym, sc, conf: sc >= 40 };
+        }));
+        if (best) { usados.add(best.l.id + best.ym); x.dest = 'r|' + best.l.id + '|' + best.ym; x.comp = best.ym; x.nota = (best.conf ? 'confira: ' : '') + best.l.n + ' de ' + ml(best.ym) + ' (previsto ' + f(valorDoMes(best.l, best.ym)) + ')'; }
+      }
+      // 4) transferência entre as contas de vocês
+      if (!x.dest && ehFam(m.nome)) ign('transferência entre as contas de vocês');
+      if (!x.dest && ent && /dep[oó]sito em dinheiro/i.test(m.nome)) ign('depósito de dinheiro vivo — se for renda, marque e escolha "Entrada extra"');
+      // 5) conta do mês (luz, condomínio, internet…)
+      if (!x.dest && !ent) {
+        let best = null;
+        contas.forEach(({ l }) => yms(m.data).forEach(ym => {
+          const prev = valorDoMes(l, ym); if (prev < 0.005 || usados.has(l.id + ym)) return;
+          const venc = diaEm(nextYm(ym), l.d || 10), dist = Math.abs(entreDias(m.data, venc)), nb = nomeBate(m.nome, l.n), ratio = v / prev;
+          if (!((nb && ratio >= 0.4 && ratio <= 2.5 && dist <= 20) || (Math.abs(v - prev) <= Math.max(0.05, prev * 0.005) && dist <= 12))) return;
+          const sc = (nb ? 0 : 100) + dist + Math.abs(1 - ratio) * 20; if (!best || sc < best.sc) best = { l, ym, sc };
+        }));
+        if (best) { usados.add(best.l.id + best.ym); x.dest = 'c|' + best.l.id + '|' + best.ym; x.comp = best.ym; x.nota = best.l.n + ' de ' + ml(best.ym) + ' (previsto ' + f(valorDoMes(best.l, best.ym)) + ')';
+          if (pago(best.l, best.ym) && x.st === 'novo') { x.st = 'pago'; x.on = false; x.nota = best.l.n + ' já estava marcada como paga'; } }
+      }
+      // 5b) a mesma pessoa de outra vez: passagem, renda extra ou devolução (vocês ensinaram)
+      const lem = memoE[chaveMemo(m.nome)];
+      if (!x.dest && ['p', 'x', 'e'].includes(lem) && (lem !== 'e' || ent) && (lem !== 'x' || ent)) { x.dest = lem; x.nota = 'como da última vez com ' + m.nome; }
+      // 6) o resto: despesa do dia a dia (saída) ou entrada que vocês dizem o que é
+      if (!x.dest) { if (ent) { x.dest = 'x'; x.on = false; x.nota = 'O que é? Se for renda (bico, venda), marque. Se só passou pela conta, escolha "Dinheiro de passagem". Se alguém devolveu algo que vocês pagaram, escolha "Devolução".'; } else { const k = chaveMemo(m.nome); x.dest = 'd|' + (/saque/i.test(m.nome) ? 'outros' : (k && memoC[k]) || CF.sugerirCategoria(m.nome) || 'outros'); } }
+      if (!['f', 'c', 'r'].includes(x.dest[0])) x.comp = compDaData(m.data);
+      if (!M.includes(x.comp) && x.st !== 'dup') { x.st = 'fora'; x.on = false; }
+      // lançado à mão antes? (mesmo valor, data próxima, sem etiqueta de extrato)
+      if (x.st === 'novo' && x.on && (x.dest[0] === 'd' || x.dest === 'x' || x.dest === 'e')) {
+        const mao = Object.entries(S.real).find(([k, rr]) => k.startsWith(x.comp + '|') && rr.pg.some(p => !p.imp && p.v !== null && Math.abs(p.v - v) < 0.011 && p.d && Math.abs(entreDias(p.d, m.data)) <= 3));
+        if (mao) { const [, l] = linha(mao[0].split('|')[1]); x.on = false; x.nota = 'parece já lançado à mão em "' + (l ? l.n : '?') + '"'; }
+      }
+      return x;
+    });
+    /* dinheiro de passagem: entrou de alguém e saiu parecido em poucos dias (ou foi sacado) — não é de vocês.
+       Ex.: pagou o imposto do pai e ele devolveu (às vezes um pouco a mais); recebeu o aluguel do pai e sacou para entregar. */
+    const livre = x => x.st !== 'dup' && !x.par && !['f', 'c', 'r'].includes(x.dest[0]) && !ehFam(x.m.nome) && !/pix no cr|rendimento/i.test(x.m.tipo + x.nota);
+    ext.linhas.filter(x => x.m.valor > 0 && livre(x) && x.dest !== 'e' && memoE[chaveMemo(x.m.nome)] !== 'x').forEach(e => {
+      const E = e.m.valor, perto = (o, ant, dep) => { const d = entreDias(o.m.data, e.m.data); return d >= -ant && d <= dep; };
+      // 1 saída parecida (de 10 dias antes a 10 dias depois): de 90% a 115% do que entrou
+      const um = ext.linhas.filter(o => o.m.valor < 0 && livre(o) && perto(o, 10, 10) && -o.m.valor >= E * 0.87 && -o.m.valor <= E * 1.11 && !/saque/i.test(o.m.nome))
+        .sort((a, b) => Math.abs(a.m.valor + E) - Math.abs(b.m.valor + E))[0];
+      // ou saques nos 5 dias seguintes que somam de 80% a 100% do que entrou (o resto pode ter sido entregue em dinheiro vivo)
+      const saques = ext.linhas.filter(o => o.m.valor < 0 && livre(o) && /saque/i.test(o.m.nome) && perto(o, 0, 5)), somaS = saques.reduce((a, o) => a - o.m.valor, 0);
+      const grupo = um ? [um] : saques.length && somaS >= E * 0.8 && somaS <= E + 0.01 ? saques : null;
+      if (!grupo) return;
+      const saiu = grupo.reduce((a, o) => a - o.m.valor, 0), dif = CF.fixo(E - saiu);
+      e.par = grupo.map(o => o.key); grupo.forEach(o => { o.par = [e.key]; });
+      [e, ...grupo].forEach(o => { o.dest = 'p'; o.on = o.st === 'novo'; });
+      const txt = 'parece dinheiro de passagem: entrou ' + f(E) + ' de ' + e.m.nome + ' (' + dm(e.m.data) + ') e saiu ' + f(saiu) + (grupo.length > 1 ? ' em ' + grupo.length + ' saques' : ' (' + dm(grupo[0].m.data) + ')');
+      e.dif = dif > 0.009 ? dif : 0;
+      e.nota = txt + (dif > 0.009 ? ' — veio ' + f(dif) + ' a mais' + (grupo.some(o => /saque/i.test(o.m.nome)) ? ' (pode ter sido entregue em dinheiro vivo)' : '') : dif < -0.009 ? ' — saiu ' + f(-dif) + ' a mais' : '');
+      grupo.forEach(o => { o.nota = txt; });
+    });
+    ext.linhas.forEach(x => { x.ord = x.st === 'dup' ? 7 : x.st === 'fora' ? 8 : x.dest === 'p' ? 5 : !x.on ? 6 : { f: 0, c: 1, r: 2, d: 3, x: 4, e: 4 }[x.dest[0]]; });
+    ext.linhas.sort((a, b) => a.ord - b.ord || (a.m.data < b.m.data ? -1 : a.m.data > b.m.data ? 1 : 0));
+  }
+  async function abrirExtrato(nome, buf) {
+    toast('Lendo o extrato…');
+    const r = await CF.lerExtratoConta(nome, buf);
+    imp = null; ext = { nome, r }; analisarExtrato(); render();
+  }
+  const tipoBonito = (t, v) => { t = CF.semAcento(t || ''); const r_ = !t ? '' : /^pix qrs/.test(t) ? 'Pix (QR code)' : /pix transf|enviada pelo pix/.test(t) ? (/recebida/.test(t) ? 'Pix recebido' : 'Pix') : /recebida pelo pix/.test(t) ? 'Pix recebido' : /recebida/.test(t) ? 'Transferência recebida' : /enviada/.test(t) ? 'Transferência enviada' : /^ted/.test(t) ? 'TED' : /^doc/.test(t) ? 'DOC' : /rscss|compra no debito/.test(t) ? 'Compra no débito' : /debito em conta/.test(t) ? 'Débito automático' : /boleto/.test(t) ? 'Boleto' : /fatura/.test(t) ? 'Pagamento de fatura' : /^dep din/.test(t) ? 'Depósito em dinheiro' : /^saque/.test(t) ? 'Saque' : /^rend/.test(t) ? 'Rendimento' : /pix no credito/.test(t) ? 'Pix no Crédito' : t.charAt(0).toUpperCase() + t.slice(1); return r_ === 'Pix' && v > 0 ? 'Pix recebido' : r_; };
+  function opcoesDestino(x) {
+    const yy = [...new Set([CF.prevYm(x.m.data.slice(0, 7)), x.m.data.slice(0, 7), x.comp].filter(m => S.months.includes(m)))], o = [];
+    const opt = (val, txt) => `<option value="${esc(val)}" ${x.dest === val ? 'selected' : ''}>${esc(txt)}</option>`;
+    if (x.m.valor < 0) {
+      const cs = []; yy.forEach(ym => S.groups.filter(g => g.tipo === 'out' && !g.cartao).forEach(g => g.lines.filter(l => !l.imp && valorDoMes(l, ym) > 0.005).forEach(l => cs.push(opt('c|' + l.id + '|' + ym, l.n + ' · ' + ml(ym) + ' (' + f(valorDoMes(l, ym)) + ')')))));
+      const fs_ = []; yy.forEach(ym => cartoesAtivos().forEach(g => { const t = totCartao(g, ym), val = 'f|' + g.id + '|' + ym; if (t > 0.005 || x.dest === val) fs_.push(opt(val, 'Fatura ' + g.n + ' · ' + ml(ym) + (t > 0.005 ? ' (' + f(t) + ')' : ' (vazia: entra o valor pago)'))); }));
+      o.push(opt('p', '↔ Dinheiro de passagem (não é de vocês: fica de fora)'));
+      o.push(`<optgroup label="Despesa do dia a dia (bloco Despesas)">${S.cats.filter(c => c.id !== 'dividas').map(c => opt('d|' + c.id, c.n)).join('')}</optgroup>`);
+      if (cs.length) o.push(`<optgroup label="Conta do mês — marca como paga">${cs.join('')}</optgroup>`);
+      if (fs_.length) o.push(`<optgroup label="Fatura do cartão — marca como paga">${fs_.join('')}</optgroup>`);
+    } else {
+      const rs = []; yy.concat(yy.length ? [nextYm(yy[yy.length - 1])] : []).filter((m, i, a) => S.months.includes(m) && a.indexOf(m) === i).forEach(ym => S.groups.filter(g => g.tipo === 'in').forEach(g => g.lines.filter(l => !l.va && valorDoMes(l, ym) > 0.005).forEach(l => rs.push(opt('r|' + l.id + '|' + ym, l.n + ' · ' + ml(ym) + ' (' + f(valorDoMes(l, ym)) + ')')))));
+      o.push(opt('x', 'Entrada extra — renda (bico, venda…)'), opt('e', 'Devolução / reembolso de algo que vocês pagaram'), opt('p', '↔ Dinheiro de passagem (não é de vocês: fica de fora)'));
+      if (x.par && x.dif > 0.009) o.push(opt('pd', '↔ Passagem, mas os ' + f(x.dif) + ' a mais ficam com vocês'));
+      if (rs.length) o.push(`<optgroup label="Entrada prevista — marca como recebida">${rs.join('')}</optgroup>`);
+    }
+    return o.join('');
+  }
+  function rExtrato() {
+    const r = ext.r, ls = ext.linhas, sel = ls.filter(x => x.on && x.dest !== 'p');
+    const ent = r.mov.filter(m => m.valor > 0).reduce((a, m) => a + m.valor, 0), sai = r.mov.filter(m => m.valor < 0).reduce((a, m) => a - m.valor, 0);
+    const conta = t => sel.filter(x => x.dest[0] === t), soma = a => a.reduce((s_, x) => s_ + Math.abs(x.m.valor), 0);
+    const SEC = ['Faturas de cartão pagas', 'Contas do mês pagas', 'Entradas previstas que caíram', 'Despesas do dia a dia (vão para o bloco "Despesas (débito e Pix)")', 'Outras entradas', 'Dinheiro de passagem — não é de vocês, fica de fora (confira)', 'Ficam de fora (marque se quiser lançar)', 'Já importados antes', 'Fora do período do controle (antes de ' + ml(S.months[0]) + ' ou depois de ' + ml(S.months[S.months.length - 1]) + ')'];
+    const fora = ls.filter(x => x.st === 'fora').length, dups = ls.filter(x => x.st === 'dup').length;
+    $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar extrato da conta</h1><p class="small" style="margin:2px 0 0">${comoF('extrato')}</p>
+        <p style="margin:6px 0 0"><b>Extrato ${esc(r.banco || ext.nome)}</b>${r.titular ? ' · ' + esc(r.titular) : ''}${r.pdf ? ' · <span class="tag">PDF</span>' : ''} · de ${dm(r.ini)} a ${dm(r.fim)}/${r.fim.slice(0, 4)} · ${r.mov.length} movimentos · entradas <b class="pos">${f(ent)}</b> · saídas <b class="neg">${f(sai)}</b>${r.check === true ? ' · <span class="pos">✓ confere com o extrato</span>' : ''}</p>
+        ${r.check === false ? '<p class="aviso-l" style="margin:6px 0 0;display:block">⚠ A soma dos movimentos não bateu com os totais do extrato — algum pode ter sido lido errado. Confira a lista ou use o arquivo <b>OFX ou CSV</b> do banco.</p>' : ''}</div></div>
+      <section class="card sec"><p style="margin:0">${[['f', 'fatura(s) marcada(s) como paga(s)'], ['c', 'conta(s) marcada(s) como paga(s)'], ['r', 'entrada(s) marcada(s) como recebida(s)'], ['d', 'despesa(s) no bloco Despesas'], ['x', 'entrada(s) extra(s)'], ['e', 'devolução(ões)']].filter(([t]) => conta(t).length).map(([t, n]) => `<b>${conta(t).length}</b> ${n} <span class="mute">(${f(soma(conta(t)))})</span>`).join(' · ') || 'Nada marcado para lançar.'}${sel.some(x => x.dest === 'pd') ? ` · <b>${sel.filter(x => x.dest === 'pd').length}</b> diferença(s) de passagem que ficam com vocês (${f(sel.filter(x => x.dest === 'pd').reduce((a, x) => a + (x.dif || 0), 0))})` : ''}${ls.some(x => x.dest === 'p' && x.st === 'novo') ? ` · <b>${ls.filter(x => x.dest === 'p' && x.st === 'novo').length}</b> de passagem (ficam de fora)` : ''}${fora || dups ? `<br><span class="small mute">${fora ? fora + ' movimento(s) de meses fora do controle' : ''}${fora && dups ? ' · ' : ''}${dups ? dups + ' já importado(s) antes' : ''} — ficam de fora.</span>` : ''}</p>
+        <p class="small mute" style="margin:6px 0 0">Confira cada linha: a caixinha diz se entra, e a lista ao lado diz <b>onde</b> entra. Transferências entre as contas de vocês e o Pix no Crédito já vêm desmarcados.</p></section>
+      <section class="card sec"><ul class="fat-l ext-l">${ls.some(x => x.ord < 7) ? '' : '<li class="fat-sec">Nada novo neste extrato: tudo já foi importado antes ou é de meses fora do controle.</li>'}${ls.filter(x => x.ord < 7).map((x, i_, a_) => { const k = ls.indexOf(x); return `${i_ === 0 || a_[i_ - 1].ord !== x.ord ? `<li class="fat-sec">${SEC[x.ord]}</li>` : ''}<li class="${x.on || x.dest === 'p' ? '' : 'off'}${x.dest === 'p' || x.dest === 'pd' ? ' ext-pas' : ''}">${x.dest === 'p' && x.st !== 'dup' && x.st !== 'fora' ? '<span class="ext-p" title="Dinheiro de passagem: fica de fora" aria-label="fica de fora">↔</span>' : `<input type="checkbox" data-exk="${k}" ${x.on ? 'checked' : ''} ${x.st === 'dup' || x.st === 'fora' ? 'disabled' : ''} aria-label="Lançar ${esc(x.nome)}">`}<span class="fd">${dm(x.m.data)}</span>
+          <span class="fn"><b>${esc(x.nome)}</b><small class="mute"><span class="fd-m">${dm(x.m.data)} · </span>${esc(tipoBonito(x.m.tipo, x.m.valor) || x.m.desc.slice(0, 40))}</small>${x.nota ? `<small class="${/^confira|^O que é|já estava|previa/.test(x.nota) ? 'neg' : /^parece dinheiro de passagem/.test(x.nota) ? 'pas' : /^parece/.test(x.nota) ? 'neg' : 'mute'}">${esc(x.nota)}</small>` : ''}</span>
+          ${x.st === 'dup' || x.st === 'fora' ? '<span></span>' : `<select data-exd="${k}" aria-label="Onde entra">${opcoesDestino(x)}</select>`}
+          <b class="fv ${x.m.valor > 0 ? 'pos' : ''}">${x.m.valor > 0 ? '+' : '−'}${f(Math.abs(x.m.valor))}</b></li>`; }).join('')}</ul>
+        ${ls.some(x => x.ord >= 7) ? `<details class="ext-fora"><summary class="small">${ls.filter(x => x.ord >= 7).length} movimento(s) que ficam de fora: ${[fora ? fora + ' de meses fora do controle' : '', dups ? dups + ' já importado(s) antes' : ''].filter(Boolean).join(' · ')} (toque para ver)</summary><ul class="fat-l ext-l">${ls.filter(x => x.ord >= 7).map((x, i_, a_) => { const k = ls.indexOf(x); return `${i_ === 0 || a_[i_ - 1].ord !== x.ord ? `<li class="fat-sec">${SEC[x.ord]}</li>` : ''}<li class="${x.on || x.dest === 'p' ? '' : 'off'}${x.dest === 'p' || x.dest === 'pd' ? ' ext-pas' : ''}">${x.dest === 'p' && x.st !== 'dup' && x.st !== 'fora' ? '<span class="ext-p" title="Dinheiro de passagem: fica de fora" aria-label="fica de fora">↔</span>' : `<input type="checkbox" data-exk="${k}" ${x.on ? 'checked' : ''} ${x.st === 'dup' || x.st === 'fora' ? 'disabled' : ''} aria-label="Lançar ${esc(x.nome)}">`}<span class="fd">${dm(x.m.data)}</span>
+          <span class="fn"><b>${esc(x.nome)}</b><small class="mute"><span class="fd-m">${dm(x.m.data)} · </span>${esc(tipoBonito(x.m.tipo, x.m.valor) || x.m.desc.slice(0, 40))}</small>${x.nota ? `<small class="${/^confira|^O que é|já estava|previa/.test(x.nota) ? 'neg' : /^parece dinheiro de passagem/.test(x.nota) ? 'pas' : /^parece/.test(x.nota) ? 'neg' : 'mute'}">${esc(x.nota)}</small>` : ''}</span>
+          ${x.st === 'dup' || x.st === 'fora' ? '<span></span>' : `<select data-exd="${k}" aria-label="Onde entra">${opcoesDestino(x)}</select>`}
+          <b class="fv ${x.m.valor > 0 ? 'pos' : ''}">${x.m.valor > 0 ? '+' : '−'}${f(Math.abs(x.m.valor))}</b></li>`; }).join('')}</ul></details>` : ''}
+        <div class="row" style="margin-top:14px">${(() => { const np = ls.filter(x => x.dest === 'p' && x.st === 'novo').length; return `<button class="pri big" id="ex-ok" ${sel.length || np ? '' : 'disabled'}>${sel.length ? `Lançar ${sel.length} movimento(s)` : np ? `Confirmar (${np} de passagem, ficam de fora)` : 'Nada para lançar'}</button>`; })()}<button id="ex-cancel">Cancelar</button></div></section>`;
+    const re = () => { const y = scrollY; render(); scrollTo(0, y); };
+    $$('[data-exk]').forEach(c => c.onchange = () => { ls[+c.dataset.exk].on = c.checked; re(); });
+    $$('[data-exd]').forEach(c => c.onchange = () => { const x = ls[+c.dataset.exd]; x.dest = c.value; x.on = true; x.mao = true; if (['f', 'c', 'r'].includes(x.dest[0])) x.comp = x.dest.split('|')[2]; else x.comp = compDaData(x.m.data); re(); });
+    $('#ex-cancel').onclick = () => { ext = null; render(); };
+    $('#ex-ok').onclick = aplicarExtrato;
+  }
+  function aplicarExtrato() {
+    const ls = ext.linhas, sel = ls.filter(x => x.on && x.dest !== 'p' && S.months.includes(x.comp));
+    if (!sel.length && !ls.some(x => x.dest === 'p' && x.st === 'novo')) return;
+    const ehFam = familia();
+    commit(s => {
+      const achaL = id => { for (const g of s.groups) for (const l of g.lines) if (l.id === id) return [g, l]; return [null, null]; };
+      const pg = (ym, lid, v, d, key, fim) => { const k = ym + '|' + lid, rr = s.real[k] || (s.real[k] = { pg: [], fim: false }); rr.pg.push({ v, d, imp: key }); if (fim) rr.fim = true; };
+      s.memoExt = s.memoExt || {}; s.memoCat = s.memoCat || {};
+      ls.forEach(x => { if ((!x.on || x.dest === 'p') && x.st === 'novo') s.importados.push('ign:' + x.key); });   // o que ficou de fora não volta a aparecer como novo
+      // a escolha fica lembrada por pessoa (entradas sempre; saídas só quando vocês escolheram à mão)
+      ls.forEach(x => { if (x.st !== 'novo' || ehFam(x.nome)) return; const k = chaveMemo(x.nome), t = x.dest === 'pd' ? 'p' : x.dest; if (k && ['p', 'x', 'e'].includes(t) && (x.m.valor > 0 || x.mao) && (x.on || t === 'p')) s.memoExt[k] = t; });
+      const linhaIn = (re, nome) => { const g = s.groups.find(z => z.tipo === 'in'); if (!g) return null; let l = g.lines.find(z => re.test(z.n) && !z.car); if (!l) { l = { id: uid(), n: nome, v: {}, d: null }; g.lines.push(l); } return l; };
+      sel.forEach(x => {
+        const v = CF.fixo(Math.abs(x.m.valor)), d = x.m.data, [t, a, ym] = x.dest.split('|');
+        if (t === 'c' || t === 'r') { pg(ym, a, v, d, x.key, true); if (t === 'r') { const k = chaveMemo(x.nome), [, ll] = achaL(a); if (k && ll && !/extra|eventual/i.test(ll.n) && !ehFam(x.nome)) s.memoExt[k] = a; } }
+        else if (t === 'f') { const g = s.groups.find(z => z.id === a); if (!g) return;
+          const com = g.lines.filter(l => (CF.AUTO.includes(l.car) ? CF.valor(R, l, ym) : CF.valorLinha(l, ym)) > 0.005);
+          if (!com.length) { const l = { id: uid(), n: 'Fatura paga (extrato)', v: { [ym]: v }, d: null, cat: 'outros', imp: 'ext', imps: [x.key] }; g.lines.push(l); pg(ym, l.id, v, d, x.key, true); }
+          else com.forEach(l => { const vv = CF.AUTO.includes(l.car) ? CF.valor(R, l, ym) : CF.valorLinha(l, ym); if (CF.situacao(s, l, ym, vv).estado !== 'pago') pg(ym, l.id, null, d, x.key, true); }); }
+        else if (t === 'd') {
+          let g = s.groups.find(z => z.id === 'deb');
+          if (!g) { g = { id: 'deb', n: 'Despesas (débito e Pix)', tipo: 'out', lines: [] }; const i = s.groups.findIndex(z => z.tipo === 'out' && !z.cartao); s.groups.splice(i >= 0 ? i + 1 : s.groups.length, 0, g); }
+          let l = g.lines.find(z => z.imp === 'ext' && z.cat === a); if (!l) { l = { id: uid(), n: nomeCat(a), v: {}, d: null, cat: a, imp: 'ext', imps: [] }; g.lines.push(l); }
+          l.v[x.comp] = CF.fixo((+l.v[x.comp] || 0) + v); l.imps = (l.imps || []).concat(x.key).slice(-400); pg(x.comp, l.id, v, d, x.key, false);
+          const k = chaveMemo(x.nome); if (k && !/saque/i.test(x.nome)) s.memoCat[k] = a;
+        } else if (t === 'x' || t === 'e' || t === 'pd') {
+          const l = t === 'e' ? linhaIn(/reembols|devolu/i, 'Reembolsos e devoluções') : linhaIn(/extra|eventual/i, 'Receita extra/eventual'); if (!l) return;
+          const vv = t === 'pd' ? CF.fixo(x.dif || 0) : v; if (vv < 0.005) return;
+          l.v[x.comp] = CF.fixo((+l.v[x.comp] || 0) + vv); l.imps = (l.imps || []).concat(x.key).slice(-400); pg(x.comp, l.id, vv, d, x.key, false);
+        }
+        s.importados.push(x.key);
+      });
+      if (s.importados.length > 5000) s.importados = s.importados.slice(-5000);
+    }, 'Extrato lançado: ' + sel.length + ' movimento(s)');
+    ext = null; render();
+  }
   function rImportar() {
+    if (ext) return rExtrato();
     const cs = cartoesAtivos();
     if (!imp) {
-      $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar fatura do cartão</h1><p style="margin:6px 0 0">${comoF('importar')}</p></div></div>
+      $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar fatura ou extrato</h1><p style="margin:6px 0 0">${comoF('importar')}</p></div></div>
       <section class="card sec">${cs.length ? `<label class="small">Cartão<select id="if-c">${cs.map(g => `<option value="${esc(g.id)}" ${g.id === impCartao ? 'selected' : ''}>${esc(g.n)}</option>`).join('')}</select></label>
-        <label class="arquivo" style="margin-top:14px"><input type="file" id="imp-f" accept=".ofx,.csv,.txt,.pdf,application/pdf"><span>📥 Escolher o arquivo da fatura (PDF, OFX ou CSV)</span></label>
-        <p class="small mute" style="margin-top:10px">Serve o <b>PDF da fatura</b> que chega por e-mail (se tiver senha, abra e use <b>Imprimir → Salvar como PDF</b>), ou o arquivo <b>OFX/CSV</b> baixado do app do banco. O arquivo é lido só neste aparelho, sem internet.</p>` : '<p>Nenhum cartão cadastrado ainda.</p><button class="pri" id="if-novo">+ Cadastrar cartão</button>'}</section>`;
+        <label class="arquivo" style="margin-top:14px"><input type="file" id="imp-f" accept=".ofx,.csv,.txt,.pdf,application/pdf"><span>📥 Escolher o arquivo: fatura do cartão ou extrato da conta (PDF, OFX ou CSV)</span></label>
+        <p class="small mute" style="margin-top:10px">O app reconhece sozinho se é a <b>fatura do cartão</b> (as compras entram no cartão escolhido acima) ou o <b>extrato da conta corrente</b> (marca as contas e a fatura como pagas, o salário como recebido, e o resto do débito e Pix vai para o bloco <b>Despesas</b>). Serve o PDF que o banco manda (se tiver senha, abra e use <b>Imprimir → Salvar como PDF</b>) ou o arquivo <b>OFX/CSV</b> do app do banco. O arquivo é lido só neste aparelho, sem internet.</p>` : '<p>Nenhum cartão cadastrado ainda.</p><button class="pri" id="if-novo">+ Cadastrar cartão</button>'}</section>`;
       if ($('#if-c')) $('#if-c').onchange = e => { impCartao = e.target.value; };
       if ($('#imp-f')) $('#imp-f').onchange = e => abrirFatura(e.target.files[0]);
       if ($('#if-novo')) $('#if-novo').onclick = () => dadosCartao(null);
@@ -1118,7 +1322,7 @@
     const g = S.groups.find(x => x.id === imp.gid), r = imp.r, ls = imp.linhas, sel = ls.filter(x => x.on);
     const tot = sel.reduce((a, x) => a + (x.t.tipo === 'estorno' ? -x.t.valor : x.t.valor), 0), compras = r.trans.filter(t => t.tipo === 'compra').reduce((a, t) => a + t.valor, 0), est = r.trans.filter(t => t.tipo === 'estorno').reduce((a, t) => a + t.valor, 0);
     const pag = r.trans.filter(t => t.tipo === 'pagamento'), confere = r.total !== null ? Math.abs(r.total - (compras - est)) < 0.05 : null;
-    const nAj = ls.filter(x => x.ajusta).length, antigas = g.lines.filter(l => l.imp && l.imp !== 'loja' && CF.valorLinha(l, imp.comp) > 0.005);
+    const nAj = ls.filter(x => x.ajusta).length, antigas = g.lines.filter(l => l.imp && l.imp !== 'loja' && l.imp !== 'ext' && CF.valorLinha(l, imp.comp) > 0.005);
     const prevTot = imp.previsto.reduce((a, l) => a + CF.valorLinha(l, imp.comp), 0);
     const estado = x => x.st === 'dup' ? '<small class="mute">já importado antes</small>' : x.st === 'ja' ? `<small class="mute">já está no controle: ${esc(x.alvo.n)}${x.ajusta ? ` — a contagem passa a ser ${x.t.k}/${x.t.tot}` : ''}</small>` : x.st === 'atualiza' ? `<small class="pos">atualiza "${esc(x.alvo.n)}": ${f(CF.valorLinha(x.alvo, imp.comp))} → ${f(x.t.valor)} daqui em diante</small>` : x.t.tipo === 'estorno' ? '<small class="pos">estorno (desconta)</small>' : '';
     $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar fatura do cartão</h1>
@@ -1184,7 +1388,10 @@
       s.memoCat = s.memoCat && typeof s.memoCat === 'object' ? s.memoCat : {};
       if (dias) { g.cartao.fech = dias.f; g.cartao.venc = dias.v; }
       if (imp.r.final && !g.cartao.final && !s.groups.some(y => y.cartao && y.cartao.final === imp.r.final)) g.cartao.final = imp.r.final;
-      zerar.forEach(id => { const l = g.lines.find(y => y.id === id); if (l) l.v[comp] = 0; });
+      let pagaExt = null;   // o extrato já tinha pago esta fatura (linha provisória "Fatura paga (extrato)"): sai a linha, e as compras entram já pagas
+      zerar.forEach(id => { const l = g.lines.find(y => y.id === id); if (!l) return;
+        if (l.imp === 'ext') { const rr = s.real[comp + '|' + l.id]; if (rr && rr.pg.length) pagaExt = rr.pg[0]; delete s.real[comp + '|' + l.id]; g.lines = g.lines.filter(y => y !== l); }
+        else l.v[comp] = 0; });
       sel.forEach(x => {
         const v = x.t.tipo === 'estorno' ? -x.t.valor : x.t.valor;
         const antesIds = new Set(g.lines.map(y => y.id));
@@ -1199,6 +1406,7 @@
         s.importados.push(x.key); const k = chaveMemo(x.nome); if (k) s.memoCat[k] = x.cat;
       });
       g.lines.forEach(l => { delete l._fat; });
+      if (pagaExt) g.lines.forEach(l => { const vv = CF.valorLinha(l, comp); if (vv > 0.005 && CF.situacao(s, l, comp, vv).estado !== 'pago') { const k = comp + '|' + l.id, rr = s.real[k] || (s.real[k] = { pg: [], fim: false }); rr.pg.push({ v: null, d: pagaExt.d, imp: pagaExt.imp }); rr.fim = true; } });
       if (s.importados.length > 5000) s.importados = s.importados.slice(-5000);
       const km = Object.keys(s.memoCat); if (km.length > 800) km.slice(0, km.length - 800).forEach(k => delete s.memoCat[k]);
     }, (sel.length ? 'Fatura importada: ' + sel.length + ' lançamento(s), ' + f(tot) + ' no ' + g0.n + ' (' + ml(comp) + ')' : 'Fatura conferida') + (nAj ? ' · ' + nAj + ' parcelamento(s) com a contagem acertada' : ''));
@@ -1720,6 +1928,21 @@
         <p>O selo <b>Mais barato</b> marca o menor custo total, e <b>Mais rápido</b> marca quem compra primeiro. No imóvel, informe o <b>aluguel</b> que pagam: enquanto juntam dinheiro, o aluguel também é um custo, e às vezes isso muda a resposta. <b>SAC</b>: a parcela começa mais alta e vai caindo, e o total de juros é menor. <b>Price</b>: a parcela é sempre igual. O botão <b>Criar meta com a entrada</b> cria uma meta para começar a separar o dinheiro.</p>
         <p class="small">São estimativas para comparar caminhos, não recomendação financeira. Antes de assinar, peçam ao banco a simulação com o <b>CET</b> (custo efetivo total, com seguros e taxas) e comparem pelo menos dois bancos.</p>`],
       ['importar', 'Importar fatura do cartão', `<p>Em vez de digitar compra por compra, o app lê o arquivo da fatura e lança tudo no cartão certo.</p><ol><li>No app ou site do banco, abra a fatura e baixe em <b>OFX</b> (melhor) ou <b>CSV</b>. No Nubank, o arquivo vem com o dia do vencimento no nome (ex.: Nubank_2026-12-13.ofx).</li><li>Aqui, toque em <b>📥 Importar fatura</b> (aba Cartões, no cartão) ou em <b>Importar fatura do cartão</b> (tela Este mês, ou tecla I) e escolha o arquivo.</li><li>Confira a lista: o app mostra o total e diz se <b>confere</b> com a fatura, escolhe a categoria de cada compra (dá para trocar — ele lembra da próxima vez) e reconhece as <b>parcelas</b> (ex.: "Parcela 3/10" vira um parcelamento com as próximas parcelas já nos meses seguintes).</li><li>Toque em <b>Lançar</b>.</li></ol><p><b>PDF da fatura (o que chega por e-mail):</b> pode usar direto — o app lê o PDF aqui mesmo, sem internet e sem mandar para site nenhum. Ele separa as compras, ignora as "parcelas das próximas faturas" (o app já calcula essas sozinho) e o pagamento da fatura anterior, inclui os encargos (IOF/juros) e confere com o total da fatura. Reconhece o cartão pelo final (ex.: final 1234) e usa a categoria que o banco escreve (restaurante, saúde…) como pista. Já testado com as faturas do <b>Nubank</b>, <b>Itaú</b>, <b>Bradesco/Amazon</b>, <b>C&A Pay</b> e <b>Mercado Pago</b>; outros bancos costumam funcionar, porque quase toda fatura tem data, loja e valor na mesma linha. O PDF precisa estar <b>sem senha</b>: se tiver, abra e use <b>Imprimir → Salvar como PDF</b> e importe o arquivo novo. Não use sites de conversão: eles recebem a fatura inteira.</p><p><b>Se algo não bater:</b> quando a soma das compras não confere com o total da fatura (ou o app não acha o total), aparece um aviso amarelo: confira a lista antes de lançar ou use o arquivo <b>OFX ou CSV</b> do banco, que é sempre exato. O app também avisa se a fatura for de um cartão (final) diferente do escolhido.</p><p><b>Arquivos aceitos:</b> OFX (o melhor) ou CSV — inclusive o CSV do Nubank (date, title, amount). A compra é reconhecida por <b>data + valor + loja</b>, então a mesma fatura em arquivos diferentes (o PDF, o OFX ou o CSV do banco) não duplica. Arquivos feitos por <b>sites de conversão</b> não são aceitos: podem vir incompletos (um deles perdeu um pedágio) — use o PDF original. Nomes que vêm grudados com a cidade ("PADARIA PAOSAO PAUL") são limpos sozinhos, e o vencimento é lido do nome do arquivo (ex.: 2026-12-13).</p><p><b>O que o app faz sozinho:</b> ignora o <b>pagamento da fatura anterior</b>; desconta <b>estornos</b>; deixa desmarcado o que <b>já está no controle</b> (ex.: a linha da Netflix com o mesmo valor, ou a parcela de uma compra já lançada) e o que <b>já foi importado</b> antes — dá para importar o mesmo arquivo duas vezes sem duplicar. <b>Apagou as linhas por engano?</b> É só importar o arquivo de novo: o "já importado" só vale enquanto a compra continua no controle (não precisa excluir o cartão). A fatura entra no mês de planejamento em que ela é paga (fatura que vence em dezembro entra em novembro, como as outras contas). Se o arquivo trouxer o fechamento e o vencimento, o app oferece atualizar os dias do cartão.</p><p><b>Recorrentes e parcelas valem para o futuro:</b> marque <b>↻ Cobrança todo mês</b> nas assinaturas e mensalidades (streaming e assinaturas já vêm marcados): a compra vira uma linha que aparece em <b>todos os meses</b>, inclusive nos que forem incluídos depois. Se o preço mudar, a importação seguinte atualiza <b>daquele mês em diante</b> (os meses anteriores ficam com o preço antigo). Cada <b>parcela</b> (ex.: 3/10) vira um parcelamento que preenche os meses seguintes até a última, e entra no <b>comprometido</b> do cartão (aba Cartões). As parcelas que vieram da planilha original já foram convertidas em parcelamentos; quando a fatura mostrar a contagem certa (ex.: 7/10), o app acerta sozinho.</p><p><b>Nome e ordem:</b> cada compra vira uma linha com o <b>nome da loja</b> (encurtado para caber na coluna Item; dá para corrigir na lista). Compras na mesma loja no mesmo mês somam na mesma linha, e no mês seguinte a mesma linha é reaproveitada. A <b>categoria</b> fica guardada em cada linha e alimenta o "Para onde vai o dinheiro". A lista e os cartões ficam sempre nesta ordem: <b>1º parceladas, 2º cobranças de todo mês, 3º à vista</b>. <b>Previsto:</b> se o cartão tinha um valor só estimado naquele mês, marque "Zerar o que estava só previsto" para o valor real tomar o lugar (sem contar duas vezes). Fatura importada antes no formato antigo (linhas por categoria)? Ao abrir o mesmo arquivo, use <b>Refazer com o nome de cada loja</b>.</p>`],
+      ['extrato', 'Importar o extrato da conta corrente', `<p>O extrato mostra o que saiu e entrou na conta (Pix, boletos, débito, salário). Em vez de marcar tudo à mão, importe o extrato do mês: o app faz o trabalho e vocês só conferem.</p>
+<ol><li>Baixe o extrato no app do banco: <b>PDF</b> (Nubank, Itaú…) ou <b>OFX/CSV</b>. O PDF precisa estar sem senha.</li><li>Na tela <b>Este mês</b>, toque em <b>📥 Importar fatura ou extrato</b> e escolha o arquivo. O app percebe sozinho que é um extrato.</li><li>Confira a lista e toque em <b>Lançar</b>.</li></ol>
+<p><b>O que o app faz com cada movimento:</b></p><ul>
+<li><b>Contas do mês</b> (luz, condomínio, internet, parcela do carro…): reconhece pelo valor, pela data e pelo nome (a Enel é a conta de Luz, a Sabesp é a Água…) e marca como <b>paga</b> com o valor de verdade.</li>
+<li><b>Fatura do cartão</b>: o pagamento da fatura marca a fatura toda do cartão como paga.</li>
+<li><b>Salário e entradas previstas</b>: marca como <b>recebido</b>. Quando vocês escolhem à mão de onde veio uma entrada (ex.: o TED da empresa é o salário), o app aprende para os próximos meses.</li>
+<li><b>Débito e Pix do dia a dia</b> (farmácia, mercado, Pix para pessoas, saque): vão para o bloco <b>Despesas (débito e Pix)</b>, uma linha por categoria, já como pagos. A categoria pode ser trocada na lista, e o app aprende.</li>
+<li><b>Ficam de fora</b> (desmarcados): transferências entre as contas de vocês, o Pix no Crédito (já vai para a fatura do cartão), rendimento e depósito do próprio dinheiro vivo. Se algum for renda de verdade, marque a caixinha e escolha "Entrada extra".</li></ul>
+<p><b>Dinheiro que entra de outras pessoas — a pergunta é uma só: esse dinheiro mudou o que é de vocês?</b></p><ul>
+<li><b>Sim, é renda</b> (bico, venda, um trabalho de babá) → <b>Entrada extra</b>.</li>
+<li><b>Alguém devolveu algo que vocês pagaram</b> (comprou para a pessoa no cartão e ela pagou de volta) → <b>Devolução / reembolso</b>: entra na linha "Reembolsos e devoluções", separada da renda.</li>
+<li><b>Não, só passou pela conta</b> (pagou o imposto do pai e ele devolveu; recebeu o aluguel da casa do pai e sacou para entregar) → <b>↔ Dinheiro de passagem</b>: fica de fora, e <b>o que saiu também</b> fica de fora. O app procura esses pares sozinho: um valor que entra e outro parecido que sai em poucos dias, ou saques logo depois. Se voltou um pouco a mais (o pai devolveu R$ 261 de um imposto de R$ 260,07), escolha <b>"Passagem, mas a diferença fica com vocês"</b>: só a diferença entra. Se parte foi entregue em dinheiro vivo (entrou R$ 2.200, sacou R$ 2.000 e completou R$ 200 da carteira), deixe tudo como passagem.</li></ul>
+<p>Pix recebido de alguém que o app não conhece vem <b>desmarcado</b>, perguntando "O que é?". Depois que vocês escolhem uma vez, o app <b>lembra por pessoa</b> nos próximos extratos.</p>
+<p><b>Qual mês?</b> O mesmo virar de mês do app (dia 20): um gasto de 25/11 conta para novembro; um de 10/11 conta para outubro. Movimentos de meses fora do controle (já arquivados) ficam de fora.</p>
+<p><b>Sem duplicar:</b> importar o mesmo extrato de novo (ou o PDF e depois o OFX) não lança nada repetido. Se algo já tinha sido lançado à mão (mesmo valor, data parecida), vem desmarcado com o aviso "parece já lançado à mão". Para desfazer um lançamento, desmarque o pagamento na conta (ele volta para em aberto) e importe de novo.</p>`],
       ['ir', 'Imposto de Renda', `<p>Na <b>Visão geral</b>, no final, fica o quadro do Imposto de Renda. Ele mostra a renda tributável de cada um pela planilha e se fica até R$ 5 mil por mês (sem imposto desde 2026), entre R$ 5 mil e R$ 7.350 (imposto reduzido) ou acima. Lembra quando costuma ser o prazo e traz uma lista de documentos para ir guardando durante o ano; marque cada um quando tiver em mãos.</p><p>Quem precisa declarar é definido pela Receita todo ano (renda, bens, investimentos…). O app ajuda a conferir, mas a palavra final é do programa da Receita ou de um contador.</p>`],
       ['backup', 'Configurações', `<p>A engrenagem ⚙️ abre o menu de <b>Configurações</b>: uma linha por assunto (nomes da família, blocos e cartões, cores, categorias, celular e computador, pasta, ícone, PIN, backup, cópias, manual e começar do zero). Toque numa linha para abrir; <b>‹ Configurações</b> volta ao menu.</p><p><b>Tudo salva sozinho</b> neste aparelho. O app também guarda <b>cópias automáticas</b> (as últimas 30): ao abrir, antes de atualizar, antes de arquivar um mês e antes de restaurar. Em <b>Cópias automáticas</b>, "Voltar para esta" desfaz tudo até aquele momento. O <b>backup (.json)</b> é o arquivo para guardar fora do aparelho ou restaurar depois; a <b>planilha (.xlsx)</b> e o <b>.csv</b> saem sem senha, guarde com cuidado.</p><p><b>Blocos e cartões:</b> em ⚙️ → <b>Blocos e cartões</b>, o lápis ✏️ de cada bloco muda o nome ou exclui; nos cartões, abre os <b>Dados do cartão</b> (dias, limite, dono), que também ficam na aba <b>Cartões</b>. Ao excluir um bloco com contas, dá para mover as contas para outro bloco. Receitas, Custos fixos, Dívidas e o carro não se excluem, só mudam de nome. <b>Nomes da família:</b> trocar um nome troca também nos cartões e nas linhas.</p><p><b>⇄ Envio direto para o Google Drive (computador):</b> instale o <b>Google Drive para computador</b> (grátis). Ele cria uma unidade no computador (normalmente <b>G:</b>). Em <b>⇄ Celular e computador → Enviar</b> → <b>⚙️ Deixar o envio direto</b>, escolha a pasta <b>G:\\Meu Drive\\envio</b>. Daí em diante, <b>Enviar agora</b> grava o arquivo lá e o Drive sobe sozinho, sem baixar e subir. Para receber no computador, o botão <b>📥 Receber o mais novo da pasta envio</b> pega o último arquivo que veio do celular. Dá também para colar o <b>link da sua pasta envio</b> do site do Drive: o botão <b>Abrir o Google Drive</b> passa a abrir direto nela.</p><p><b>📁 Pasta do controle</b> (no computador): escolha uma vez uma pasta só para o controle (ex.: Documentos → Controle Financeiro, ou uma pasta dentro do <b>Google Drive para computador</b>, que aparece sozinha no Drive do celular). Backups, envios e a cópia antes de apagar vão sempre para ela, em vez de Downloads. Fica na tela de boas-vindas e em ⚙️ Configurações.</p><p><b>⇄ Celular e computador.</b> Cada aparelho guarda os seus dados. Um botão só, no menu (no computador, no topo, com o desenho de um computador e um celular; no celular, no menu ☰), abre duas opções: <b>📤 Enviar deste aparelho</b> e <b>📥 Receber neste aparelho</b>. O caminho é o <b>Google Drive</b> da sua conta Google (o WhatsApp do celular guarda os arquivos numa pasta escondida, por isso não serve). <b>Enviar do computador:</b> salve o arquivo (vai para a pasta do controle) e arraste-o para o Google Drive (botão "Abrir o Google Drive"); se a pasta do controle está dentro do <b>Google Drive para computador</b>, isso é automático. <b>Enviar do celular:</b> "Salvar no Google Drive" → Drive → Salvar. <b>Receber no celular:</b> 📥 Receber → no seletor, <b>☰ → Drive</b> → o arquivo mais novo (sem o app Google Drive, o app mostra o link para instalar). <b>Receber no computador:</b> baixe o arquivo do Google Drive e escolha-o em 📥 Receber. O arquivo é <b>.txt</b> e o app carrega sozinho (não precisa copiar nada). Antes de trocar, o app mostra as datas, <b>avisa em vermelho</b> se o aparelho tem alterações mais novas e guarda uma cópia automática; com PIN, o arquivo vai trancado. Regra do bastão: <b>quem recebe fica igual a quem mandou</b>. Num aparelho novo, o <b>Receber</b> já está na tela de boas-vindas, sem preencher nada.</p><p>O botão <b>⚙️</b> no topo (antes chamado "Backup") abre uma <b>gaveta pela direita</b> (feche no <b>✕</b>, com Esc ou, no celular, com o voltar) e reúne: <b>📌 Ícone na área de trabalho</b> (com o passo a passo do Edge), <b>PIN ou senha</b>, <b>backup</b> (baixar e restaurar), cópias automáticas e <b>Começar do zero</b>.</p><p><b>Começar do zero</b> pede para escrever APAGAR e apaga tudo deste navegador. Se o app estiver aberto em <b>outra janela</b> (a do ícone e uma aba, por exemplo), ela também recomeça sozinha e <b>não grava os dados antigos de volta</b>. O ícone da área de trabalho continua: ele é só a porta, não guarda dados.</p><p><b>O mais importante: o arquivo meus-dados.json.</b> Ele deve ficar na pasta do app (Documentos → ControleFinanceiro), e não em Downloads. O aviso "Seus dados estão só no navegador" tem o botão <b>Proteger agora</b>, que mostra o passo a passo.</p><p><button class="pri" onclick="CF.guiaArquivo()">Abrir o passo a passo do arquivo</button></p><ul><li>Tudo salva sozinho. O app guarda as <b>30 últimas cópias automáticas</b> (Backup → Cópias automáticas → Voltar para esta).</li><li><b>Guardar os dados num arquivo</b>: cria o meus-dados.json. Se ficar numa pasta do OneDrive, também fica na nuvem.</li>
         <li><b>Começar do zero (apagar tudo)</b>: apaga todos os dados, o histórico, as cópias automáticas e o PIN deste aparelho, e abre o app como na primeira vez. Pede confirmação (escrever APAGAR) e oferece baixar um backup antes.</li><li><b>Baixar backup (.json)</b>: uma cópia para guardar em outro lugar. <b>Baixar planilha do Excel (.xlsx)</b>: tudo em abas.</li><li>Use o app em <b>uma janela só</b>. Se abrir duas, a segunda fica só para leitura.</li><li><b>Começar do zero</b> (Backup): monta um controle novo pelo assistente. O atual vira uma cópia automática.</li></ul>`],
@@ -1912,7 +2135,7 @@
     S.metas.forEach(m => itens.push({ t: m.n, s: 'Meta · ' + f(m.alvo), ir: () => { location.hash = 'metas'; } }));
     S.pend.forEach(p => itens.push({ t: p.t, s: 'Pendência', ir: () => { location.hash = 'painel'; } }));
     S.groups.filter(g => g.cartao).forEach(g => itens.push({ t: g.n, s: 'Cartão', ir: () => { location.hash = 'cartoes'; } }));
-    [['Importar fatura do cartão', 'importar'], ['Relatório do mês (PDF)', 'relatorio'], ['Este mês', 'mes'], ['Visão geral', 'painel'], ['Meses', 'meses'], ['Cartões', 'cartoes'], ['Quitação', 'quitacao'], ['Dívidas', 'dividas'], ['Metas', 'metas'], ['Simulador E se', 'simulador']].forEach(([t, h]) => itens.push({ t, s: 'Tela', ir: () => { location.hash = h; } }));
+    [['Importar fatura ou extrato', 'importar'], ['Relatório do mês (PDF)', 'relatorio'], ['Este mês', 'mes'], ['Visão geral', 'painel'], ['Meses', 'meses'], ['Cartões', 'cartoes'], ['Quitação', 'quitacao'], ['Dívidas', 'dividas'], ['Metas', 'metas'], ['Simulador E se', 'simulador']].forEach(([t, h]) => itens.push({ t, s: 'Tela', ir: () => { location.hash = h; } }));
     const norm = x => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     modal('Buscar', `<input type="text" id="bs-q" placeholder="Digite: drogaria, itaú, cartão, metas…" aria-label="Buscar" autocomplete="off"><ul class="list busca" id="bs-r" role="listbox"></ul>
       <p class="small mute">Atalhos: <b>Ctrl+K</b> buscar · <b>N</b> lançar gasto · <b>C</b> compra no cartão · <b>I</b> importar extrato · <b>←/→</b> mês anterior/próximo · <b>1 a 8</b> trocar de tela · <b>Ctrl+Z / Ctrl+Y</b> desfazer/refazer · <b>?</b> manual</p>`, [{ t: 'Fechar' }], (o, fechar) => {

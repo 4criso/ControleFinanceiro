@@ -40,6 +40,18 @@ IMPORTAR A FATURA DO CARTÃO
 - Se aparecer o aviso de que a soma não bateu com o total, confira a lista
   ou use o arquivo OFX/CSV do banco (sempre exato).
 
+IMPORTAR O EXTRATO DA CONTA CORRENTE
+- Mesmo botão (Este mês > "Importar fatura ou extrato"): o app percebe
+  sozinho que é extrato. Serve o PDF do banco ou o OFX/CSV.
+- Marca como pagas as contas e a fatura do cartão, o salário como recebido,
+  e o débito/Pix do dia a dia vai para o bloco "Despesas (débito e Pix)".
+- Transferências entre as contas de vocês e o Pix no Crédito ficam de fora.
+- Dinheiro de outras pessoas: renda (bico) = Entrada extra; alguém devolveu
+  algo que vocês pagaram = Devolução; só passou pela conta (ex.: aluguel do
+  pai, sacado para entregar) = Dinheiro de passagem (o que saiu também fica
+  de fora). O app acha esses pares sozinho e lembra a escolha por pessoa.
+- Confira a lista antes de tocar em Lançar. Importar de novo não duplica.
+
 O QUE O APP BUSCA NA INTERNET
 - Só as cotações do letreiro (dólar, euro, bolsas, Selic, CDI, inflação,
   bitcoin, petróleo), em fontes públicas. Nenhum dado seu é enviado.
