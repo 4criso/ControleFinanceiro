@@ -43,7 +43,7 @@
   /* ---------- estado ---------- */
   function commit(fn, msg) {
     if (D.soLeitura()) { toast('Esta janela está só para leitura (o app está aberto em outra janela).'); render(); return; }
-    D.antesDeMudar(S); fn(S);
+    D.antesDeMudar(S); fn(S); S.groups.forEach(g => { if (g.cartao) CF.ordenarCartao(g, S.months); });   // cartões sempre em ordem: parceladas, recorrentes, à vista
     if (msg && !/^(Pago|Recebido|Lançado|Linha criada|Alteração|Refeito|Pendência)/.test(msg)) { S.diario.push({ em: Date.now(), t: msg }); if (S.diario.length > 300) S.diario.shift(); }
     salvar(); render(); if (msg) toast(msg);
   }
@@ -289,7 +289,7 @@
    <h1 style="margin-top:12px">${abertos.length ? 'Falta pagar <span class="neg">' + f(falta) + '</span>' : it.out.length ? 'Tudo pago neste mês <span class="pos">✓</span>' : 'Nenhuma conta neste mês'}</h1>
    <p style="margin:6px 0 0">${abertos.length ? abertos.length + ' conta(s) em aberto · ' : ''}já pago: <b class="num">${f(jaPago)}</b>${entPrev ? ' · entradas recebidas: <b class="num">' + f(entRec) + '</b> de ' + f(entPrev) : ''}</p>
    <div class="bar big" style="margin-top:12px" role="progressbar" aria-label="Quanto já foi pago" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
-   <div class="col"><button class="pri" id="em-gasto">+ Lançar gasto não previsto</button><button id="em-compra">+ Compra no cartão</button><button id="em-ent">+ Lançar entrada</button><a class="btn" href="#importar">Importar extrato do banco</a>${sel === A ? '<button id="em-conf">🏦 Conferir com o banco</button>' : ''}</div></div>
+   <div class="col"><button class="pri" id="em-gasto">+ Lançar gasto não previsto</button><button id="em-compra">+ Compra no cartão</button><button id="em-ent">+ Lançar entrada</button><a class="btn" href="#importar">📥 Importar fatura do cartão</a>${sel === A ? '<button id="em-conf">🏦 Conferir com o banco</button>' : ''}</div></div>
   ${sel === A ? linhaConferencia() : ''}
   <details class="card sec" id="em-cal" ${verCal ? 'open' : ''}><summary><h2 style="display:inline">Calendário de ${esc(nomeMes(pay))}</h2> <span class="mute small">vencimentos dia a dia</span></summary>${calendarioHTML(sel)}<div class="row" style="margin-top:10px"><button id="em-ics">Lembretes no Outlook / celular (.ics)</button><span class="small mute">Avisa às 9h do dia anterior a cada vencimento em aberto.</span></div></details>
   ${quadroAvisos([...alertaAnuais(sel), ...alertaPlano(sel), ...alertasMes(sel, it)])}
@@ -624,13 +624,19 @@
     const cArq = (l, ym) => { const v = l.car ? null : CF.valorLinha(l, ym); return `<td class="arq">${v ? NUM.format(v) : '—'}</td>`; };
     const a2 = ym => S.arquivo.find(a => a.ym === ym) || {};
     let rows = ''; const fech = gruposFechados();
+    /* linhas que saíram da tabela (arquivar/excluir) e ficaram no histórico: voltam a aparecer nas colunas dos meses arquivados */
+    const histDe = gid => { const mapa = new Map(); if (!ARQ.length) return []; S.arquivo.filter(a => ARQ.includes(a.ym)).forEach(a => (a.linhas || []).forEach(x => { const gg = S.groups.find(y => y.id === x.gid) || S.groups.find(y => y.n === x.g); const dono = gg ? gg.id : '__fora'; if (dono !== gid) return; const k = (gid === '__fora' ? x.g + ' · ' : '') + x.n; const r = mapa.get(k) || { n: k, cat: x.cat, v: {} }; r.v[a.ym] = CF.fixo((r.v[a.ym] || 0) + x.v); mapa.set(k, r); })); return [...mapa.values()]; };
+    const linhaHist = (h, cls) => `<tr class="${cls} hist"><th scope="row"><div class="lcell"><span class="ln mute" title="Saiu da tabela; guardada no histórico">${esc(h.n)} <small>(histórico)</small></span></div></th>${ARQ.map(ym => `<td class="arq">${h.v[ym] ? NUM.format(h.v[ym]) : '—'}</td>`).join('')}${M.map(() => '<td class="hist-vazio"></td>').join('')}</tr>`;
+    const totArq = (g, ym) => CF.fixo(g.lines.reduce((a, l) => a + (l.car ? 0 : CF.valorLinha(l, ym)), 0) + histDe(g.id).reduce((a, h) => a + (h.v[ym] || 0), 0));
     S.groups.forEach(g => {
       const fc = fech.includes(g.id), nl = g.lines.length;
-      rows += `<tr class="gh g-${esc(g.id)}${fc ? ' fech' : ''}"><th scope="row"><div class="ghc"><button class="gtg" data-gtg="${esc(g.id)}" aria-expanded="${!fc}" title="${esc(g.n)} · ${nl} ${nl === 1 ? 'linha' : 'linhas'} · clique para ${fc ? 'mostrar' : 'esconder'}"><i class="chev" aria-hidden="true"></i><span class="gn">${esc(g.n)}</span></button><button class="addb add2" data-add="${esc(g.id)}" title="Adicionar em ${esc(g.n)}" aria-label="Adicionar em ${esc(g.n)}"><span aria-hidden="true">+</span></button></div></th>${ARQ.map(() => '<td class="arq"></td>').join('')}${M.map(ym => `<td class="${ym === A ? 'cur' : ''}${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? ' zero' : ''}" data-t="g|${esc(g.id)}|${ym}"${g.cartao ? ` data-gpg="${esc(g.id)}|${ym}"` : ''}>${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? '—' : f(R.g[g.id + '|' + ym])}</td>`).join('')}</tr>`;
+      rows += `<tr class="gh g-${esc(g.id)}${fc ? ' fech' : ''}"><th scope="row"><div class="ghc"><button class="gtg" data-gtg="${esc(g.id)}" aria-expanded="${!fc}" title="${esc(g.n)} · ${nl} ${nl === 1 ? 'linha' : 'linhas'} · clique para ${fc ? 'mostrar' : 'esconder'}"><i class="chev" aria-hidden="true"></i><span class="gn">${esc(g.n)}</span></button><button class="addb add2" data-add="${esc(g.id)}" data-dica="+ Adicionar em ${esc(g.n)}" aria-label="Adicionar em ${esc(g.n)}"><span aria-hidden="true">+</span></button></div></th>${ARQ.map(ym => `<td class="arq">${totArq(g, ym) ? f(totArq(g, ym)) : '—'}</td>`).join('')}${M.map(ym => `<td class="${ym === A ? 'cur' : ''}${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? ' zero' : ''}" data-t="g|${esc(g.id)}|${ym}"${g.cartao ? ` data-gpg="${esc(g.id)}|${ym}"` : ''}>${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? '—' : f(R.g[g.id + '|' + ym])}</td>`).join('')}</tr>`;
       if (fc) return;
       if (!g.lines.length) rows += `<tr class="g-${esc(g.id)} vazia"><th scope="row" colspan="1"><span class="mute small">${g.cartao ? 'Nenhuma compra neste cartão ainda. Use <b>+ Adicionar</b>: compra (à vista ou parcelada) ou conta fixa (assinatura, celular).' : 'Nada aqui ainda.'}</span></th>${ARQ.map(() => '<td class="arq"></td>').join('')}${M.map(() => '<td></td>').join('')}</tr>`;
       g.lines.forEach(l => { rows += `<tr class="g-${esc(g.id)}"><th scope="row"><div class="lcell">${l.car ? `<span class="ico-auto" title="Calculado sozinho">${ICON.auto}</span>` : `<button class="lixo" data-del="${esc(l.id)}" title="Excluir linha" aria-label="Excluir ${esc(l.n)}">${ICON.lixo}</button>`}<span class="mvl"><button data-up="${esc(l.id)}" title="Subir" aria-label="Subir ${esc(l.n)}">▲</button><button data-dn="${esc(l.id)}" title="Descer" aria-label="Descer ${esc(l.n)}">▼</button></span><button class="ln" data-ed="${esc(l.id)}" title="${esc(l.n)}: clique para editar, repetir valores ou encerrar">${esc(l.n)}${l.d ? ' <small>· dia ' + l.d + '</small>' : ''}${l.pc ? ' <small>· ' + l.pc.n + 'x</small>' : ''}${l.rec ? ' <small>· ↻ ' + (l.rec.cada === 1 ? 'todo mês' : 'a cada ' + l.rec.cada + ' meses') + '</small>' : ''}${isAuto(l) ? ' <small>· automático</small>' : ''}</button></div></th>${ARQ.map(ym => cArq(l, ym)).join('')}${M.map(ym => cell(l, ym)).join('')}</tr>`; });
+      histDe(g.id).forEach(h => { rows += linhaHist(h, 'g-' + esc(g.id)); });
     });
+    { const fora = histDe('__fora'); if (fora.length) { rows += `<tr class="gh hist"><th scope="row"><div class="ghc"><span class="gn">Blocos já excluídos</span></div></th>${ARQ.map(ym => { const t = CF.fixo(fora.reduce((a, h) => a + (h.v[ym] || 0), 0)); return `<td class="arq">${t ? f(t) : '—'}</td>`; }).join('')}${M.map(() => '<td></td>').join('')}</tr>`; fora.forEach(h => { rows += linhaHist(h, ''); }); } }
     // o que é adiantamento de dívida (dinheiro extra), separado das contas normais do mês
     const adiMes = ym => (R.car[ym] ? R.car[ym].amo : 0) + (R.cons[ym] ? R.cons[ym].amo : 0) + (R.neg[ym] ? R.neg[ym].tot : 0);
     const contasMes = ym => R.sai[ym] - adiMes(ym);
@@ -797,27 +803,44 @@
     });
   }
   /* Arquivar o 1º mês: sai da tabela, mas os valores ficam guardados; nada vira "Quitada" sem confirmação */
+  /* histórico: o que sai da tabela (arquivar, excluir linha/bloco/cartão) fica registrado nos meses já arquivados */
+  function guardarNoHistorico(s, g, l, so) {
+    (s.arquivo || []).forEach(a => { if (s.months.includes(a.ym) || (so && a.ym !== so)) return; const v = CF.valorLinha(l, a.ym); if (Math.abs(v) > 0.005 || (so && l.v && Object.prototype.hasOwnProperty.call(l.v, so))) (a.linhas = a.linhas || []).push({ gid: g.id, g: g.n, n: l.n, cat: l.cat || '', v: CF.fixo(v), imps: l.imps }); });
+  }
+  /* sai da tabela ao arquivar: teve valor só no mês arquivado e em nenhum mês seguinte, e é compra à vista, parcela que terminou, linha de cartão ou conta "só uma vez" */
+  function linhaSaiAoArquivar(g, l, m0, resto) {
+    if (l.car || l.rec || l.va || l.pagaVa) return false;
+    const tinha = Math.abs(CF.valorLinha(l, m0)) > 0.005 || (!!l.v && Object.prototype.hasOwnProperty.call(l.v, m0));   // inclui estorno (negativo) e valor zerado na importação
+    if (!tinha) return false;
+    if (resto.some(m => Math.abs(CF.valorLinha(l, m)) > 0.005)) return false;
+    return !!(l.imp || l.pc || g.cartao || l.naoRepetir);
+  }
   function arquivarMes() {
     const M = S.months, m0 = M[0]; if (M.length < 2) return toast('Mantenha pelo menos 2 meses na tabela.');
-    const pagas = R.neg[m0].pagas;
+    const pagas = R.neg[m0].pagas, resto = M.slice(1), listaSair = S.groups.flatMap(g => g.lines.filter(l => linhaSaiAoArquivar(g, l, m0, resto)).map(l => l.n)), aSair = listaSair.length;
     modal('Arquivar ' + ml(m0) + '?', `<p>O mês sai da tabela, mas os valores ficam guardados (dá para ver em "Mostrar meses arquivados"). Confira os números reais de hoje:</p>
      <div class="form"><label>Dinheiro em conta ao fim de ${ml(m0)} (R$)<input type="text" class="in" id="ar-din" inputmode="decimal" value="${NUM.format(R.acum[m0])}"></label>
      <label>Saldo do carro, segundo o banco (R$)<input type="text" class="in" id="ar-car" inputmode="decimal" value="${NUM.format(R.car[m0].B)}"></label>
      <label>Saldo do consignado (R$)<input type="text" class="in" id="ar-con" inputmode="decimal" value="${NUM.format(R.cons[m0].B)}"></label></div>
      <p class="small mute">Os valores sugeridos são os previstos pelo plano; troque pelos reais se forem diferentes.</p>
+     ${aSair ? `<p class="small">🧹 <b>${aSair} linha(s)</b> de compras à vista e parcelas que terminaram em ${ml(m0)} saem da tabela (ficam guardadas no histórico do mês): ${esc(listaSair.slice(0, 8).join(', '))}${aSair > 8 ? '…' : ''}.</p>` : ''}
      ${pagas.length ? '<h4>Estes acordos estavam previstos para ' + ml(m0) + '. Quais foram pagos de verdade?</h4>' + pagas.map(d => `<label class="chk"><input type="checkbox" data-arpg="${esc(d.id)}"><span>${esc(d.n)} — ${f(d.oferta)}</span></label>`).join('') : ''}`,
       [{ t: 'Cancelar' }, {
         t: 'Arquivar', c: 'pri', fn: o => {
           const din = CF.lerNumero(o.querySelector('#ar-din').value), car = CF.lerNumero(o.querySelector('#ar-car').value), con = CF.lerNumero(o.querySelector('#ar-con').value);
           if (!din.ok || !car.ok || !con.ok) { toast('Confira os números digitados.'); return false; }
           const pagos = [...o.querySelectorAll('[data-arpg]')].filter(x => x.checked).map(x => x.dataset.arpg);
-          D.copia(S, 'antes de arquivar ' + ml(m0));
+          D.copia(S, 'antes de arquivar ' + ml(m0)); let limpas = 0;
           commit(s => {
             s.arquivo.push({ ym: m0, ent: R.ent[m0], sai: R.sai[m0], saldo: R.saldo[m0], acum: din.valor, carB: car.valor, consB: con.valor, em: Date.now() });
             s.saldoInicial = din.valor; s.car.saldoBase = car.valor; s.car.saldoBanco = null; s.cons.saldo = con.valor;
             pagos.forEach(id => { const x = s.dividas.find(y => y.id === id); if (x) { x.st = 'quitada'; x.obs = (x.obs ? x.obs + ' · ' : '') + 'paga em ' + ml(m0); } });
             s.months.shift();
-          }, ml(m0) + ' arquivado');
+            /* limpeza: compra à vista e parcela que terminou ficam só no histórico do mês arquivado (a tabela não cresce sem fim) */
+            const saem = [];
+            s.groups.forEach(g => { g.lines = g.lines.filter(l => { if (!linhaSaiAoArquivar(g, l, m0, s.months)) return true; saem.push(l.n); guardarNoHistorico(s, g, l, m0); return false; }); });
+            limpas = saem.length;
+          }, ml(m0) + ' arquivado' + (aSair ? ' · ' + aSair + ' linha(s) de compras à vista e parcelas encerradas saíram da tabela (ficam no histórico)' : ''));
         }
       }]);
   }
@@ -849,7 +872,7 @@
   function excluirLinha(id) {
     const [, l] = linha(id); if (!l) return; const par = parVA(id), ids = [id, ...par.map(x => x.id)];
     const txt = par.length ? `A linha e todos os valores dela saem do planejamento.</p><p class="av"><b>Junto sai também:</b> ${par.map(x => '<b>' + esc(x.n) + '</b>').join(', ')}. ${l.va ? 'Sem o VA/VR em Receitas, a despesa paga com o vale não tem de onde sair.' : 'Sem nenhuma conta paga com o vale, o VA/VR em Receitas não teria onde ser usado.'} Uma depende da outra.` : 'A linha e todos os valores dela saem do planejamento.';
-    confirma('Excluir "' + l.n + '"' + (par.length ? ' e ' + (par.length > 1 ? 'as linhas ligadas' : '"' + par[0].n + '"') : '') + '?', txt, 'Excluir', () => commit(s => { for (const g of s.groups) g.lines = g.lines.filter(x => !ids.includes(x.id)); }, par.length ? 'Excluídas: ' + [l, ...par].map(x => x.n).join(' e ') : 'Linha excluída'));
+    confirma('Excluir "' + l.n + '"' + (par.length ? ' e ' + (par.length > 1 ? 'as linhas ligadas' : '"' + par[0].n + '"') : '') + '?', txt, 'Excluir', () => commit(s => { for (const g of s.groups) { g.lines.filter(x => ids.includes(x.id)).forEach(x => guardarNoHistorico(s, g, x)); g.lines = g.lines.filter(x => !ids.includes(x.id)); } }, par.length ? 'Excluídas: ' + [l, ...par].map(x => x.n).join(' e ') : 'Linha excluída'));
   }
   /* VA/VR na receita → cria a despesa "Mercado (VA/VR)" (paga com o vale), com o mesmo valor, se ainda não houver nenhuma */
   function garantirDespesaVA(st) {
@@ -995,99 +1018,193 @@
     toast('Arquivo salvo em Downloads: ' + nome); return 'downloads';
   }
 
-  /* ---------- IMPORTAR EXTRATO ---------- */
-  let imp = null;
-  const linhasDe = tipo => S.groups.filter(g => g.tipo === tipo).map(g => ({ g, ls: g.lines.filter(l => !l.car) }));
-  function sugerir(t, usados) {
-    const comp = CF.compDaData(t.data);
-    if (S.importados.includes(t.id)) return { comp, acao: 'i', dup: true };
-    if (!S.months.includes(comp)) return { comp, acao: 'i', fora: true };
-    const v = Math.abs(t.valor), desc = CF.semAcento(t.desc), it = itensDoMes(comp), saida = t.valor < 0;
-    const regra = S.regras.find(r => desc.includes(r.txt));
-    // 1) fatura de cartão (o extrato mostra só o pagamento da fatura, não cada compra)
-    const fatura = () => { if (!saida) return null; for (const g of S.groups.filter(g => g.cartao)) {
-      const tot = it.out.filter(x => x.g === g && x.sit.estado !== 'pago').reduce((a, x) => a + x.sit.falta, 0);
-      if (tot > 0 && !usados.has('f|' + g.id) && (Math.abs(tot - v) <= Math.max(0.05, tot * 0.005) || (/fatura|cartao|card/.test(desc) && Math.abs(tot - v) <= tot * 0.15))) { usados.add('f|' + g.id); return { comp, acao: 'f|' + g.id }; }
-    } return null; };
-    if (/fatura/.test(desc)) { const fz = fatura(); if (fz) return fz; }
-    // 2) uma conta do mês: valor praticamente igual, ou nome parecido com até 10% de diferença, ou regra aprendida
-    const lista = (saida ? it.out : it.ent).filter(x => x.sit.estado !== 'pago' && !x.g.cartao && !usados.has(comp + '|' + x.key));
-    const pal = CF.chave(t.desc).split(' ').filter(w => w.length > 3);
-    let melhor = null, nota = -1;
-    for (const x of lista) {
-      const alvo = x.sit.falta || x.sit.prev; if (!alvo) continue;
-      const dif = Math.abs(alvo - v), n = CF.semAcento(x.n), nome = pal.some(w => n.includes(w)) || n.split(' ').some(w => w.length > 3 && desc.includes(w));
-      const porRegra = regra && regra.linha === x.key, exato = dif <= Math.max(0.05, alvo * 0.005);
-      if (!(exato || (nome && dif <= alvo * 0.1) || porRegra)) continue;
-      const p = (exato ? 10 : 0) + (nome ? 6 : 0) + (porRegra ? 8 : 0) - dif / alvo;
-      if (p > nota) { nota = p; melhor = x; }
-    }
-    if (melhor) { usados.add(comp + '|' + melhor.key); return { comp, acao: 'c|' + melhor.key }; }
-    const fz = fatura(); if (fz) return fz;
-    if (regra && linha(regra.linha)[1]) return { comp, acao: 'l|' + regra.linha, regra: true };
-    if (saida) { const ex = S.groups.flatMap(g => g.tipo === 'out' && !g.cartao ? g.lines : []).find(l => /extra|eventual/i.test(l.n) && !l.car); return { comp, acao: ex ? 'l|' + ex.id : 'i' }; }
-    return { comp, acao: 'i' };
+  /* ---------- IMPORTAR FATURA DO CARTÃO (OFX ou CSV) ---------- */
+  let imp = null, impCartao = null;
+  const cartoesAtivos = () => S.groups.filter(g => g.cartao && !g.cartao.cancelado);
+  const palavrasDe = x => CF.semAcento(x).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !/^(compra|compras|pagamento|parcela|loja|lojas|comercio|servicos|ltda|brasil|fatura|encargos|diferenca|cartao|credito|debito|mensal|conta)$/.test(w));
+  const parecido = (a, b) => { const pb = palavrasDe(b); return palavrasDe(a).some(w => pb.includes(w)); };
+  const chaveMemo = n => palavrasDe(n).slice(0, 2).join(' ');
+  const nomeCat = id => (S.cats.find(c => c.id === id) || { n: 'Outros' }).n;
+  const somaYm = (ym, n) => { let x = ym; for (let k = 0; k < Math.abs(n); k++) x = n > 0 ? nextYm(x) : CF.prevYm(x); return x; };
+  const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dm = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+  function cartaoDoBanco(banco) {
+    const b = CF.semAcento(banco || ''), mapa = [[/c&a|cea pay/, 'c&a'], [/c&a|cea pay/, 'cea'], [/amazon/, 'amazon'], [/nu pagamentos|nubank/, 'nubank'], [/itau/, 'itau'], [/bradesco|bradescard/, 'bradesco'], [/mercado ?pago|mercado ?livre/, 'mercado'], [/\binter\b/, 'inter'], [/\bc6\b/, 'c6'], [/santander/, 'santander'], [/caixa/, 'caixa'], [/banco do brasil|\bbb\b/, 'brasil'], [/neon/, 'neon'], [/picpay/, 'picpay'], [/porto/, 'porto'], [/renner|realize/, 'renner'], [/riachuelo|midway/, 'riachuelo'], [/luiza|magalu/, 'luiza']];
+    for (const [re, k] of mapa) if (re.test(b)) { const g = cartoesAtivos().find(g => CF.semAcento(g.n).includes(k)); if (g) return g; } return null;
+  }
+  /* vencimento da fatura: o nome do arquivo (Nubank: "Nubank_2026-12-13.ofx"), senão o dia de vencimento do cartão depois do fechamento */
+  function vencDaFatura(r, g) {
+    if (r.pdf && r.dataArq) return r.dataArq;   // o PDF traz o vencimento escrito
+    if (r.dataArq && r.fim && r.dataArq >= r.fim && r.dataArq <= somaDias(r.fim, 25)) return r.dataArq;
+    if (r.fim && g && g.cartao.venc) for (let k = 1; k <= 40; k++) { const d = somaDias(r.fim, k); if (+d.slice(8) === g.cartao.venc) return d; }
+    return r.fim ? somaDias(r.fim, 7) : null;
+  }
+  /* categorias que vocês já usam no controle: o nome da linha ensina a categoria (ex.: uma linha "Mercado Mochi" em Mercado) */
+  function catDasLinhas() { const m = {}; S.groups.forEach(g => { if (g.tipo !== 'out') return; g.lines.forEach(l => { if (l.car || l.imp || !l.cat || l.cat === 'outros') return; const k = chaveMemo(l.n); if (k) m[k] = l.cat; }); }); return m; }
+  /* "já importado" só vale enquanto a compra continua no controle (ou no histórico de um mês arquivado).
+     Se a linha foi apagada por engano, a compra pode ser importada de novo. */
+  /* quantos meses seguidos, a partir deste, a linha tem esse mesmo valor (e depois para): é o "faltam N" de uma parcela vinda da planilha */
+  function restamIguais(l, comp, v) { let n = 0; for (const m of S.months.filter(x => x >= comp)) { const x = CF.valorLinha(l, m); if (Math.abs(x - v) <= Math.max(0.10, v * 0.005)) n++; else { if (x > 0.005) return -1; break; } } return n; }
+  /* "Postoabcsp" e "Postoabc" são a mesma loja (o "sp" é da cidade): usa o nome mais curto, ou o de uma loja que já existe no cartão */
+  function unificarNomes(trans, g) {
+    const lojas = g.lines.filter(l => l.imp === 'loja').map(l => l.n), todos = [...new Set(trans.map(t => t.nome).concat(lojas))].sort((a, b) => a.length - b.length);
+    const curto = n => { const a = n.toLowerCase(); return todos.find(b => b !== n && b.length >= 5 && a.startsWith(b.toLowerCase()) && a.length - b.length <= 3) || null; };
+    trans.forEach(t => { const c = curto(t.nome); if (c) t.nome = c; const igual = lojas.find(x => mesmoNome(x, t.nome)); if (igual) t.nome = igual; });
+  }
+  function aindaImportado(key, t, g, comp) {
+    if (S.groups.some(gg => gg.lines.some(l => l.imps && l.imps.includes(key)))) return true;
+    if ((S.arquivo || []).some(a => (a.linhas || []).some(x => x.imps && x.imps.includes(key)))) return true;
+    // importações antigas (antes deste rastreio): conta como importado se ainda há a linha da loja (ou da categoria) com valor no mês
+    return g.lines.some(l => l.imp && !l.imps && (l.imp !== 'loja' || mesmoNome(l.n, t.nome)) && Math.abs(CF.valorLinha(l, comp)) > 0.005);
+  }
+  function analisarFatura() {
+    const g = S.groups.find(x => x.id === imp.gid), r = imp.r;
+    imp.venc = vencDaFatura(r, g); if (!imp.compFixa) imp.comp = imp.venc ? CF.prevYm(imp.venc.slice(0, 7)) : H.ativa;
+    const comp = imp.comp, usadas = new Set(), memo = Object.assign(catDasLinhas(), S.memoCat || {}), antes = imp.linhas ? Object.fromEntries(imp.linhas.map(x => [x.t.id, x])) : {};
+    unificarNomes(r.trans, g);
+    const vistas = {};
+    imp.linhas = r.trans.filter(t => t.tipo !== 'pagamento').map(t => {
+      /* a compra é identificada por data + valor + loja: o mesmo em qualquer arquivo da mesma fatura (OFX do banco, PDF, CSV) */
+      const base = 'fat:' + g.id + ':' + t.data + '|' + t.valor.toFixed(2) + '|' + CF.chave(t.nome), n = (vistas[base] = (vistas[base] || 0) + 1);
+      const key = base + (n > 1 ? '#' + n : ''), velha = 'fat:' + g.id + ':' + t.id; let st = 'novo', alvo = null;
+      if ((S.importados.includes(key) && aindaImportado(key, t, g, comp)) || (S.importados.includes(velha) && aindaImportado(velha, t, g, comp))) st = 'dup';
+      else if (t.tipo === 'compra' && t.tot) {
+        /* parcela: o parcelamento com o mesmo valor neste mês (pelo número de parcelas ou pelo nome); senão uma linha com esse valor e nome parecido */
+        const tol = Math.max(0.10, t.valor * 0.005);
+        alvo = g.lines.find(l => l.pc && !usadas.has(l.id) && Math.abs(l.pc.valor - t.valor) <= tol && CF.valorLinha(l, comp) > 0.005 && (l.pc.n === t.tot || parecido(l.n, t.nome) || l.pc.n - CF.entreMeses(l.pc.ini, comp) === t.tot - t.k + 1))
+          || g.lines.find(l => !l.pc && !l.car && !l.imp && !usadas.has(l.id) && Math.abs(CF.valorLinha(l, comp) - t.valor) <= tol && (parecido(l.n, t.nome) || restamIguais(l, comp, t.valor) === t.tot - t.k + 1));
+      }
+      else if (t.tipo === 'compra') alvo = g.lines.find(l => !l.pc && !l.car && !l.imp && !usadas.has(l.id) && Math.abs(CF.valorLinha(l, comp) - t.valor) <= 0.02 && (parecido(l.n, t.nome) || l.rec));
+      if (!alvo && st === 'novo' && t.tipo === 'compra' && !t.tot) { const mesmo = g.lines.find(l => !l.pc && !l.car && !l.imp && !usadas.has(l.id) && CF.valorLinha(l, comp) > 0.005 && parecido(l.n, t.nome)); if (mesmo) { st = 'atualiza'; alvo = mesmo; usadas.add(mesmo.id); } }
+      if (alvo && st !== 'atualiza') { st = 'ja'; usadas.add(alvo.id); }
+      let ajusta = null;   // a fatura diz a contagem certa (ex.: 7/10): corrige o parcelamento que veio da planilha
+      if (st === 'ja' && t.tot && alvo.pc) { const ini = somaYm(comp, -(t.k - 1)); if (alvo.pc.n !== t.tot || alvo.pc.ini !== ini) ajusta = { n: t.tot, ini }; }
+      const a = antes[t.id];
+      const sug = CF.sugerirCategoria(t.desc + ' ' + t.nome), cat = a ? a.cat : memo[chaveMemo(t.nome)] || (sug === 'outros' && t.catBanco && S.cats.some(c => c.id === t.catBanco) ? t.catBanco : sug);
+      const podeRec = t.tipo === 'compra' && !t.tot && st === 'novo';
+      return { t, key, st, alvo, ajusta, on: a && a.st === st ? a.on : st === 'novo' || st === 'atualiza', nome: a ? a.nome : t.nome, cat, catMao: a ? a.catMao : false,
+        podeRec, rec: a ? a.rec : podeRec && (cat === 'streaming' || cat === 'assinaturas') };
+    });
+    const grupo = x => x.t.tot ? 0 : (x.rec || (x.alvo && (x.alvo.rec || CF.tipoNoCartao(x.alvo, S.months) === 1))) ? 1 : 2;
+    imp.linhas.forEach(x => { x.ord = grupo(x); });
+    imp.linhas.sort((a, b) => a.ord - b.ord || (a.t.tipo === 'estorno') - (b.t.tipo === 'estorno') || (b.t.data > a.t.data ? 1 : b.t.data < a.t.data ? -1 : 0));
+    imp.previsto = g.lines.filter(l => !l.pc && !l.car && !l.imp && !usadas.has(l.id) && CF.valorLinha(l, comp) > 0.005);
+    const dF = r.ofx && r.fim && r.fechOk ? +r.fim.slice(8) : r.pdf && r.fechDia ? r.fechDia : null, dV = imp.venc && r.dataArq === imp.venc ? +imp.venc.slice(8) : null;
+    imp.dias = dF && dV && (g.cartao.fech !== dF || g.cartao.venc !== dV) ? { f: dF, v: dV, marcar: !!r.pdf || !g.cartao.fech || !g.cartao.venc } : null;
+  }
+  async function abrirFatura(fl) {
+    if (!fl) return;
+    try {
+      const buf = new Uint8Array(await fl.arrayBuffer()), ehPdf = /\.pdf$/i.test(fl.name) || (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46);
+      if (ehPdf) toast('Lendo o PDF da fatura…');
+      const r = ehPdf ? await CF.lerFaturaPDF(fl.name, buf) : CF.lerFatura(fl.name, buf);
+      const g = (r.final && cartoesAtivos().find(x => x.cartao.final === r.final)) || (impCartao && S.groups.find(x => x.id === impCartao && x.cartao)) || cartaoDoBanco(r.banco) || cartoesAtivos()[0];   // 1º o final do cartão, 2º o cartão que a pessoa escolheu, 3º o nome do banco
+      if (!g) return toast('Cadastre o cartão primeiro (aba Cartões → + Novo cartão).');
+      imp = { nome: fl.name, r, gid: g.id, modo: 'juntar', zerar: true }; analisarFatura(); render();
+    } catch (e) { toast('Não consegui ler este arquivo: ' + (e.message || e)); }
   }
   function rImportar() {
-    const M = S.months;
-    const corpo = !imp ? `<section class="card sec"><h2>1. Baixe o extrato no banco</h2><p>No aplicativo ou site do banco, procure <b>Extrato → Exportar</b> (ou "Salvar como") e escolha <b>OFX</b> (melhor) ou <b>CSV/Excel</b>. Serve qualquer banco: Itaú, Inter, Nubank, Mercado Pago, Bradesco…</p>
-      <h2 style="margin-top:18px">2. Escolha o arquivo aqui</h2><label class="arquivo"><input type="file" id="imp-f" accept=".ofx,.csv,.txt"><span>Escolher arquivo do extrato (.ofx ou .csv)</span></label>
-      <p class="small mute">O arquivo é lido só neste PC. Nada é enviado para a internet. Lançamentos que já foram importados antes são reconhecidos e ignorados.</p></section>`
-      : (() => {
-        const n = imp.trans.length, dups = imp.trans.filter(t => imp.s[t.id].dup).length, conc = imp.trans.filter(t => /^[cf]\|/.test(imp.a[t.id])).length;
-        const opcoes = t => {
-          const comp = imp.comp[t.id], it = M.includes(comp) ? itensDoMes(comp) : { out: [], ent: [] }, saida = t.valor < 0, v = Math.abs(t.valor), sel_ = imp.a[t.id];
-          const o = x => `<option value="${esc(x[0])}" ${x[0] === sel_ ? 'selected' : ''}>${esc(x[1])}</option>`;
-          const contas = (saida ? it.out : it.ent).filter(x => !x.g.cartao && (x.sit.estado !== 'pago' || sel_ === 'c|' + x.key)).map(x => ['c|' + x.key, '✓ É a conta: ' + x.n + ' (' + f(x.sit.falta || x.sit.prev) + ')']);
-          const faturas = saida ? S.groups.filter(g => g.cartao).map(g => ['f|' + g.id, '✓ É a fatura: ' + g.n + ' (' + f(it.out.filter(x => x.g === g && x.sit.estado !== 'pago').reduce((a, x) => a + x.sit.falta, 0)) + ')']) : [];
-          const lanc = linhasDe(saida ? 'out' : 'in').map(({ g, ls }) => `<optgroup label="Lançar em ${esc(g.n)}">${ls.map(l => o(['l|' + l.id, '+ ' + l.n])).join('')}</optgroup>`).join('');
-          return `${contas.length ? '<optgroup label="Conferir com uma conta do mês">' + contas.map(o).join('') + '</optgroup>' : ''}${faturas.length ? '<optgroup label="Fatura do cartão">' + faturas.map(o).join('') + '</optgroup>' : ''}${lanc}${o(['i', 'Ignorar (não entra no controle)'])}`;
-        };
-        return `<section class="card sec"><div class="row" style="justify-content:space-between"><div><h2>${n} lançamento(s) em ${esc(imp.nome)}</h2><p class="small" style="margin:4px 0 0"><b class="pos">${conc} conferidos</b> com contas do mês${dups ? ' · <b>' + dups + ' já importados</b> (ignorados)' : ''}. Confira cada linha e mude o que precisar.</p></div>
-          <div class="row"><button id="imp-cancel">Cancelar</button><button class="pri big" id="imp-ok">Aplicar</button></div></div>
-          <ul class="imp">${imp.trans.map(t => { const s = imp.s[t.id], a = imp.a[t.id]; return `<li class="${s.dup ? 'dup' : a === 'i' ? 'ign' : /^[cf]/.test(a) ? 'ok' : ''}">
-            <div class="id"><b>${CF.dataBR(t.data)}/${t.data.slice(2, 4)}</b><span>${esc(t.desc)}</span>${s.dup ? '<small>já importado antes</small>' : s.fora ? '<small class="warn">mês fora da tabela</small>' : s.regra ? '<small class="pos">regra aprendida</small>' : ''}</div>
-            <div class="iv ${t.valor < 0 ? 'neg' : 'pos'}">${t.valor < 0 ? '−' : '+'}${f(Math.abs(t.valor))}</div>
-            <div class="ia"><select data-ia="${esc(t.id)}" aria-label="O que fazer com ${esc(t.desc)}" ${s.dup ? 'disabled' : ''}>${opcoes(t)}</select>
-             <div class="row" style="gap:10px"><label class="small">Mês: <select data-ic="${esc(t.id)}" ${s.dup ? 'disabled' : ''}>${opts(M, imp.comp[t.id])}</select></label>${/^l\|/.test(a) && !s.regra && CF.chave(t.desc) ? `<label class="chk small"><input type="checkbox" data-il="${esc(t.id)}" ${imp.l[t.id] ? 'checked' : ''}><span>Sempre que aparecer "<b>${esc(CF.chave(t.desc))}</b>", lançar aqui</span></label>` : ''}</div></div></li>`; }).join('')}</ul></section>`;
-      })();
-    $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar extrato do banco</h1><p style="margin:6px 0 0">O app lê o extrato, encontra as contas que já estão no plano e marca como pagas com a data e o valor reais. O que não estava previsto entra como gasto.</p></div><div class="col"><a href="#mes" class="btn">Voltar para Este mês</a></div></div>${corpo}
-      <section class="card sec"><h2>Regras aprendidas</h2>${S.regras.length ? `<ul class="list">${S.regras.map(r => { const [, l] = linha(r.linha); return `<li><span style="flex:1">"<b>${esc(r.txt)}</b>" → ${esc(l ? l.n : '(linha excluída)')}</span><button class="lixo" data-rx="${esc(r.id)}" aria-label="Excluir regra ${esc(r.txt)}">${ICON.lixo}</button></li>`; }).join('')}</ul>` : '<p class="mute">Nenhuma ainda. Ao importar, marque "Sempre que aparecer…" e o app passa a lançar sozinho.</p>'}</section>`;
-    const fi = $('#imp-f'); if (fi) fi.onchange = async e => {
-      const fl = e.target.files[0]; if (!fl) return;
-      try {
-        const trans = CF.lerExtrato(fl.name, await fl.arrayBuffer()).sort((a, b) => a.data < b.data ? -1 : 1), usados = new Set();
-        imp = { nome: fl.name, trans, s: {}, a: {}, comp: {}, l: {} };
-        trans.forEach(t => { const s = sugerir(t, usados); imp.s[t.id] = s; imp.a[t.id] = s.acao; imp.comp[t.id] = s.comp; });
-        render();
-      } catch (err) { toast(err.message || 'Não consegui ler esse arquivo.'); }
+    const cs = cartoesAtivos();
+    if (!imp) {
+      $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar fatura do cartão</h1><p style="margin:6px 0 0">${comoF('importar')}</p></div></div>
+      <section class="card sec">${cs.length ? `<label class="small">Cartão<select id="if-c">${cs.map(g => `<option value="${esc(g.id)}" ${g.id === impCartao ? 'selected' : ''}>${esc(g.n)}</option>`).join('')}</select></label>
+        <label class="arquivo" style="margin-top:14px"><input type="file" id="imp-f" accept=".ofx,.csv,.txt,.pdf,application/pdf"><span>📥 Escolher o arquivo da fatura (PDF, OFX ou CSV)</span></label>
+        <p class="small mute" style="margin-top:10px">Serve o <b>PDF da fatura</b> que chega por e-mail (se tiver senha, abra e use <b>Imprimir → Salvar como PDF</b>), ou o arquivo <b>OFX/CSV</b> baixado do app do banco. O arquivo é lido só neste aparelho, sem internet.</p>` : '<p>Nenhum cartão cadastrado ainda.</p><button class="pri" id="if-novo">+ Cadastrar cartão</button>'}</section>`;
+      if ($('#if-c')) $('#if-c').onchange = e => { impCartao = e.target.value; };
+      if ($('#imp-f')) $('#imp-f').onchange = e => abrirFatura(e.target.files[0]);
+      if ($('#if-novo')) $('#if-novo').onclick = () => dadosCartao(null);
+      return;
+    }
+    const g = S.groups.find(x => x.id === imp.gid), r = imp.r, ls = imp.linhas, sel = ls.filter(x => x.on);
+    const tot = sel.reduce((a, x) => a + (x.t.tipo === 'estorno' ? -x.t.valor : x.t.valor), 0), compras = r.trans.filter(t => t.tipo === 'compra').reduce((a, t) => a + t.valor, 0), est = r.trans.filter(t => t.tipo === 'estorno').reduce((a, t) => a + t.valor, 0);
+    const pag = r.trans.filter(t => t.tipo === 'pagamento'), confere = r.total !== null ? Math.abs(r.total - (compras - est)) < 0.05 : null;
+    const nAj = ls.filter(x => x.ajusta).length, antigas = g.lines.filter(l => l.imp && l.imp !== 'loja' && CF.valorLinha(l, imp.comp) > 0.005);
+    const prevTot = imp.previsto.reduce((a, l) => a + CF.valorLinha(l, imp.comp), 0);
+    const estado = x => x.st === 'dup' ? '<small class="mute">já importado antes</small>' : x.st === 'ja' ? `<small class="mute">já está no controle: ${esc(x.alvo.n)}${x.ajusta ? ` — a contagem passa a ser ${x.t.k}/${x.t.tot}` : ''}</small>` : x.st === 'atualiza' ? `<small class="pos">atualiza "${esc(x.alvo.n)}": ${f(CF.valorLinha(x.alvo, imp.comp))} → ${f(x.t.valor)} daqui em diante</small>` : x.t.tipo === 'estorno' ? '<small class="pos">estorno (desconta)</small>' : '';
+    $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar fatura do cartão</h1>
+        <p style="margin:6px 0 0"><b>${esc(r.banco || imp.nome)}</b>${r.final ? ' · cartão final ' + esc(r.final) : ''}${r.pdf ? ' · <span class="tag">PDF</span>' : ''}${r.ini ? ' · compras de ' + dm(r.ini) + ' a ' + dm(r.fim) : ''}${imp.venc ? ' · vence ' + dm(imp.venc) + '/' + imp.venc.slice(0, 4) : ''}${r.total !== null ? ` · total ${f(r.total)} ${confere ? '<span class="pos">✓ confere</span>' : '<span class="neg">(a soma deu ' + f(compras - est) + ')</span>'}` : ''}</p>${r.final && g.cartao && g.cartao.final && g.cartao.final !== r.final ? `<p class="aviso-l" style="margin:6px 0 0;display:block">⚠ Esta fatura é do cartão <b>final ${esc(r.final)}</b>, mas o cartão escolhido é o final ${esc(g.cartao.final)}. Confira o cartão acima antes de lançar.</p>` : ''}${r.pdf && confere !== true ? `<p class="aviso-l" style="margin:6px 0 0;display:block">⚠ ${confere === false ? 'A soma das compras não bateu com o total da fatura — alguma compra pode ter ficado de fora ou sido lida errado.' : 'Não achei o total neste PDF para conferir.'} Confira a lista com a fatura antes de lançar ou, se preferir, use o arquivo <b>OFX ou CSV</b> do banco.</p>` : ''}</div></div>
+      <section class="card sec fat-cab">
+        <label>Cartão<select id="if-c">${cs.map(x => `<option value="${esc(x.id)}" ${x.id === g.id ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
+        <label>Entra no planejamento em<select id="if-m">${S.months.map(m => `<option value="${m}" ${m === imp.comp ? 'selected' : ''}>${ml(m)}</option>`).join('')}${S.months.includes(imp.comp) ? '' : `<option value="${imp.comp}" selected>${ml(imp.comp)} (fora da tabela)</option>`}</select></label>
+        ${imp.dias ? `<label class="chk"><input type="checkbox" id="if-dias" ${imp.dias.marcar ? 'checked' : ''}><span>Atualizar os dias do cartão: <b>fecha dia ${imp.dias.f}, vence dia ${imp.dias.v}</b>${g.cartao.fech || g.cartao.venc ? ` <small class="mute">(hoje: fecha ${g.cartao.fech || '—'}, vence ${g.cartao.venc || '—'})</small>` : ''}</span></label>` : ''}
+        ${imp.previsto.length ? `<label class="chk"><input type="checkbox" id="if-zerar" ${imp.zerar ? 'checked' : ''}><span>Zerar em ${ml(imp.comp)} o que estava só previsto neste cartão (${imp.previsto.map(l => esc(l.n)).join(', ')}: ${f(prevTot)}) — o valor real da fatura entra no lugar</span></label>` : ''}
+      </section>
+      <section class="card sec"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">${ls.length} lançamento(s)</h2><span class="row"><button class="lnk" id="if-todas">Marcar todas</button><button class="lnk" id="if-nenhuma">Nenhuma</button></span></div>
+        <ul class="fat-l">${ls.map((x, k) => `${k === 0 || ls[k - 1].ord !== x.ord ? `<li class="fat-sec">${['Compras parceladas', 'Cobranças de todo mês', 'Compras à vista'][x.ord]}</li>` : ''}<li class="${x.on ? '' : 'off'}"><input type="checkbox" data-ifk="${k}" ${x.on ? 'checked' : ''} aria-label="Lançar ${esc(x.nome)}"><span class="fd">${dm(x.t.data)}</span>
+          <span class="fn"><input type="text" data-ifn="${k}" value="${esc(x.nome)}" aria-label="Nome">${x.t.tot ? `<small class="tag">${x.t.k}/${x.t.tot}</small>` : ''}${x.podeRec ? `<label class="fat-rec" title="Marque se esta cobrança vem todo mês (assinatura, mensalidade)"><input type="checkbox" data-ifr="${k}" ${x.rec ? 'checked' : ''}><span>↻ todo mês</span></label>` : ''}${estado(x)}</span>
+          <select data-ifcat="${k}" aria-label="Categoria">${S.cats.filter(c => c.id !== 'dividas').map(c => `<option value="${c.id}" ${c.id === x.cat ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select>
+          <b class="fv${x.t.tipo === 'estorno' ? ' pos' : ''}">${x.t.tipo === 'estorno' ? '−' : ''}${f(x.t.valor)}</b></li>`).join('')}</ul>
+        ${antigas.length && ls.some(x => x.st === 'dup') ? `<div class="aviso-l"><b>Esta fatura já foi importada no formato antigo</b> (linhas por categoria: ${antigas.map(l => esc(l.n)).join(', ')}). <button id="if-refazer">Refazer com o nome de cada loja</button></div>` : ''}
+        ${pag.length ? `<p class="small mute">Ignorado: ${pag.map(t => esc(t.nome) + ' ' + f(t.valor)).join(', ')} (é o pagamento da fatura anterior).</p>` : ''}
+        <div class="row" style="margin-top:14px"><button class="pri big" id="imp-ok" ${sel.length || nAj ? '' : 'disabled'}>${sel.length ? `Lançar ${sel.length} no ${esc(g.n)} (${f(tot)})` : nAj ? `Atualizar ${nAj} parcelamento(s)` : 'Nada novo nesta fatura'}</button><button id="imp-cancel">Cancelar</button></div></section>`;
+    const re = () => { const y = scrollY; render(); scrollTo(0, y); };
+    $('#if-c').onchange = e => { imp.gid = e.target.value; impCartao = imp.gid; imp.linhas = null; analisarFatura(); re(); };
+    $('#if-m').onchange = e => { imp.comp = e.target.value; imp.compFixa = true; analisarFatura(); re(); };
+    if ($('#if-zerar')) $('#if-zerar').onchange = e => { imp.zerar = e.target.checked; };
+    $$('[data-ifk]').forEach(x => x.onchange = () => { ls[+x.dataset.ifk].on = x.checked; re(); });
+    $$('[data-ifn]').forEach(x => x.onchange = () => { ls[+x.dataset.ifn].nome = x.value.trim() || ls[+x.dataset.ifn].t.nome; });
+    $$('[data-ifcat]').forEach(x => x.onchange = () => { const it = ls[+x.dataset.ifcat], k = chaveMemo(it.nome); it.cat = x.value; it.catMao = true;
+      let n = 0; if (k) ls.forEach(o => { if (o !== it && !o.catMao && chaveMemo(o.nome) === k && o.cat !== x.value) { o.cat = x.value; n++; } });
+      if (n) { toast('Também mudei ' + n + ' outra(s) compra(s) de "' + it.nome + '" para ' + nomeCat(x.value) + '.'); re(); } });
+    $$('[data-ifr]').forEach(x => x.onchange = () => { ls[+x.dataset.ifr].rec = x.checked; analisarFatura(); re(); });
+    $('#if-todas').onclick = () => { ls.forEach(x => { x.on = x.st !== 'dup'; }); re(); };
+    $('#if-nenhuma').onclick = () => { ls.forEach(x => { x.on = false; }); re(); };
+    $('#imp-cancel').onclick = () => { imp = null; render(); };
+    if ($('#if-refazer')) $('#if-refazer').onclick = () => {
+      const ids = new Set(antigas.map(l => l.id)), chaves = new Set(ls.map(x => x.key)), comp = imp.comp;
+      commit(s => { const gg = s.groups.find(x => x.id === imp.gid);
+        gg.lines.forEach(l => { if (ids.has(l.id)) delete l.v[comp]; });
+        gg.lines = gg.lines.filter(l => !ids.has(l.id) || Object.values(l.v).some(v => +v > 0.005));
+        s.importados = s.importados.filter(k => !chaves.has(k)); }, 'Linhas por categoria de ' + ml(comp) + ' desfeitas: confira e lance de novo');
+      imp.linhas = null; analisarFatura(); render();
     };
-    $$('[data-ia]').forEach(e => e.onchange = () => { imp.a[e.dataset.ia] = e.value; render(); });
-    $$('[data-ic]').forEach(e => e.onchange = () => { imp.comp[e.dataset.ic] = e.value; const t = imp.trans.find(x => x.id === e.dataset.ic), s = sugerir(Object.assign({}, t, { data: t.data }), new Set()); imp.a[t.id] = e.value === s.comp ? s.acao : imp.a[t.id]; render(); });
-    $$('[data-il]').forEach(e => e.onchange = () => { imp.l[e.dataset.il] = e.checked; });
-    $$('[data-rx]').forEach(b => b.onclick = () => commit(s => { s.regras = s.regras.filter(r => r.id !== b.dataset.rx); }, 'Regra excluída'));
-    if ($('#imp-cancel')) $('#imp-cancel').onclick = () => { imp = null; render(); };
-    if ($('#imp-ok')) $('#imp-ok').onclick = aplicarImportacao;
+    $('#imp-ok').onclick = aplicarFatura;
   }
-  function aplicarImportacao() {
-    const ts = imp.trans.filter(t => !imp.s[t.id].dup); let n = 0;
+  /* preço novo daqui em diante (assinatura que aumentou): o passado fica com o preço antigo */
+  function mudarPreco(s, l, comp, v) {
+    const velho = CF.valorLinha(l, comp), novo = CF.fixo(v);
+    if (l.rec) {
+      s.months.filter(m => m < comp).forEach(m => { if (l.v[m] === undefined) { const ov = CF.valorLinha(l, m); if (ov > 0.005) l.v[m] = ov; } });
+      l.rec.valor = novo;
+      s.months.filter(m => m >= comp).forEach(m => { if (l.v[m] !== undefined && Math.abs(+l.v[m] - velho) <= 0.011) delete l.v[m]; });
+    } else {
+      s.months.filter(m => m > comp).forEach(m => { if (l.v[m] !== undefined && Math.abs(+l.v[m] - velho) <= 0.011) l.v[m] = novo; });
+      l.v[comp] = novo;
+    }
+  }
+  function aplicarFatura() {
+    const sel = imp.linhas.filter(x => x.on), comp = imp.comp, g0 = S.groups.find(x => x.id === imp.gid), dias = imp.dias && $('#if-dias') && $('#if-dias').checked ? imp.dias : null, zerar = imp.zerar && imp.previsto.length ? imp.previsto.map(l => l.id) : [];
+    const nAj = imp.linhas.filter(x => x.ajusta).length;
+    if (!sel.length && !nAj) return;
+    const tot = sel.reduce((a, x) => a + (x.t.tipo === 'estorno' ? -x.t.valor : x.t.valor), 0);
+    const ajustes = imp.linhas.filter(x => x.ajusta);
     commit(s => {
-      for (const t of ts) {
-        const a = imp.a[t.id], comp = imp.comp[t.id], v = Math.abs(t.valor);
-        if (a !== 'i' && s.months.includes(comp)) {
-          const [tp, alvo] = a.split('|'), it = itensDoMes(comp);
-          const paga = (key, val, prevFalta) => { const k = comp + '|' + key, r = s.real[k] || (s.real[k] = { pg: [], fim: false }); r.pg.push({ v: val, d: t.data }); r.fim = r.fim || prevFalta === null || val >= prevFalta - 0.01; };
-          if (tp === 'c') { const x = [...it.out, ...it.ent].find(y => y.key === alvo); if (x) { paga(alvo, v, x.sit.falta); n++; } }
-          else if (tp === 'f') { it.out.filter(x => x.g.id === alvo && x.sit.estado !== 'pago').forEach(x => paga(x.key, x.sit.pg.length ? x.sit.falta : null, null)); n++; }
-          else if (tp === 'l') { const [, l] = linha(alvo); if (l) { const prev = CF.valorLinha(l, comp); paga(alvo, v, prev < 0.005 ? 0 : null); if (prev >= 0.005) s.real[comp + '|' + alvo].fim = s.real[comp + '|' + alvo].pg.reduce((x, p) => x + (p.v === null ? prev : p.v), 0) >= prev - 0.01; n++; }
-            if (imp.l[t.id]) { const ch = CF.chave(t.desc); if (ch && !s.regras.some(r => r.txt === ch)) s.regras.push({ id: uid(), txt: ch, linha: alvo }); } }
-        }
-        s.importados.push(t.id);
-      }
+      const g = s.groups.find(x => x.id === imp.gid);
+      ajustes.forEach(x => { const l = g.lines.find(y => y.id === x.alvo.id); if (l && l.pc) { l.pc.n = x.ajusta.n; l.pc.ini = x.ajusta.ini; delete l.pc.daPlanilha; } });
+      s.memoCat = s.memoCat && typeof s.memoCat === 'object' ? s.memoCat : {};
+      if (dias) { g.cartao.fech = dias.f; g.cartao.venc = dias.v; }
+      if (imp.r.final && !g.cartao.final && !s.groups.some(y => y.cartao && y.cartao.final === imp.r.final)) g.cartao.final = imp.r.final;
+      zerar.forEach(id => { const l = g.lines.find(y => y.id === id); if (l) l.v[comp] = 0; });
+      sel.forEach(x => {
+        const v = x.t.tipo === 'estorno' ? -x.t.valor : x.t.valor;
+        const antesIds = new Set(g.lines.map(y => y.id));
+        const alvo = x.st === 'atualiza' && g.lines.find(y => y.id === x.alvo.id), jaFeito = alvo && (alvo._fat = (alvo._fat || 0) + 1) > 1;
+        if (alvo && jaFeito) alvo.v[comp] = CF.fixo((+alvo.v[comp] || 0) + v);
+        else if (alvo) mudarPreco(s, alvo, comp, v);
+        else if (x.rec && x.podeRec) g.lines.push({ id: uid(), n: x.nome, v: {}, d: null, cat: x.cat, rec: { valor: CF.fixo(x.t.valor), ini: comp, cada: 1, fim: null } });
+        else if (x.t.tot && x.t.tipo === 'compra') g.lines.push({ id: uid(), n: x.nome, v: {}, d: null, cat: x.cat, pc: { n: x.t.tot, ini: somaYm(comp, -(x.t.k - 1)), valor: x.t.valor, compra: x.t.data, total: CF.fixo(x.t.valor * x.t.tot) } });
+        else { let l = g.lines.find(y => y.imp === 'loja' && mesmoNome(y.n, x.nome)); if (!l) { l = { id: uid(), n: x.nome, v: {}, d: null, cat: x.cat, imp: 'loja' }; g.lines.push(l); } l.cat = x.cat; l.v[comp] = CF.fixo((+l.v[comp] || 0) + v); }
+        const dona = alvo || g.lines.find(y => !antesIds.has(y.id)) || g.lines.find(y => y.imp === 'loja' && mesmoNome(y.n, x.nome));
+        if (dona) { dona.imps = (dona.imps || []).concat(x.key).slice(-80); }
+        s.importados.push(x.key); const k = chaveMemo(x.nome); if (k) s.memoCat[k] = x.cat;
+      });
+      g.lines.forEach(l => { delete l._fat; });
       if (s.importados.length > 5000) s.importados = s.importados.slice(-5000);
-    }, 'Extrato importado: ' + ts.length + ' lançamento(s) de ' + imp.nome);
-    imp = null; location.hash = 'mes';
+      const km = Object.keys(s.memoCat); if (km.length > 800) km.slice(0, km.length - 800).forEach(k => delete s.memoCat[k]);
+    }, (sel.length ? 'Fatura importada: ' + sel.length + ' lançamento(s), ' + f(tot) + ' no ' + g0.n + ' (' + ml(comp) + ')' : 'Fatura conferida') + (nAj ? ' · ' + nAj + ' parcelamento(s) com a contagem acertada' : ''));
+    imp = null; sel_ym(comp); location.hash = 'meses';
   }
+  function sel_ym(ym) { if (S.months.includes(ym)) sel = ym; }
 
   /* ---------- CALENDÁRIO e LEMBRETES ---------- */
   function eventosDoMes(ym) {
@@ -1361,7 +1478,7 @@
         ${DICA('Mesma pessoa com duas rendas? Repita o nome. 5º dia útil: pela CLT, o sábado conta como dia útil; domingos e feriados não. "Último dia do próprio mês": o salário de novembro cai em 30/11. Ganhos que variam (freela, venda, hora extra) entram depois, mês a mês, em "Receita extra/eventual".')}
         <label class="chk" style="margin-top:12px"><input type="checkbox" id="wz-dfolha" ${wz.descFolha ? 'checked' : ''}><span>Às vezes vem <b>desconto extra no holerite</b> (convênio médico quando usa, faltas, adiantamento). O app cria a linha <b>"Descontos em folha"</b>, sem valor, para preencher só quando acontecer.</span></label>`;
       if (p === 1) return `<h2>Cartões de crédito</h2><p>Cadastre cada cartão de cada pessoa. O fechamento e o vencimento estão no aplicativo do banco ou na fatura (às vezes mudam 1 dia; o app avisa nas compras perto do fechamento).</p>
-        ${wz.cartoes.map((c, i) => `<div class="card sec"><div class="form wl"><label>Banco / loja<input type="text" data-wkb="${i}" value="${esc(c.b)}" placeholder="ex.: Nubank"></label><label>De quem<select data-wkd="${i}">${(nomes.length ? nomes : ['Eu']).map(n => `<option ${n === c.d ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>Vence dia<input type="text" class="in" data-wkv="${i}" inputmode="numeric" value="${esc(c.v)}"></label><label>Fecha dia<input type="text" class="in" data-wkf="${i}" inputmode="numeric" value="${esc(c.f)}" placeholder="7 dias antes" ${c.f ? 'data-auto="0"' : ''}></label><label>Limite (R$)<input type="text" class="in" data-wkl="${i}" inputmode="decimal" value="${esc(c.l)}"></label><button class="lixo" data-wkx="${i}" aria-label="Tirar este cartão">${ICON.lixo}</button></div>
+        ${wz.cartoes.map((c, i) => `<div class="card sec"><div class="form wl"><label>Banco / loja<input type="text" data-wkb="${i}" value="${esc(c.b)}" placeholder="ex.: Nubank"></label><label>De quem<select data-wkd="${i}">${(nomes.length ? nomes : ['Eu']).map(n => `<option ${n === c.d ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>Vence dia<input type="text" class="in" data-wkv="${i}" inputmode="numeric" value="${esc(c.v)}"></label><label>Fecha dia<input type="text" class="in" data-wkf="${i}" inputmode="numeric" value="${esc(c.f)}" placeholder="ver na fatura" ${c.f ? 'data-auto="0"' : ''}></label><label>Limite (R$)<input type="text" class="in" data-wkl="${i}" inputmode="decimal" value="${esc(c.l)}"></label><button class="lixo" data-wkx="${i}" aria-label="Tirar este cartão">${ICON.lixo}</button></div>
           <h4 style="margin:10px 0 4px">Compras parceladas que ainda estão sendo pagas neste cartão</h4>${(c.pc || []).map((x, j) => `<div class="form wl"><label>O quê<input type="text" data-wkpn="${i}|${j}" value="${esc(x.n)}" placeholder="${esc((exemplos(c.b).compra || 'Ex.: Tênis, presente').replace('Ex.', 'ex.'))}"></label><label>Valor da parcela (R$)<input type="text" class="in" data-wkpv="${i}|${j}" inputmode="decimal" value="${esc(x.v)}"></label><label>Parcelas que faltam<input type="text" class="in" data-wkpq="${i}|${j}" inputmode="numeric" value="${esc(x.q)}"></label><label>Categoria<select data-wkpc="${i}|${j}"><option value="">Automática (pelo nome)</option>${CF.CATS.filter(c => c[0] !== 'dividas').map(([id, n]) => `<option value="${id}" ${x.c === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`).join('')}<button class="lnk" data-wkpadd="${i}">+ Compra parcelada</button></div>`).join('') || '<p class="mute">Nenhum cartão ainda. Se não usam cartão, é só continuar.</p>'}
         <button class="pri" id="wz-cartao">+ Adicionar cartão</button>${DICA('Assinaturas e contas que vêm na fatura (streaming, celular) ficam no próximo passo: lá dá para dizer que são pagas no cartão.')}`;
       if (p === 2) return `<h2>Quais contas vocês pagam todo mês?</h2><p>Marque, coloque o valor aproximado e diga <b>onde paga</b>. Não precisa ser exato: depois o app compara com o que foi pago de verdade.</p>
@@ -1438,7 +1555,7 @@
     $$('[data-wscalc]').forEach(b => b.onclick = () => { const i = b.dataset.wscalc, br = CF.lerNumero($('[data-wsb="' + i + '"]').value), dc = CF.lerNumero($('[data-wsdc="' + i + '"]').value || '0'); if (!br.ok || !br.valor || !dc.ok) return toast('Informe o bruto e os descontos.'); ler(); wz.salarios[+i].v = NUM.format(CF.fixo(br.valor - dc.valor)); render(); toast('Líquido: ' + f(br.valor - dc.valor)); });
     if ($('#wz-cartao')) $('#wz-cartao').onclick = () => { ler(); wz.cartoes.push({ b: '', d: nomes[0] || '', f: '', v: '', l: '', pc: [] }); render(); };
     $$('[data-wkx]').forEach(b => b.onclick = () => { ler(); wz.cartoes.splice(+b.dataset.wkx, 1); render(); });
-    $$('[data-wkv]').forEach(v => { const f_ = $('[data-wkf="' + v.dataset.wkv + '"]'); if (f_) sugerirFech(v, f_); });
+    $$('[data-wkv]').forEach(v => { const f_ = $('[data-wkf="' + v.dataset.wkv + '"]'); if (f_) sugerirFech(v, f_, $('[data-wkb="' + v.dataset.wkv + '"]')); });
     $$('[data-wkpadd]').forEach(b => b.onclick = () => { ler(); const c = wz.cartoes[+b.dataset.wkpadd]; (c.pc = c.pc || []).push({ n: '', v: '', q: '' }); render(); });
     $$('[data-wco],[data-wxo]').forEach(e => e.onchange = () => {
       if (e.value !== 'novo') return re();
@@ -1568,7 +1685,7 @@
         <li><b>Gráficos</b>: passe o mouse para ver os valores. Pelo teclado: aperte Tab até o gráfico e use as setas ← →. "Ver os números em tabela" mostra os mesmos dados em texto.</li><li><b>Relatório do mês (PDF)</b>: uma página para imprimir ou salvar.</li><li><b>Diário de decisões</b>: o que foi decidido no app, com data.</li></ul>`],
       ['meses', 'Meses (planejamento)', `<p><b>✓ Marcar pagos:</b> toque no botão <b>✓ Marcar pagos</b> e depois nas contas que já pagaram: cada uma fica <b>verde com ✓ pago</b> (toque de novo para desmarcar). Nos cartões, toque no <b>total do cartão</b> para marcar a fatura inteira daquele mês. Termine em <b>Pronto</b>. A conta paga <b>continua contando</b> no mês — ela é um gasto de verdade. Não coloque esses valores em "Dinheiro em conta antes de…": esse campo é só o dinheiro que vocês tinham <b>antes do primeiro mês</b> da tabela.</p><p><b>🎨 Cores:</b> escolham a cor de cada bloco (cada cartão numa cor, por exemplo). <b>A</b> volta para a cor automática.</p><p><b>Legenda da tabela:</b> amarelo = previsto, para digitar (aceita <b>100+43</b> e <b>200-15</b>); ✓ = já pago (tela Este mês); ↻ = repete sozinho; engrenagem = calculado sozinho; lixeira exclui; clique no nome para editar, repetir valores ou encerrar. Na aba Este mês, o <b>Calendário</b> mostra só as contas que têm dia de vencimento.</p><ul><li>Amarelo = <b>previsto</b>, para digitar. Aceita contas: <b>100+43</b>, <b>200-15</b>.</li><li><b>Quadrinho azul</b> com "1/10" = <b>parcela</b> de uma compra parcelada: é calculada sozinha a partir da compra (para mudar, clique no nome da linha).</li><li>Cada <b>bloco</b> (grupo) fica separado do próximo por um espaço, e os valores vazios ficam bem clarinhos, para não pesar a tela.</li><li>✓ embaixo do valor = já pago. Engrenagem = calculado sozinho (carro, consignado, acordos). ↻ = repete sozinho.</li>
         <li>Clique no <b>nome</b> da linha para: mudar o nome, o dia de vencimento ou a categoria; repetir um valor em vários meses; tornar a conta <b>recorrente</b>; mover para outro cartão; <b>encerrar</b> (quando acaba um parcelamento).</li>
-        <li><b>No celular</b>, a aba Meses mostra <b>um mês por vez</b>: <b>passe o dedo para o lado em qualquer parte da tela</b> para trocar de mês (para a esquerda vai para o próximo, para a direita volta); os pontinhos embaixo do nome mostram em que mês você está, e <b>Mês atual</b> volta para hoje. Tem tudo o que o computador tem: grupos que abrem e fecham (com <b>Abrir todos</b> / <b>Fechar todos</b>), campos amarelos para digitar, quadrinho azul das parcelas, o "tem" do VA/VR, <b>+ Adicionar</b> em cada grupo e o <b>Resumo do mês</b> completo. Para mudar a ordem ou excluir linhas, toque em <b>↕ Organizar linhas</b> (aparecem ▲ ▼ e a lixeira) e depois em <b>Pronto</b>.</li><li><b>Clique no nome de um grupo</b> (a setinha ao lado) para esconder ou mostrar as linhas dele; fica só o total. Cada grupo abre e fecha sozinho, e o app lembra como vocês deixaram. Em cima da tabela há <b>Abrir todos</b> e <b>Fechar todos</b>.</li><li>No fim da tabela, o <b>Resumo do mês</b> mostra a conta inteira: Entradas − Contas do mês = Sobra antes das dívidas − o que vai para as dívidas (adiantar e acordos) = Sobra do mês. Quando a sobra fica em zero, é porque toda ela foi para quitar dívidas mais cedo.</li><li>O botão <b>+ Adicionar</b> ao lado do nome de cada grupo acrescenta uma linha nele (entrada, conta ou dívida). Nos cartões, ele pergunta se é uma <b>compra</b> (à vista ou parcelada) ou uma <b>conta fixa</b> que cobra todo mês no cartão (streaming, celular). Nome comprido aparece cortado com "…": passe o mouse em cima para ver inteiro. Na janela dá para escolher a <b>posição</b> (ex.: logo abaixo do seu salário). <b>Lixeira</b>: excluir a linha.</li><li><b>▲▼</b> ao lado do nome (aparecem ao passar o mouse): sobem ou descem a linha dentro do grupo.</li><li>Nas <b>entradas</b>, clique no nome para dizer <b>quando o dinheiro cai</b>: Nº dia útil (ex.: 5º dia útil, contando sábado como manda a CLT), dia fixo, ou último dia do próprio mês.</li><li><b>Arquivar mês</b>: tira o primeiro mês da tabela sem perder nada. O app pergunta o dinheiro em conta e os saldos reais.</li><li>No celular, a tabela vira <b>um mês por vez</b>.</li></ul>`],
+        <li><b>No celular</b>, a aba Meses mostra <b>um mês por vez</b>: <b>passe o dedo para o lado em qualquer parte da tela</b> para trocar de mês (para a esquerda vai para o próximo, para a direita volta); os pontinhos embaixo do nome mostram em que mês você está, e <b>Mês atual</b> volta para hoje. Tem tudo o que o computador tem: grupos que abrem e fecham (com <b>Abrir todos</b> / <b>Fechar todos</b>), campos amarelos para digitar, quadrinho azul das parcelas, o "tem" do VA/VR, <b>+ Adicionar</b> em cada grupo e o <b>Resumo do mês</b> completo. Para mudar a ordem ou excluir linhas, toque em <b>↕ Organizar linhas</b> (aparecem ▲ ▼ e a lixeira) e depois em <b>Pronto</b>.</li><li><b>Clique no nome de um grupo</b> (a setinha ao lado) para esconder ou mostrar as linhas dele; fica só o total. Cada grupo abre e fecha sozinho, e o app lembra como vocês deixaram. Em cima da tabela há <b>Abrir todos</b> e <b>Fechar todos</b>.</li><li>No fim da tabela, o <b>Resumo do mês</b> mostra a conta inteira: Entradas − Contas do mês = Sobra antes das dívidas − o que vai para as dívidas (adiantar e acordos) = Sobra do mês. Quando a sobra fica em zero, é porque toda ela foi para quitar dívidas mais cedo.</li><li>O botão <b>+ Adicionar</b> ao lado do nome de cada grupo acrescenta uma linha nele (entrada, conta ou dívida). Nos cartões, ele pergunta se é uma <b>compra</b> (à vista ou parcelada) ou uma <b>conta fixa</b> que cobra todo mês no cartão (streaming, celular). Nome comprido aparece cortado com "…": passe o mouse em cima para ver inteiro. Na janela dá para escolher a <b>posição</b> (ex.: logo abaixo do seu salário). <b>Lixeira</b>: excluir a linha.</li><li><b>▲▼</b> ao lado do nome (aparecem ao passar o mouse): sobem ou descem a linha dentro do grupo.</li><li>Nas <b>entradas</b>, clique no nome para dizer <b>quando o dinheiro cai</b>: Nº dia útil (ex.: 5º dia útil, contando sábado como manda a CLT), dia fixo, ou último dia do próprio mês.</li><li><b>Arquivar mês</b>: tira o primeiro mês da tabela sem perder nada. O app pergunta o dinheiro em conta e os saldos reais. Para a tabela não crescer sem fim, as linhas que só tinham valor naquele mês — <b>compras à vista, parcelas que terminaram, estornos e contas "só uma vez"</b> — também saem (ficam registradas no histórico do mês arquivado). Recorrentes, parcelas que continuam e linhas vazias de modelo ficam. Marque <b>Mostrar meses arquivados</b> para ver tudo: as linhas que saíram aparecem em itálico, com "(histórico)", só nas colunas arquivadas. Excluir uma linha, um bloco ou um cartão também não apaga o que já foi arquivado (blocos excluídos aparecem em "Blocos já excluídos").</li><li><b>Cores dos botões:</b> verde = pagar/receber/guardar; roxo = cartão e cores; âmbar = arquivar, cancelar, retirar; azul = andar pelos meses e importar; cinza = abrir/fechar grupos e dados.</li><li>No celular, a tabela vira <b>um mês por vez</b>.</li></ul>`],
       ['cartoes', 'Cartões', `<p>Cada pessoa pode ter vários cartões. Com o <b>fechamento</b> e o <b>vencimento</b> preenchidos, cada compra cai sozinha na fatura certa (1/10, 2/10…). Compra no cartão errado? Use <b>Mover para…</b>. Nos <b>avisos</b> e no <b>calendário</b>, as compras aparecem juntas como <b>Fatura do cartão</b>, no dia do vencimento dele.</p><ul><li>Cada cartão aparece fechado, como sanfona: no título já se vê o fechamento, o vencimento, a fatura do mês e quanto do limite está livre. Clique para abrir os detalhes; abrir um fecha os outros.</li><li>Cada pessoa pode ter vários cartões. Em <b>Dados do cartão</b>: banco, dono, dia de fechamento, dia de vencimento e limite.</li><li><b>+ Compra</b>: informe o total e em quantas vezes. O app põe cada parcela na fatura certa (compra no dia do fechamento ou depois vai para a fatura seguinte).</li>
         <li><b>Limite comprometido</b>: tudo o que ainda será cobrado, inclusive parcelas futuras. A barra fica vermelha acima de 80%.</li><li>Compra no cartão errado? Abra "Compras e contas deste cartão" e use <b>Mover para…</b>.</li></ul>`],
       ['quitacao', 'Quitação e Dívidas', `<p>As dívidas negativadas entram na fila <b>depois do carro e do consignado</b>, na ordem da aba Dívidas (use ▲▼ para mudar). A previsão usa o valor <b>à vista</b>: quando o dinheiro juntado alcança o acordo da vez, ele é pago naquele mês. Marque <b>Quitada</b> quando pagar de verdade.</p><p>A sobra de cada mês segue uma <b>fila</b>: 1º o financiamento, 2º o consignado, 3º as dívidas negativadas, na ordem da aba Dívidas (▲▼ para mudar).</p><ul>
@@ -1602,7 +1719,7 @@
         <li><b>Financiar já</b>: só aparece se o que vocês já têm cobre a entrada.</li></ul>
         <p>O selo <b>Mais barato</b> marca o menor custo total, e <b>Mais rápido</b> marca quem compra primeiro. No imóvel, informe o <b>aluguel</b> que pagam: enquanto juntam dinheiro, o aluguel também é um custo, e às vezes isso muda a resposta. <b>SAC</b>: a parcela começa mais alta e vai caindo, e o total de juros é menor. <b>Price</b>: a parcela é sempre igual. O botão <b>Criar meta com a entrada</b> cria uma meta para começar a separar o dinheiro.</p>
         <p class="small">São estimativas para comparar caminhos, não recomendação financeira. Antes de assinar, peçam ao banco a simulação com o <b>CET</b> (custo efetivo total, com seguros e taxas) e comparem pelo menos dois bancos.</p>`],
-      ['importar', 'Importar extrato do banco', `<ol><li>No app ou site do banco: <b>Extrato → Exportar</b>, em <b>OFX</b> (melhor) ou CSV.</li><li>Em Este mês, clique em <b>Importar extrato do banco</b> e escolha o arquivo.</li><li>O app confere cada lançamento: <b>✓ É a conta</b> (Luz, Condomínio…), <b>✓ É a fatura</b> do cartão, ou <b>+ Lançar</b> como gasto. Mude o que quiser na lista e clique em <b>Aplicar</b>.</li><li>Marque <b>"Sempre que aparecer…"</b> para o app aprender. Ex.: tudo da DROGASIL vai para Farmácia.</li></ol><p class="small">Importar o mesmo extrato de novo não duplica nada.</p>`],
+      ['importar', 'Importar fatura do cartão', `<p>Em vez de digitar compra por compra, o app lê o arquivo da fatura e lança tudo no cartão certo.</p><ol><li>No app ou site do banco, abra a fatura e baixe em <b>OFX</b> (melhor) ou <b>CSV</b>. No Nubank, o arquivo vem com o dia do vencimento no nome (ex.: Nubank_2026-12-13.ofx).</li><li>Aqui, toque em <b>📥 Importar fatura</b> (aba Cartões, no cartão) ou em <b>Importar fatura do cartão</b> (tela Este mês, ou tecla I) e escolha o arquivo.</li><li>Confira a lista: o app mostra o total e diz se <b>confere</b> com a fatura, escolhe a categoria de cada compra (dá para trocar — ele lembra da próxima vez) e reconhece as <b>parcelas</b> (ex.: "Parcela 3/10" vira um parcelamento com as próximas parcelas já nos meses seguintes).</li><li>Toque em <b>Lançar</b>.</li></ol><p><b>PDF da fatura (o que chega por e-mail):</b> pode usar direto — o app lê o PDF aqui mesmo, sem internet e sem mandar para site nenhum. Ele separa as compras, ignora as "parcelas das próximas faturas" (o app já calcula essas sozinho) e o pagamento da fatura anterior, inclui os encargos (IOF/juros) e confere com o total da fatura. Reconhece o cartão pelo final (ex.: final 1234) e usa a categoria que o banco escreve (restaurante, saúde…) como pista. Já testado com as faturas do <b>Nubank</b>, <b>Itaú</b>, <b>Bradesco/Amazon</b>, <b>C&A Pay</b> e <b>Mercado Pago</b>; outros bancos costumam funcionar, porque quase toda fatura tem data, loja e valor na mesma linha. O PDF precisa estar <b>sem senha</b>: se tiver, abra e use <b>Imprimir → Salvar como PDF</b> e importe o arquivo novo. Não use sites de conversão: eles recebem a fatura inteira.</p><p><b>Se algo não bater:</b> quando a soma das compras não confere com o total da fatura (ou o app não acha o total), aparece um aviso amarelo: confira a lista antes de lançar ou use o arquivo <b>OFX ou CSV</b> do banco, que é sempre exato. O app também avisa se a fatura for de um cartão (final) diferente do escolhido.</p><p><b>Arquivos aceitos:</b> OFX (o melhor) ou CSV — inclusive o CSV do Nubank (date, title, amount). A compra é reconhecida por <b>data + valor + loja</b>, então a mesma fatura em arquivos diferentes (o PDF, o OFX ou o CSV do banco) não duplica. Arquivos feitos por <b>sites de conversão</b> não são aceitos: podem vir incompletos (um deles perdeu um pedágio) — use o PDF original. Nomes que vêm grudados com a cidade ("PADARIA PAOSAO PAUL") são limpos sozinhos, e o vencimento é lido do nome do arquivo (ex.: 2026-12-13).</p><p><b>O que o app faz sozinho:</b> ignora o <b>pagamento da fatura anterior</b>; desconta <b>estornos</b>; deixa desmarcado o que <b>já está no controle</b> (ex.: a linha da Netflix com o mesmo valor, ou a parcela de uma compra já lançada) e o que <b>já foi importado</b> antes — dá para importar o mesmo arquivo duas vezes sem duplicar. <b>Apagou as linhas por engano?</b> É só importar o arquivo de novo: o "já importado" só vale enquanto a compra continua no controle (não precisa excluir o cartão). A fatura entra no mês de planejamento em que ela é paga (fatura que vence em dezembro entra em novembro, como as outras contas). Se o arquivo trouxer o fechamento e o vencimento, o app oferece atualizar os dias do cartão.</p><p><b>Recorrentes e parcelas valem para o futuro:</b> marque <b>↻ Cobrança todo mês</b> nas assinaturas e mensalidades (streaming e assinaturas já vêm marcados): a compra vira uma linha que aparece em <b>todos os meses</b>, inclusive nos que forem incluídos depois. Se o preço mudar, a importação seguinte atualiza <b>daquele mês em diante</b> (os meses anteriores ficam com o preço antigo). Cada <b>parcela</b> (ex.: 3/10) vira um parcelamento que preenche os meses seguintes até a última, e entra no <b>comprometido</b> do cartão (aba Cartões). As parcelas que vieram da planilha original já foram convertidas em parcelamentos; quando a fatura mostrar a contagem certa (ex.: 7/10), o app acerta sozinho.</p><p><b>Nome e ordem:</b> cada compra vira uma linha com o <b>nome da loja</b> (encurtado para caber na coluna Item; dá para corrigir na lista). Compras na mesma loja no mesmo mês somam na mesma linha, e no mês seguinte a mesma linha é reaproveitada. A <b>categoria</b> fica guardada em cada linha e alimenta o "Para onde vai o dinheiro". A lista e os cartões ficam sempre nesta ordem: <b>1º parceladas, 2º cobranças de todo mês, 3º à vista</b>. <b>Previsto:</b> se o cartão tinha um valor só estimado naquele mês, marque "Zerar o que estava só previsto" para o valor real tomar o lugar (sem contar duas vezes). Fatura importada antes no formato antigo (linhas por categoria)? Ao abrir o mesmo arquivo, use <b>Refazer com o nome de cada loja</b>.</p>`],
       ['ir', 'Imposto de Renda', `<p>Na <b>Visão geral</b>, no final, fica o quadro do Imposto de Renda. Ele mostra a renda tributável de cada um pela planilha e se fica até R$ 5 mil por mês (sem imposto desde 2026), entre R$ 5 mil e R$ 7.350 (imposto reduzido) ou acima. Lembra quando costuma ser o prazo e traz uma lista de documentos para ir guardando durante o ano; marque cada um quando tiver em mãos.</p><p>Quem precisa declarar é definido pela Receita todo ano (renda, bens, investimentos…). O app ajuda a conferir, mas a palavra final é do programa da Receita ou de um contador.</p>`],
       ['backup', 'Configurações', `<p>A engrenagem ⚙️ abre o menu de <b>Configurações</b>: uma linha por assunto (nomes da família, blocos e cartões, cores, categorias, celular e computador, pasta, ícone, PIN, backup, cópias, manual e começar do zero). Toque numa linha para abrir; <b>‹ Configurações</b> volta ao menu.</p><p><b>Tudo salva sozinho</b> neste aparelho. O app também guarda <b>cópias automáticas</b> (as últimas 30): ao abrir, antes de atualizar, antes de arquivar um mês e antes de restaurar. Em <b>Cópias automáticas</b>, "Voltar para esta" desfaz tudo até aquele momento. O <b>backup (.json)</b> é o arquivo para guardar fora do aparelho ou restaurar depois; a <b>planilha (.xlsx)</b> e o <b>.csv</b> saem sem senha, guarde com cuidado.</p><p><b>Blocos e cartões:</b> em ⚙️ → <b>Blocos e cartões</b>, o lápis ✏️ de cada bloco muda o nome ou exclui; nos cartões, abre os <b>Dados do cartão</b> (dias, limite, dono), que também ficam na aba <b>Cartões</b>. Ao excluir um bloco com contas, dá para mover as contas para outro bloco. Receitas, Custos fixos, Dívidas e o carro não se excluem, só mudam de nome. <b>Nomes da família:</b> trocar um nome troca também nos cartões e nas linhas.</p><p><b>⇄ Envio direto para o Google Drive (computador):</b> instale o <b>Google Drive para computador</b> (grátis). Ele cria uma unidade no computador (normalmente <b>G:</b>). Em <b>⇄ Celular e computador → Enviar</b> → <b>⚙️ Deixar o envio direto</b>, escolha a pasta <b>G:\\Meu Drive\\envio</b>. Daí em diante, <b>Enviar agora</b> grava o arquivo lá e o Drive sobe sozinho, sem baixar e subir. Para receber no computador, o botão <b>📥 Receber o mais novo da pasta envio</b> pega o último arquivo que veio do celular. Dá também para colar o <b>link da sua pasta envio</b> do site do Drive: o botão <b>Abrir o Google Drive</b> passa a abrir direto nela.</p><p><b>📁 Pasta do controle</b> (no computador): escolha uma vez uma pasta só para o controle (ex.: Documentos → Controle Financeiro, ou uma pasta dentro do <b>Google Drive para computador</b>, que aparece sozinha no Drive do celular). Backups, envios e a cópia antes de apagar vão sempre para ela, em vez de Downloads. Fica na tela de boas-vindas e em ⚙️ Configurações.</p><p><b>⇄ Celular e computador.</b> Cada aparelho guarda os seus dados. Um botão só, no menu (no computador, no topo, com o desenho de um computador e um celular; no celular, no menu ☰), abre duas opções: <b>📤 Enviar deste aparelho</b> e <b>📥 Receber neste aparelho</b>. O caminho é o <b>Google Drive</b> da sua conta Google (o WhatsApp do celular guarda os arquivos numa pasta escondida, por isso não serve). <b>Enviar do computador:</b> salve o arquivo (vai para a pasta do controle) e arraste-o para o Google Drive (botão "Abrir o Google Drive"); se a pasta do controle está dentro do <b>Google Drive para computador</b>, isso é automático. <b>Enviar do celular:</b> "Salvar no Google Drive" → Drive → Salvar. <b>Receber no celular:</b> 📥 Receber → no seletor, <b>☰ → Drive</b> → o arquivo mais novo (sem o app Google Drive, o app mostra o link para instalar). <b>Receber no computador:</b> baixe o arquivo do Google Drive e escolha-o em 📥 Receber. O arquivo é <b>.txt</b> e o app carrega sozinho (não precisa copiar nada). Antes de trocar, o app mostra as datas, <b>avisa em vermelho</b> se o aparelho tem alterações mais novas e guarda uma cópia automática; com PIN, o arquivo vai trancado. Regra do bastão: <b>quem recebe fica igual a quem mandou</b>. Num aparelho novo, o <b>Receber</b> já está na tela de boas-vindas, sem preencher nada.</p><p>O botão <b>⚙️</b> no topo (antes chamado "Backup") abre uma <b>gaveta pela direita</b> (feche no <b>✕</b>, com Esc ou, no celular, com o voltar) e reúne: <b>📌 Ícone na área de trabalho</b> (com o passo a passo do Edge), <b>PIN ou senha</b>, <b>backup</b> (baixar e restaurar), cópias automáticas e <b>Começar do zero</b>.</p><p><b>Começar do zero</b> pede para escrever APAGAR e apaga tudo deste navegador. Se o app estiver aberto em <b>outra janela</b> (a do ícone e uma aba, por exemplo), ela também recomeça sozinha e <b>não grava os dados antigos de volta</b>. O ícone da área de trabalho continua: ele é só a porta, não guarda dados.</p><p><b>O mais importante: o arquivo meus-dados.json.</b> Ele deve ficar na pasta do app (Documentos → ControleFinanceiro), e não em Downloads. O aviso "Seus dados estão só no navegador" tem o botão <b>Proteger agora</b>, que mostra o passo a passo.</p><p><button class="pri" onclick="CF.guiaArquivo()">Abrir o passo a passo do arquivo</button></p><ul><li>Tudo salva sozinho. O app guarda as <b>30 últimas cópias automáticas</b> (Backup → Cópias automáticas → Voltar para esta).</li><li><b>Guardar os dados num arquivo</b>: cria o meus-dados.json. Se ficar numa pasta do OneDrive, também fica na nuvem.</li>
         <li><b>Começar do zero (apagar tudo)</b>: apaga todos os dados, o histórico, as cópias automáticas e o PIN deste aparelho, e abre o app como na primeira vez. Pede confirmação (escrever APAGAR) e oferece baixar um backup antes.</li><li><b>Baixar backup (.json)</b>: uma cópia para guardar em outro lugar. <b>Baixar planilha do Excel (.xlsx)</b>: tudo em abas.</li><li>Use o app em <b>uma janela só</b>. Se abrir duas, a segunda fica só para leitura.</li><li><b>Começar do zero</b> (Backup): monta um controle novo pelo assistente. O atual vira uma cópia automática.</li></ul>`],
@@ -1640,7 +1757,7 @@
       return `<details class="card sec sf g-${esc(g.id)} cartao ${c.cancelado ? 'cancelado' : ''}" data-sf="ct:${esc(g.id)}"><summary class="sf-s"><span class="sf-t"><b style="color:var(--gc)">${esc(g.n)}</b>${c.cancelado ? ' <span class="selo">Cancelado</span>' : ''}<small>Fecha ${dia(c.fech)} · vence ${dia(c.venc)}${c.limite != null ? ' · limite ' + f0(c.limite) : ''}</small></span>
         <span class="sf-v"><small>fatura de ${ml(A)}</small><b>${f(fat0)}</b>${c.limite != null ? `<small class="${r.livre < 0 ? 'neg' : 'pos'}">livre ${f(r.livre)}</small>` : ''}</span><i class="chev" aria-hidden="true"></i></summary>
        <div class="row" style="justify-content:space-between;align-items:flex-start;margin-top:10px"><div></div>
-        <div class="row">${c.cancelado ? `<button data-ct-reat="${esc(g.id)}">Reativar</button>` : `<button class="pri" data-ct-compra="${esc(g.id)}">+ Compra</button><button data-ct-cfg="${esc(g.id)}">${ICON.lapis} Dados do cartão</button><button data-ct-canc="${esc(g.id)}">Cancelar cartão</button>`}<button class="dang" data-ct-del="${esc(g.id)}">${ICON.lixo} Excluir</button></div></div>
+        <div class="row">${c.cancelado ? `<button data-ct-reat="${esc(g.id)}">Reativar</button>` : `<button class="pri" data-ct-compra="${esc(g.id)}">+ Compra</button><button data-ct-cfg="${esc(g.id)}">${ICON.lapis} Dados do cartão</button><button data-ct-imp="${esc(g.id)}">📥 Importar fatura</button><button data-ct-canc="${esc(g.id)}">Cancelar cartão</button>`}<button class="dang" data-ct-del="${esc(g.id)}">${ICON.lixo} Excluir</button></div></div>
        ${c.cancelado ? `<div class="av" style="margin-top:12px">Este cartão foi cancelado: não recebe compras novas. ${r.compras.length ? 'As parcelas que faltam continuam nas faturas até acabar (' + f(r.comprometido) + ').' : 'Não há parcelas pendentes; se quiser, pode excluir.'}</div>` : ''}
        ${falta && !c.cancelado ? `<div class="av" style="margin-top:12px">${ICON.alerta} Falta informar ${[!c.fech && 'o dia de fechamento', !c.venc && 'o dia de vencimento', c.limite == null && 'o limite'].filter(Boolean).join(', ')}. Clique em <b>Dados do cartão</b>.</div>` : ''}
        <div class="grid" style="margin-top:14px">
@@ -1657,6 +1774,7 @@
     ${donos.map(d => { const cs = cards.filter(g => (g.cartao.dono || 'Sem dono') === d); return `<h2 class="dono">${esc(d)} <span class="cont">${cs.length} ${cs.length === 1 ? 'cartão' : 'cartões'}</span></h2>${cs.map(secao).join('') || `<p class="mute">Nenhum cartão de ${esc(d)}. <button class="lnk" data-ct-novo="${esc(d)}">+ Cadastrar</button></p>`}`; }).join('')}`;
     sanfona('ct', null);
     $$('[data-ct-cfg]').forEach(b => b.onclick = () => dadosCartao(b.dataset.ctCfg));
+    $$('[data-ct-imp]').forEach(b => b.onclick = () => { impCartao = b.dataset.ctImp; imp = null; location.hash = 'importar'; });
     $$('[data-ct-canc]').forEach(b => b.onclick = () => { const g = S.groups.find(x => x.id === b.dataset.ctCanc), r = CF.resumoCartao(S, g, A, 1);
       confirma('Cancelar ' + g.n + '?', 'O cartão deixa de receber compras novas. ' + (r.compras.length ? 'As ' + r.compras.length + ' compra(s) parcelada(s) que ainda faltam (' + f(r.comprometido) + ') continuam nas faturas até acabar.' : 'Não há parcelas pendentes.') + ' Contas fixas lançadas nele (como assinaturas) param a partir do mês que vem.', 'Cancelar cartão',
         () => commit(s => { const x = s.groups.find(y => y.id === g.id); x.cartao.cancelado = CF.hojeISO(); const prox = nextYm(A); x.lines.forEach(l => { if (!l.pc) { if (l.rec) { l.rec.fim = A; } Object.keys(l.v).forEach(ym => { if (ym >= prox) delete l.v[ym]; }); l.naoRepetir = true; } }); }, 'Cartão cancelado: ' + g.n)); });
@@ -1683,9 +1801,9 @@
     const outros = S.groups.filter(x => x !== g && x.tipo === g.tipo && !(x.cartao && x.cartao.cancelado)), n = g.lines.filter(l => !l.car).length;
     modal('Excluir ' + g.n + '?', n ? `<p>Este bloco tem <b>${n} linha(s)</b>. O que fazer com elas?</p>
       ${outros.length ? `<label class="chk"><input type="radio" name="ex-o" value="mover" checked><span>Mover para <select id="ex-dest">${outros.map(o => `<option value="${esc(o.id)}">${esc(o.n)}</option>`).join('')}</select></span></label>` : ''}
-      <label class="chk"><input type="radio" name="ex-o" value="apagar" ${outros.length ? '' : 'checked'}><span>Apagar junto (somem do planejamento, inclusive meses passados)</span></label>` : '<p>O bloco está vazio e sai da lista.</p>',
+      <label class="chk"><input type="radio" name="ex-o" value="apagar" ${outros.length ? '' : 'checked'}><span>Apagar junto (saem do planejamento; o que já foi arquivado fica no histórico)</span></label>` : '<p>O bloco está vazio e sai da lista.</p>',
       [{ t: 'Voltar' }, { t: 'Excluir bloco', c: 'dang', fn: o => { const op = n ? o.querySelector('input[name=ex-o]:checked').value : 'apagar', dest = op === 'mover' ? o.querySelector('#ex-dest').value : null;
-        commit(s => { const x = s.groups.find(y => y.id === gid); if (dest) s.groups.find(y => y.id === dest).lines.push(...x.lines.filter(l => !l.car)); s.groups = s.groups.filter(y => y.id !== gid); }, 'Bloco excluído: ' + g.n + (dest ? ' (linhas movidas para ' + S.groups.find(y => y.id === dest).n + ')' : '')); } }]);
+        commit(s => { const x = s.groups.find(y => y.id === gid); if (dest) s.groups.find(y => y.id === dest).lines.push(...x.lines.filter(l => !l.car)); else x.lines.forEach(l => guardarNoHistorico(s, x, l)); s.groups = s.groups.filter(y => y.id !== gid); }, 'Bloco excluído: ' + g.n + (dest ? ' (linhas movidas para ' + S.groups.find(y => y.id === dest).n + ')' : '')); } }]);
   }
   function novoBloco() {
     modal('Novo bloco', `<p>O que vai ser o bloco novo?</p><div class="col"><button class="pri" data-nb="cartao">💳 Um cartão de crédito</button><button data-nb="out">📋 Um grupo de despesas (ex.: Filhos, Casa da praia)</button><button data-nb="in">💰 Um grupo de receitas (ex.: Aluguéis)</button></div>`, [{ t: 'Cancelar' }], (o, fechar) => {
@@ -1714,17 +1832,19 @@
     const g = S.groups.find(x => x.id === gid), outros = S.groups.filter(x => x.cartao && x !== g && !x.cartao.cancelado), n = g.lines.length;
     modal('Excluir ' + g.n + '?', n ? `<p>Este cartão tem <b>${n} compra(s) ou conta(s)</b> lançadas. O que fazer com elas?</p>
       ${outros.length ? `<label class="chk"><input type="radio" name="ex-o" value="mover" checked><span>Mover para <select id="ex-dest">${outros.map(o => `<option value="${esc(o.id)}">${esc(o.n)}</option>`).join('')}</select></span></label>` : ''}
-      <label class="chk"><input type="radio" name="ex-o" value="apagar" ${outros.length ? '' : 'checked'}><span>Apagar junto (somem do planejamento e das faturas, inclusive meses passados)</span></label>
+      <label class="chk"><input type="radio" name="ex-o" value="apagar" ${outros.length ? '' : 'checked'}><span>Apagar junto (saem do planejamento e das faturas; o que já foi arquivado fica no histórico)</span></label>
       <p class="small mute">Se o cartão só foi cancelado mas ainda tem parcelas a pagar, use <b>Cancelar cartão</b> em vez de excluir.</p>` : '<p>O cartão não tem compras lançadas e sai da lista.</p>',
       [{ t: 'Voltar' }, { t: 'Excluir cartão', c: 'dang', fn: o => { const op = n ? o.querySelector('input[name=ex-o]:checked').value : 'apagar', dest = op === 'mover' ? o.querySelector('#ex-dest').value : null;
-        commit(s => { const x = s.groups.find(y => y.id === gid); if (dest) s.groups.find(y => y.id === dest).lines.push(...x.lines); s.groups = s.groups.filter(y => y.id !== gid); }, 'Cartão excluído: ' + g.n + (dest ? ' (compras movidas para ' + S.groups.find(y => y.id === dest).n + ')' : '')); } }]);
+        commit(s => { const x = s.groups.find(y => y.id === gid); if (dest) s.groups.find(y => y.id === dest).lines.push(...x.lines); else x.lines.forEach(l => guardarNoHistorico(s, x, l)); s.groups = s.groups.filter(y => y.id !== gid); }, 'Cartão excluído: ' + g.n + (dest ? ' (compras movidas para ' + S.groups.find(y => y.id === dest).n + ')' : '')); } }]);
   }
   /* compara nomes sem diferenciar maiúsculas, acentos e espaços ("Luiza Itaú" = "luiza itau") */
   const mesmoNome = (a, b) => { const n = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); return n(a) === n(b); };
   /* fechamento costuma ser ~7 dias corridos antes do vencimento */
-  const fechSugerido = v => { const d = parseInt(v, 10); if (!(d >= 1 && d <= 31)) return ''; const f_ = d - 7; return String(f_ >= 1 ? f_ : f_ + 30); };
-  function sugerirFech(vEl, fEl) { const upd = () => { const s_ = fechSugerido(vEl.value); fEl.placeholder = s_ ? 'ex.: ' + s_ + ' (7 dias antes)' : 'ex.: 25'; if (!fEl.value.trim() && s_ && fEl.dataset.auto !== '0') { fEl.value = s_; fEl.dataset.auto = '1'; } else if (fEl.dataset.auto === '1' && s_) fEl.value = s_; };
-    vEl.addEventListener('input', upd); fEl.addEventListener('input', () => { fEl.dataset.auto = '0'; }); }
+  /* quantos dias antes do vencimento a fatura fecha (conferido nas faturas: Nubank e Itaú 7, Mercado Pago 5, Bradesco/Amazon e C&A cerca de 15) */
+  const diasAntes = b => { const x = CF.semAcento(b || ''); return /mercado ?pago|mercado ?livre/.test(x) ? 5 : /bradesc|amazon|c&a|\bcea\b/.test(x) ? 15 : 7; };
+  const fechSugerido = (v, b) => { const d = parseInt(v, 10); if (!(d >= 1 && d <= 31)) return ''; const f_ = d - diasAntes(b); return String(f_ >= 1 ? f_ : f_ + 30); };
+  function sugerirFech(vEl, fEl, bEl) { const upd = () => { const s_ = fechSugerido(vEl.value, bEl && bEl.value); fEl.placeholder = s_ ? 'ex.: ' + s_ + ' (' + diasAntes(bEl && bEl.value) + ' dias antes)' : 'ex.: 25'; if (!fEl.value.trim() && s_ && fEl.dataset.auto !== '0') { fEl.value = s_; fEl.dataset.auto = '1'; } else if (fEl.dataset.auto === '1' && s_) fEl.value = s_; };
+    vEl.addEventListener('input', upd); if (bEl) bEl.addEventListener('input', upd); fEl.addEventListener('input', () => { fEl.dataset.auto = '0'; }); }
   function dadosCartao(gid, donoPadrao) {
     const g = gid ? S.groups.find(x => x.id === gid) : null, c = g ? g.cartao : { fech: null, venc: null, limite: null, dono: donoPadrao || S.nomes[0] || '' };
     const banco = g ? (c.banco || g.n.split('—')[0].replace(/^Cart[aã]o\s*/i, '').trim()) : '';
@@ -1733,9 +1853,9 @@
       <label>De quem é<select id="cc-d">${[...new Set([...S.nomes, c.dono].filter(Boolean))].map(n => `<option ${n === c.dono ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__novo">Outra pessoa…</option></select></label>
       <label id="cc-dn" hidden>Nome da pessoa<input type="text" id="cc-dnv"></label>
       <label>Dia de vencimento<input type="text" class="in" id="cc-v" inputmode="numeric" value="${c.venc || ''}" placeholder="ex.: 5"></label>
-      <label>Dia de fechamento da fatura<input type="text" class="in" id="cc-f" inputmode="numeric" value="${c.fech || ''}" placeholder="${c.venc ? 'ex.: ' + fechSugerido(c.venc) + ' (7 dias antes)' : 'ex.: 25'}" ${c.fech ? 'data-auto="0"' : ''}></label>
+      <label>Dia de fechamento da fatura<input type="text" class="in" id="cc-f" inputmode="numeric" value="${c.fech || ''}" placeholder="${c.venc ? 'ex.: ' + fechSugerido(c.venc, banco) + ' (' + diasAntes(banco) + ' dias antes)' : 'ex.: 25'}" ${c.fech ? 'data-auto="0"' : ''}></label>
       <label>Limite total (R$)<input type="text" class="in" id="cc-l" inputmode="decimal" value="${c.limite != null ? NUM.format(c.limite) : ''}"></label></div>
-      <p class="small mute">O fechamento costuma ser <b>7 dias antes</b> do vencimento: o app preenche sozinho, confira no aplicativo do banco.</p>`,
+      <p class="small mute">O fechamento muda de banco para banco (Nubank e Itaú: 7 dias antes do vencimento; Mercado Pago: 5; Bradesco, Amazon e C&A: cerca de 15). O app sugere pelo nome do banco; confira na fatura. Ao importar a fatura em PDF, o app lê o dia certo e oferece atualizar.</p>`,
       [{ t: 'Fechar' }, {
         t: 'Salvar', c: 'pri', fn: o => {
           const b = o.querySelector('#cc-b').value.trim(); let dono = o.querySelector('#cc-d').value; if (dono === '__novo') dono = o.querySelector('#cc-dnv').value.trim();
@@ -1752,7 +1872,7 @@
             else { const ult = s.groups.map((y, k) => y.cartao ? k : -1).filter(k => k >= 0).pop(), i = ult != null ? ult + 1 : Math.max(0, s.groups.findIndex(y => y.id === 'div')); s.groups.splice(i, 0, { id: uid(), n, tipo: 'out', lines: [], cartao: dados }); }
           }, (g ? 'Cartão atualizado: ' : 'Cartão novo: ') + n);
         }
-      }], (o, fechar) => { o.querySelector('#cc-d').onchange = e => { o.querySelector('#cc-dn').hidden = e.target.value !== '__novo'; }; sugerirFech(o.querySelector('#cc-v'), o.querySelector('#cc-f'));
+      }], (o, fechar) => { o.querySelector('#cc-d').onchange = e => { o.querySelector('#cc-dn').hidden = e.target.value !== '__novo'; }; sugerirFech(o.querySelector('#cc-v'), o.querySelector('#cc-f'), o.querySelector('#cc-b'));
         if (g) o.querySelector('.acts').insertAdjacentHTML('afterbegin', `<button class="dang" data-cc-del style="margin-right:auto">${ICON.lixo} Excluir cartão</button>`), o.querySelector('[data-cc-del]').onclick = () => { fechar(); setTimeout(() => excluirCartao(g.id), 0); }; });
   }
   function compraCartao(gid) {
@@ -1792,7 +1912,7 @@
     S.metas.forEach(m => itens.push({ t: m.n, s: 'Meta · ' + f(m.alvo), ir: () => { location.hash = 'metas'; } }));
     S.pend.forEach(p => itens.push({ t: p.t, s: 'Pendência', ir: () => { location.hash = 'painel'; } }));
     S.groups.filter(g => g.cartao).forEach(g => itens.push({ t: g.n, s: 'Cartão', ir: () => { location.hash = 'cartoes'; } }));
-    [['Importar extrato', 'importar'], ['Relatório do mês (PDF)', 'relatorio'], ['Este mês', 'mes'], ['Visão geral', 'painel'], ['Meses', 'meses'], ['Cartões', 'cartoes'], ['Quitação', 'quitacao'], ['Dívidas', 'dividas'], ['Metas', 'metas'], ['Simulador E se', 'simulador']].forEach(([t, h]) => itens.push({ t, s: 'Tela', ir: () => { location.hash = h; } }));
+    [['Importar fatura do cartão', 'importar'], ['Relatório do mês (PDF)', 'relatorio'], ['Este mês', 'mes'], ['Visão geral', 'painel'], ['Meses', 'meses'], ['Cartões', 'cartoes'], ['Quitação', 'quitacao'], ['Dívidas', 'dividas'], ['Metas', 'metas'], ['Simulador E se', 'simulador']].forEach(([t, h]) => itens.push({ t, s: 'Tela', ir: () => { location.hash = h; } }));
     const norm = x => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     modal('Buscar', `<input type="text" id="bs-q" placeholder="Digite: drogaria, itaú, cartão, metas…" aria-label="Buscar" autocomplete="off"><ul class="list busca" id="bs-r" role="listbox"></ul>
       <p class="small mute">Atalhos: <b>Ctrl+K</b> buscar · <b>N</b> lançar gasto · <b>C</b> compra no cartão · <b>I</b> importar extrato · <b>←/→</b> mês anterior/próximo · <b>1 a 8</b> trocar de tela · <b>Ctrl+Z / Ctrl+Y</b> desfazer/refazer · <b>?</b> manual</p>`, [{ t: 'Fechar' }], (o, fechar) => {

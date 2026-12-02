@@ -32,6 +32,14 @@ IMPORTANTE
   Chrome. Use sempre o mesmo navegador (o atalho abre no Edge).
 - Lista do mercado no celular: aba Mercado > "Levar para o celular".
 
+IMPORTAR A FATURA DO CARTÃO
+- Aba Cartões > "Importar fatura". Serve o PDF da fatura (o que chega por
+  e-mail), lido no próprio aparelho, ou o arquivo OFX/CSV do banco.
+- O PDF precisa estar SEM SENHA. Se tiver: abra e use Imprimir > Salvar
+  como PDF. Não use sites de conversão: eles recebem a fatura inteira.
+- Se aparecer o aviso de que a soma não bateu com o total, confira a lista
+  ou use o arquivo OFX/CSV do banco (sempre exato).
+
 O QUE O APP BUSCA NA INTERNET
 - Só as cotações do letreiro (dólar, euro, bolsas, Selic, CDI, inflação,
   bitcoin, petróleo), em fontes públicas. Nenhum dado seu é enviado.

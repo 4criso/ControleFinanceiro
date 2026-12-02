@@ -47,9 +47,9 @@
   function lerExtratoCSV(txt) {
     const rows = parseCSV(txt); if (rows.length < 2) throw new Error('O arquivo CSV está vazio.');
     // acha a linha de cabeçalho (a que tem "data")
-    let hi = rows.findIndex(r => r.some(c => /^data/.test(semAcento(c)))); if (hi < 0) hi = 0;
+    let hi = rows.findIndex(r => r.some(c => /^(data|date|dt\b)/.test(semAcento(c).trim()))); if (hi < 0) hi = 0;   // Nubank: date,title,amount
     const h = rows[hi].map(semAcento), col = re => h.findIndex(c => re.test(c));
-    const cData = col(/^data/), cDesc = col(/descri|historico|lancamento|estabelecimento|titulo|detalhe/), cVal = col(/^valor|quantia|montante|amount/);
+    const cData = col(/^\s*(data|date|dt\b)/), cDesc = col(/descri|historico|lancamento|estabelecimento|titulo|title|detalhe|memo|loja/), cVal = col(/^\s*(valor|quantia|montante|amount|vlr)/);
     const cDeb = col(/debito|saida/), cCred = col(/credito|entrada/);
     if (cData < 0 || (cVal < 0 && cDeb < 0)) throw new Error('Não achei as colunas de data e valor. O CSV precisa ter cabeçalho com "Data" e "Valor".');
     const out = [];
@@ -79,6 +79,176 @@
   }
   /* mesmo lançamento repetido no mesmo dia (ex.: 2 cafés iguais) ganha sufixo, para não sumir */
   function dedup(l) { const n = {}; return l.map(t => { n[t.id] = (n[t.id] || 0) + 1; return n[t.id] > 1 ? Object.assign({}, t, { id: t.id + '#' + n[t.id] }) : t; }); }
+  /* ---------- FATURA DO CARTÃO (OFX ou CSV): compras, parcelas, pagamento e estornos ---------- */
+  /* prefixos de maquininha/intermediário que não fazem parte do nome da loja */
+  const PREFIXOS = /^(ifd|ifood|mp|mercadopago|pg|pag|pags|pagseguro|ebw|ebn|dl|dm|pp|ppro|paypal|sumup|stone|ec|zp|zig|smp|htm|sq|ame|picpay|pic|iz|ton|cielo|getnet|bc|mlp|amz|apl)\s*\*\s*/i;
+  /* nome curto da loja, para caber na coluna Item: tira códigos com número, siglas de empresa e pedaços cortados no fim */
+  const SOBRA = /^(ltda|me|epp|eireli|sa|s\/a|as|cia|com|comercio|comercial|servicos|serv|industria|ind|distribuidora|dist|filial|loja|lj|br|bra|brasil|de|da|do|das|dos|e|lo|ct|sp|rj)$/i;
+  /* cidade grudada no fim (fatura do Itaú e outros): "PADARIA PAOSAO PAUL", "LOJA MODASAO PAULOBRA", "FLORICULTURACAMPINASBRA" */
+  const CIDADE = /\s*(?:s[aã]o[ -]?pa(?:u(?:l(?:o)?)?)?|s[aã]o[ -]?p|s[aã]o-\w{1,3}|s[aã]o|rio de j(?:an(?:eiro)?)?|rio de|osasco|osasc|barueri|carapicuiba|guarulhos|campinas|santo andre|sto andre|s[aã]o bernardo|diadema|cotia|jundiai|taboao|itapevi|mogi)\s*(?:bra?|br)?\s*$/i;
+  function encurtar(n) {
+    let r = String(n || '').replace(/\s+/g, ' ').trim();
+    // códigos com número: "1269SA", "138S", "2IWLBTSAO", "006" saem inteiros; número no meio de palavras separa ("SILVA1SAO" → "SILVA SAO")
+    r = r.split(' ').map(w => /\d/.test(w) ? (/^\p{L}{3,}\d+\p{L}+$/u.test(w) ? w.replace(/\d+/g, ' ') : '') : w).join(' ').replace(/\s+/g, ' ').trim();
+    for (let k = 0; k < 6; k++) {
+      const antes = r, p = r.split(' ');
+      while (p.length > 1 && (SOBRA.test(p[p.length - 1].replace(/[.,]/g, '')) || p[p.length - 1].replace(/[^\p{L}]/gu, '').length <= 1)) p.pop();
+      r = p.join(' ');
+      const semC = r.replace(CIDADE, '').trim(); if (semC.replace(/[^\p{L}]/gu, '').length >= 3) r = semC;
+      if (r === antes) break;
+    }
+    if (/[a-z][A-Z]/.test(r)) r = r.replace(/([a-z])([A-Z])/g, '$1 $2');                       // "PadariaBomPao" → "Padaria Bom Pao"
+    const p2 = r.split(' '); while (p2.length > 1 && SOBRA.test(p2[p2.length - 1])) p2.pop(); r = p2.join(' ');
+    if (r.length > 26) { r = r.slice(0, 26); const k = r.lastIndexOf(' '); if (k > 12) r = r.slice(0, k); }
+    return r.trim();
+  }
+  const GENERICO = /^(compra|compras)(\s+(parcelada|a vista|à vista|nacional|internacional|no cr[eé]dito))?(\s+(sem|com)\s+juros)?\s*$/i;
+  function partesDaCompra(desc) {
+    let n = String(desc || '').replace(/\s+/g, ' ').trim(), k = 0, tot = 0, m;
+    // parcela: "Loja - Parcela 2/10", "LOJA PARC 02/10", "Loja 2 de 10", "LOJA 02/10"
+    if ((m = n.match(/[\s-]*\bparc(?:ela)?\.?\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\b.*$/i)) || (m = n.match(/\s*\(\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*\).*$/)) || (m = n.match(/\s+-?\s*(\d{1,2})\s*de\s*(\d{1,2})\s*$/i)) || (m = n.match(/\s+(0\d|1\d|2[0-4])\/(0[2-9]|1\d|2[0-4])\s*$/))) {
+      const a = +m[1], b = +m[2]; if (b >= 2 && b <= 48 && a >= 1 && a <= b) {
+        k = a; tot = b; const antes = n.slice(0, m.index).trim(), depois = m[0].replace(/^[\s-]*(parc(?:ela)?\.?\s*\d{1,2}\s*(?:\/|de)\s*\d{1,2}|\(\s*\d{1,2}\s*\/\s*\d{1,2}\s*\))/i, '').replace(/^[\s-]+/, '').trim();
+        n = !GENERICO.test(antes) ? antes : depois || antes;   // "Compra Parcelada sem Juros Parc.2/5 C&A - LOJA" → a loja vem depois
+      }
+    }
+    n = n.replace(/^compras?\s+(parcelada|[aà] vista|nacional|internacional)(\s+(sem|com)\s+juros)?\s+(?=\S)/i, '');   // "Compra Parcelada sem Juros LOJA" → "LOJA"
+    n = n.replace(/^[•·*]{2,}\s*\d{4}\s+/, '');   // Nubank: "•••• 1234 Loja" (final do cartão antes do nome)
+    const pre = (n.match(PREFIXOS) || [''])[0].replace(/[\s*]/g, '').toLowerCase();
+    n = n.replace(PREFIXOS, '').replace(/\s*-\s*nupay\s*$/i, '').replace(/\*/g, ' ').replace(/\s+-\s*$/, '').replace(/\s+/g, ' ').trim();
+    if (n === n.toUpperCase() && /[A-Z]/.test(n)) n = n.toLowerCase().replace(/(^|[\s.-])(\p{L})/gu, (x, a, b) => a + b.toUpperCase());
+    n = encurtar(n.replace(/\.com(\.br)?\b/ig, ''));
+    if (n === n.toUpperCase() && /[A-Z]/.test(n)) n = n.toLowerCase().replace(/(^|[\s.-])(\p{L})/gu, (x, a, b) => a + b.toUpperCase());
+    n = n.replace(/\b(\p{L})&(\p{L})\b/gu, (x, a, b) => (a + '&' + b).toUpperCase());   // "C&a" → "C&A"
+    if (pre === 'ifd' || pre === 'ifood') n = 'iFood — ' + n;
+    if (/^mercado ?livre\b/i.test(n)) { const r = n.replace(/^mercado ?livre\s*/i, '').trim(); n = 'Mercado Livre' + (r && !/^mercado ?l/i.test(r) ? ' — ' + r : ''); }
+    return { nome: n || String(desc || '').trim(), k, tot, pre };
+  }
+  function lerFatura(nome, buf) {
+    const txt = decodificar(buf), ehOfx = /\.ofx$/i.test(nome) || /<OFX>|OFXHEADER/i.test(txt);
+    let lista, ini = null, fim = null, banco = '', total = null, fechOk = false;
+    if (ehOfx) {
+      const tg = t => { const m = txt.match(new RegExp('<' + t + '>([^<\\r\\n]*)', 'i')); return m ? m[1].trim() : ''; };
+      if (/^9{6,}$/.test(tg('ACCTID'))) throw new Error('Este OFX foi feito por um site de conversão, não pelo banco, e pode vir incompleto. Use o PDF original da fatura (o app lê direto) ou o OFX baixado do aplicativo do banco.');
+      ini = lerData(tg('DTSTART')); fim = lerData(tg('DTEND')); banco = tg('ORG');
+      const bal = parseFloat((tg('BALAMT') || '').replace(',', '.')); if (isFinite(bal) && Math.abs(bal) > 0.005) total = CF.fixo(Math.abs(bal));   // 0,00 = arquivo sem o total
+      lista = lerOFX(txt).map(t => Object.assign({}, t, { valor: CF.fixo(-t.valor) }));   // no OFX do cartão, compra vem negativa
+      // o fim do período é o dia do fechamento quando o OFX é de cartão (Nubank: DTEND); se for só a data da última compra, não serve
+      const ultima = lista.map(t => t.data).sort().pop();
+      fechOk = !!fim && /<CCSTMTRS>/i.test(txt) && fim !== ultima;
+    } else {
+      lista = lerExtratoCSV(txt);
+      const pos = lista.filter(t => t.valor > 0).length;                       // no CSV (ex.: Nubank) a compra costuma vir positiva
+      if (pos < lista.length / 2) lista = lista.map(t => Object.assign({}, t, { valor: CF.fixo(-t.valor) }));
+      const ds = lista.map(t => t.data).sort(); ini = ds[0] || null; fim = ds[ds.length - 1] || null;
+    }
+    const ok = (a, m, d) => +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31 ? a + '-' + m + '-' + d : null;
+    let mArq = String(nome).match(/(?:^|[^\d])(20\d\d)[-_.](\d\d)[-_.](\d\d)(?:[^\d]|$)/), dataArq = mArq ? ok(mArq[1], mArq[2], mArq[3]) : null;
+    if (!dataArq && (mArq = String(nome).match(/(?:^|[^\d])(\d\d)[-_.](\d\d)[-_.](20\d\d)(?:[^\d]|$)/))) dataArq = ok(mArq[3], mArq[2], mArq[1]);
+    const trans = lista.map(t => {
+      const p = partesDaCompra(t.desc), d = semAcento(t.desc);
+      const tipo = t.valor > 0 ? 'compra' : /pagamento|pgto|pag fatura|recebido/.test(d) ? 'pagamento' : 'estorno';
+      return Object.assign({}, t, p, { tipo, valor: CF.fixo(Math.abs(t.valor)) });
+    });
+    if (!trans.some(t => t.tipo === 'compra')) throw new Error('Não encontrei compras neste arquivo. Ele é mesmo a fatura do cartão?');
+    return { trans, ini, fim, banco, total, dataArq, ofx: ehOfx, fechOk };
+  }
+  /* ---------- FATURA EM PDF (lida aqui mesmo, sem internet: pdf.js da Mozilla embutido) ---------- */
+  let pdfjs = null;
+  function carregarScript(src) { return new Promise((ok, er) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => er(new Error('Não consegui carregar o leitor de PDF.')); document.head.appendChild(el); }); }
+  async function leitorPdf() {
+    if (pdfjs) return pdfjs;
+    if (!window.CF_PDFJS) await carregarScript('js/pdfjs-embutido.js');
+    const url = t => URL.createObjectURL(new Blob([t], { type: 'text/javascript' }));
+    let lib, wk;
+    try { lib = await import(url(window.CF_PDFJS.lib)); wk = url(window.CF_PDFJS.worker); globalThis.pdfjsWorker = await import(wk); }
+    catch (e) { throw new Error('Este navegador não conseguiu abrir o leitor de PDF (pode estar desatualizado). Atualize o navegador ou use o arquivo OFX/CSV do banco.'); }
+    lib.GlobalWorkerOptions.workerSrc = wk;   // roda na própria página (funciona aberto do arquivo, sem servidor)
+    return (pdfjs = lib);
+  }
+  /* linhas do PDF: cada pedaço de texto com sua posição; agrupa pela altura (y) e ordena da esquerda para a direita */
+  async function linhasDoPdf(buf) {
+    const lib = await leitorPdf(), linhas = [];
+    let doc; try { doc = await lib.getDocument({ data: buf, isEvalSupported: false }).promise; }
+    catch (e) { if (e && (e.name === 'PasswordException' || /password/i.test(e.message))) throw new Error('Este PDF está protegido por senha. Abra o PDF, use Imprimir → Salvar como PDF (o novo arquivo fica sem senha) e importe esse. Ou use o arquivo OFX/CSV do banco.'); throw new Error('Este PDF não abriu (arquivo danificado?). Tente baixar de novo, ou use o arquivo OFX/CSV do banco.'); }
+    for (let p = 1; p <= doc.numPages; p++) {
+      const tc = await (await doc.getPage(p)).getTextContent(), its = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str.replace(/[\u2212\u2013]/g, '-').replace(/\s+/g, ' ').trim(), x: i.transform[4], y: i.transform[5], w: i.width || 0, p }));
+      its.sort((a, b) => b.y - a.y || a.x - b.x);
+      for (const it of its) { const l = linhas.find(r => r.p === p && Math.abs(r.y - it.y) <= 2.5); if (l) l.its.push(it); else linhas.push({ p, y: it.y, its: [it] }); }
+    }
+    linhas.forEach(l => l.its.sort((a, b) => a.x - b.x));
+    return linhas.sort((a, b) => a.p - b.p || b.y - a.y);
+  }
+  const MESES_ABR = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+  const DINHEIRO = /^-?\s*(R\$\s*)?-?\s*\d{1,3}(\.\d{3})*,\d{2}\s?-?$/;
+  /* categoria que o próprio banco escreve embaixo da compra (Itaú: "restaurante SAO PAULO") → categoria do app */
+  const CAT_BANCO = { restaurante: 'alimentacao', restaurantes: 'alimentacao', supermercado: 'mercado', supermercados: 'mercado', 'saude': 'saude', 'vestuario': 'roupas', eletronicos: 'tecnologia', casa: 'utilidades', transporte: 'carro', 'educacao': 'educacao', lazer: 'lazer', turismo: 'viagens', viagem: 'viagens', 'hospedagem': 'viagens', farmacia: 'saude', 'drogaria': 'saude', 'combustivel': 'carro', 'beleza': 'beleza', pet: 'pets', 'esporte': 'esporte' };
+  async function lerFaturaPDF(nome, buf) {
+    const L = await linhasDoPdf(buf), tudo = L.map(l => l.its.map(i => i.s).join(' ')).join('\n'), ts = semAcento(tudo);
+    if (!tudo.replace(/\s/g, '')) throw new Error('Este PDF não tem texto (parece uma foto ou digitalização). Use o PDF original do banco ou o arquivo OFX/CSV.');
+    if (/saldo inicial|saldo final do per[ií]odo|total de entradas|extrato (da conta|gerado)/i.test(tudo) && !/total (desta|da) fatura|vencimento/i.test(tudo)) throw new Error('Este PDF é o extrato da conta corrente, não a fatura do cartão. A importação do extrato da conta é a próxima etapa do app.');
+    if (!/fatura|cartao|cart[aã]o de cr[eé]dito|lancamentos|lançamentos/i.test(tudo)) throw new Error('Este PDF não parece ser uma fatura de cartão. Se for, tente o arquivo OFX ou CSV do banco.');
+    const dmy = t => { let m = String(t).match(/(\d{2})\/(\d{2})\/(\d{4})/); if (m) return m[3] + '-' + m[2] + '-' + m[1];
+      m = String(t).match(/(\d{2}) (jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\w*\.? (\d{4})/i); return m ? m[3] + '-' + String(MESES_ABR[m[2].toLowerCase()]).padStart(2, '0') + '-' + m[1] : null; };
+    const DT = '(\\d{2}\\/\\d{2}\\/\\d{4}|\\d{2} (?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\\w*\\.? \\d{4})', rx = t => new RegExp(t.replace('@', DT), 'i');
+    const achar = re => { const m = tudo.match(re); return m ? m[1] : null; };
+    // rótulo com o valor embaixo (Bradesco/C&A/Mercado Pago: "Total da fatura" e, na linha de baixo, "R$ 123,45")
+    const sob = (reRot, reVal) => { for (const l of L) for (const it of l.its) if (reRot.test(it.s)) {
+        const lado = l.its.find(z => z.x > it.x && reVal.test(z.s)); if (lado && lado.x - (it.x + it.w) < 60) return lado.s;
+        const c = L.filter(m => m.p === l.p && m.y < l.y && l.y - m.y <= 62).flatMap(m => m.its).filter(z => reVal.test(z.s) && z.x > it.x - 30 && z.x < it.x + 60);
+        if (c.length) return c.sort((a, b) => b.y - a.y)[0].s; } return null; };
+    const R_DIN = /^R[S$]?\s*\d{1,3}(\.\d{3})*,\d{2}$/, R_DATA = /^\d{2}\/\d{2}\/\d{4}$/;
+    const venc = dmy(achar(rx('Vencimento:?\\s*@')) || sob(/^(vencimento|vence em|data de vencimento):?$/i, R_DATA) || achar(/vencimento em:?\s*(\d{2}\/\d{2}\/\d{4})/i) || achar(/Data de vencimento\D{0,40}(\d{2}\/\d{2}\/\d{4})/i) || '');
+    const emis = dmy(achar(rx('Emiss[aã]o(?: e envio)?:?\\s*@')) || achar(/Fechamento da fatura:?\s*(\d{2}\/\d{2}\/\d{4})/i) || achar(/(?:^|[^o] )Fechamento:?\s*(\d{2}\/\d{2}\/\d{4})/i) || achar(/Emitida em:?\s*(\d{2}\/\d{2}\/\d{4})/i) || '');
+    const num = t => t ? lerValor(String(t).replace(/R[S$]\s*/, '')) : null;
+    // total: junta todos os candidatos (o "Total a pagar" também aparece nas simulações de parcelamento) e, no fim, fica com o que confere
+    const cands = [];
+    [/Total desta fatura\s*(?:R\$)?\s*([\d.]+,\d{2})/gi, /O total da sua fatura [eé]:?\s*R\$\s*([\d.]+,\d{2})/gi, /fatura de \p{L}+,?\s*no valor de\s*R\$\s*([\d.]+,\d{2})/giu, /(^|\n|[^r] )Total a pagar:?\s*R\$?\s*([\d.]+,\d{2})/gi].forEach(re => { for (const m of tudo.matchAll(re)) cands.push(num(m[m.length - 1])); });
+    const tSob = sob(/^(total a pagar|total da fatura|valor total|total desta fatura):?$/i, R_DIN); if (tSob) cands.push(num(tSob));
+    const encargos = num(achar(/Total de encargos em R\$\s*([\d.]+,\d{2})/i) || achar(/Encargos \(Financiamento[^)]*\)\s*([\d.]+,\d{2})/i));
+    const final = achar(/Cart[aã]o\s*\d{4}[.\s]?X{4}[.\s]?X{4}[.\s]?(\d{4})/i) || achar(/final\s*(\d{4})/i) || achar(/(?:^|[\s.\[])[*•]{4,}[.\s]?(\d{4})(?!\d)/);   // "1234.56**.****.7890", "[************1234]"
+    const banco = /c&a pay|cea pay/i.test(tudo) ? 'C&A Pay' : /amazon (mastercard|visa|card|platinum)/i.test(tudo) ? 'Amazon (Bradescard)' : (/ita[uú]/i.test(tudo) ? 'Itaú' : /nu pagamentos|nubank/i.test(tudo) ? 'Nubank' : /bradesco/i.test(tudo) ? 'Bradesco' : /mercado ?pago/i.test(tudo) ? 'Mercado Pago' : /santander/i.test(tudo) ? 'Santander' : /\binter\b/i.test(tudo) ? 'Inter' : /c6 bank/i.test(tudo) ? 'C6' : 'Cartão') + (/luiza|magalu/i.test(tudo) ? ' Luiza' : '');
+    const anoRef = venc ? +venc.slice(0, 4) : new Date().getFullYear(), vRef = venc || (anoRef + '-12-31');
+    const dataDe = (d, m) => { let a = anoRef, iso = a + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'); if (iso > vRef) iso = (a - 1) + iso.slice(4); return iso; };
+    // trechos que NÃO são lançamentos desta fatura: "Compras parceladas - próximas faturas" (até o total delas) e limites/simulações
+    const pular = []; L.forEach((l, k) => l.its.forEach(i => { if (/pr[oó]ximas faturas/i.test(i.s) && !/total/i.test(i.s)) { const fim = L.findIndex((m, j) => j > k && m.p === l.p && m.its.some(z => /total para pr[oó]ximas|demais faturas/i.test(z.s))); pular.push({ p: l.p, y1: l.y + 1, y2: fim >= 0 ? L[fim].y - 1 : -1e9, x1: i.x - 40, x2: i.x + 420 }); } }));
+    const pulado = (l, it) => pular.some(z => z.p === l.p && l.y <= z.y1 && l.y >= z.y2 && it.x >= z.x1 && it.x <= z.x2);
+    const trans = [];
+    L.forEach((l, k) => {
+      const its = l.its;
+      for (let a = 0; a < its.length; a++) {
+        const d3 = its[a].s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/), d1 = its[a].s.match(/^(\d{2})\/(\d{2})$/) || (d3 && Math.abs(+d3[3] - anoRef) <= 1 ? d3 : null), d2 = its[a].s.match(/^(\d{2}) ?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\.?$/i);
+        if (!d1 && !d2) continue;
+        let b = a + 1, desc = []; while (b < its.length && !DINHEIRO.test(its[b].s) && b - a <= 6 && !(/^\d{2}\/\d{2}$/.test(its[b].s) && !(its[b + 1] && DINHEIRO.test(its[b + 1].s)))) { desc.push(its[b].s); b++; }   // "03/05" logo antes do valor é a parcela, não outra data
+        if (b >= its.length || !DINHEIRO.test(its[b].s) || !desc.length || !/\p{L}/u.test(desc.join(''))) continue;
+        if (pulado(l, its[a])) { a = b; continue; }
+        const dia = +(d1 ? d1[1] : d2[1]), mes = d1 ? +d1[2] : MESES_ABR[d2[2].toLowerCase()];
+        if (!(mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31)) continue;
+        const sv = its[b].s, neg = /-/.test(sv), v = lerValor(sv.replace(/[R$\s-]/g, '')), dsc = desc.join(' ').replace(/\s+/g, ' ').trim();
+        // categoria do banco: linha logo abaixo, alinhada com o nome da loja, começando em minúscula ("restaurante SAO PAULO")
+        let catBanco = ''; const xDesc = its[a + 1].x, abaixo = L[k + 1] && L[k + 1].p === l.p && l.y - L[k + 1].y < 16 ? L[k + 1].its.find(z => Math.abs(z.x - xDesc) < 6 && /^\p{Ll}/u.test(z.s)) : null;
+        if (abaixo) catBanco = CAT_BANCO[semAcento(abaixo.s.split(' ')[0])] || '';
+        trans.push({ id: 'pdf' + trans.length, data: d1 && d1[3] ? d1[3] + '-' + d1[2] + '-' + d1[1] : dataDe(dia, mes), desc: dsc, valor: neg ? -v : v, catBanco });
+        a = b;
+      }
+    });
+    if (encargos && encargos > 0.005) trans.push({ id: 'pdf-enc', data: emis || vRef, desc: 'Encargos da fatura (IOF/juros)', valor: encargos, catBanco: 'impostos' });
+    const lista = trans.map(t => {
+      const p = partesDaCompra(t.desc), d = semAcento(t.desc);
+      const pg = /^(pagamento|pagto|pgto)\b|pagamento (recebido|efetuado|da fatura)|pag fatura/.test(d);
+      const tipo = pg ? 'pagamento' : t.valor > 0 ? 'compra' : 'estorno';
+      return Object.assign({}, t, p, { tipo, valor: CF.fixo(Math.abs(t.valor)) });
+    });
+    if (!lista.some(t => t.tipo === 'compra')) throw new Error(L.length ? 'Não encontrei compras neste PDF. Se ele é mesmo a fatura do cartão, tente o arquivo OFX ou CSV do banco.' : 'Este PDF não tem texto (parece uma foto ou digitalização). Use o PDF original do banco ou o arquivo OFX/CSV.');
+    const soma = CF.fixo(lista.reduce((x, t) => x + (t.tipo === 'compra' ? t.valor : t.tipo === 'estorno' ? -t.valor : 0), 0));
+    const total = cands.find(v => v !== null && Math.abs(v - soma) < 0.05) ?? cands.find(v => v !== null) ?? null;
+    // dia do fechamento escrito na fatura (o desta fatura; senão o "próximo fechamento", que cai no mesmo dia)
+    const fAt = dmy(achar(rx('Fechamento da fatura:?\\s*@')) || achar(rx('(?:^|\\n|\\| )Fechamento:?\\s*@')) || (/ita[uú]|nubank|nu pagamentos/i.test(banco) ? achar(rx('Emiss[aã]o(?: e envio)?:?\\s*@')) : null) || sob(/^fechamento( da fatura)?:?$/i, R_DATA) || '');
+    const fPx = dmy(achar(rx('Pr[oó]ximo fechamento:?\\s*@')) || achar(rx('Fechamento da pr[oó]xima fatura:?\\s*@')) || achar(rx('fechamento da sua pr[oó]xima fatura [eé] dia\\s*@')) || achar(rx('Previs[aã]o pr[oó]x\\.? ?Fechamento:?\\s*@')) || '');
+    const fechDia = fAt && fPx ? Math.max(+fAt.slice(8), +fPx.slice(8)) : fAt ? +fAt.slice(8) : fPx ? +fPx.slice(8) : null;   // Itaú: 30/11 e 31/12 → 31 (= último dia do mês)
+    const ds = lista.map(t => t.data).sort();
+    return { fechDia, fechData: fAt || null, trans: lista, ini: ds[0] || null, fim: emis || ds[ds.length - 1] || null, banco, total, dataArq: venc, ofx: false, pdf: true, final };
+  }
   function lerExtrato(nome, buf) { const txt = decodificar(buf); return /\.ofx$/i.test(nome) || /<OFX>|OFXHEADER/i.test(txt) ? lerOFX(txt) : lerExtratoCSV(txt); }
     /* conta paga em dezembro é de novembro (paga com o salário de dezembro) → competência = mês anterior ao da data */
   function compDaData(iso) { return CF.prevYm(iso.slice(0, 7)); }
@@ -144,5 +314,5 @@
     L.push('END:VCALENDAR'); return L.join('\r\n') + '\r\n';
   }
 
-  Object.assign(CF, { decodificar, parseCSV, lerData, lerValor, lerExtratoCSV, lerOFX, lerExtrato, compDaData, chave, semAcento, gerarXLSX, gerarICS, crc32 });
+  Object.assign(CF, { lerFaturaPDF, leitorPdf, linhasDoPdf, lerFatura, partesDaCompra, decodificar, parseCSV, lerData, lerValor, lerExtratoCSV, lerOFX, lerExtrato, compDaData, chave, semAcento, gerarXLSX, gerarICS, crc32 });
 })(window.CF);

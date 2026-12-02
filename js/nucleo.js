@@ -3,7 +3,7 @@
 window.CF = window.CF || {};
 (function (CF) {
   'use strict';
-  const VERSAO = 17;
+  const VERSAO = 19;
   /* categorias padrão (dá para renomear e criar outras na tela Visão geral) */
   const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['beleza', 'Beleza'], ['utilidades', 'Utilidades'], ['eletro', 'Eletrodomésticos'], ['tecnologia', 'Tecnologia'], ['moveis', 'Móveis e decoração'], ['reformas', 'Obras e consertos'], ['educacao', 'Educação'], ['streaming', 'Streaming'], ['assinaturas', 'Assinaturas'], ['esporte', 'Esporte'], ['lazer', 'Lazer'], ['viagens', 'Viagens'], ['pets', 'Pets'], ['filhos', 'Filhos'], ['presentes', 'Presentes'], ['doacoes', 'Igreja e doações'], ['impostos', 'Taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
   // a ordem importa: a primeira regra que combinar decide
@@ -15,6 +15,14 @@ window.CF = window.CF || {};
     [/mesa de jantar|m[oó]vel|m[oó]veis|sof[aá]|colch[aã]o|cama\b|guarda-?roupa|arm[aá]rio|mesa\b|cadeira|estante|rack\b|cortina|tapete|decora|lumin[aá]ria|travesseiro|len[cç]ol|edredom|tok ?stok|mobly|madeira ?madeira/i, 'moveis'],
     [/reforma|pedreiro|pintor|encanador|eletricista|conserto|material de constru|leroy|telhanorte|tinta\b|cimento|marido de aluguel|chaveiro|dedetiz|vidraceiro|marceneiro/i, 'reformas'],
     [/fralda|beb[eê]|creche|escola infantil|brinquedo|ber[cç]o|carrinho de beb|mamadeira|leite em p[oó]|bab[aá]\b|mesada/i, 'filhos'],
+    [/shell|shellbox|ipiranga|petrobras|\bposto\b|\bbr mania|ale combust|combust[ií]vel|gasolina|\bzul\b|zona azul|estapar|estacionamento|sem parar|conectcar|veloe|ped[aá]gio/i, 'carro'],
+    [/\btim\b|\bvivo\b|\bclaro\b(?! ?(net|tv))|\boi\b/i, 'casa'],
+    [/picanha|churrasc|pizzaria|pizza|lanchonete|restaurante|hamburg|burger|sushi|confeit|cakes?\b|doceria|sorveteria|cafeteria|bar e|boteco|padoca/i, 'alimentacao'],
+    [/sacol[aã]o|hortifruti|feira|quitanda|a[cç]ougue|atacad|assai|supermerc|mercad(o|inho)\b/i, 'mercado'],
+    [/decathlon|centauro|netshoes|academia|smart ?fit|bluefit|crossfit|pilates/i, 'esporte'],
+    [/avicultura|pet ?shop|petz|cobasi|ra[cç][aã]o|veterin|pet\b/i, 'pets'],
+    [/anthropic|claude|chatgpt|openai|google ?one|icloud|apple\.com|microsoft|office 365|dropbox|adobe|canva|kaspersky|norton/i, 'assinaturas'],
+    [/^ifd\b|ifd\*/i, 'alimentacao'],
     [/ifood|rappi|delivery|restaurante|lanche|lanchonete|pizza|hamburg|a[cç]a[ií]|sorvete|cafeteria|caf[eé] |almo[cç]o|jantar|marmita|refei[cç][aã]o/i, 'alimentacao'],
     [/academia|smart ?fit|bluefit|crossfit|futebol|nata[cç][aã]o|pilates|muscula|esporte|personal|corrida|bike|bicicleta|t[eê]nis de/i, 'esporte'],
     [/seguro (de )?vida|seguro residencial|seguro do cart|seguro celular|seguros?\b(?!.*carro)/i, 'seguros'],
@@ -120,7 +128,7 @@ window.CF = window.CF || {};
     const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
     if (!Array.isArray(st.months) || !st.months.length) throw new Error('Arquivo sem a lista de meses.');
     if (!Array.isArray(st.groups) || !st.groups.length) throw new Error('Arquivo sem os grupos de contas.');
-    for (const k of ['car', 'cons', 'real', 'envelopes', 'mercado', 'ir', 'pagos']) if (st[k] !== undefined && !obj(st[k])) st[k] = {};
+    for (const k of ['car', 'cons', 'real', 'envelopes', 'mercado', 'ir', 'pagos', 'memoCat']) if (st[k] !== undefined && !obj(st[k])) st[k] = {};
     for (const k of ['groups', 'dividas', 'pend', 'metas', 'cats', 'cenarios', 'anuais']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(obj) : [];
     for (const k of ['arquivo', 'diario', 'regras', 'importados', 'compras', 'confBanco']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(x => x != null) : [];
     for (const k of ['nomes', 'months']) if (st[k] !== undefined) st[k] = Array.isArray(st[k]) ? st[k].filter(x => typeof x === 'string') : [];
@@ -180,7 +188,7 @@ window.CF = window.CF || {};
     if (!Array.isArray(st.cats) || !st.cats.length) st.cats = CATS.map(([id, n]) => ({ id, n }));
     const catIds = new Set(st.cats.map(c => c.id));
     for (const g of st.groups) {
-      if (g.cartao) { const c = g.cartao; ['fech', 'venc'].forEach(k => { c[k] = diaValido(c[k]); }); if (c.cancelado && !/^\d{4}-\d{2}-\d{2}$/.test(c.cancelado)) delete c.cancelado; c.limite = typeof c.limite === 'number' && isFinite(c.limite) && c.limite >= 0 ? fixo(c.limite) : null; c.dono = String(c.dono || ''); }
+      if (g.cartao) { const c = g.cartao; ['fech', 'venc'].forEach(k => { c[k] = diaValido(c[k]); }); if (c.final !== undefined && !/^\d{4}$/.test(String(c.final))) delete c.final; if (c.cancelado && !/^\d{4}-\d{2}-\d{2}$/.test(c.cancelado)) delete c.cancelado; c.limite = typeof c.limite === 'number' && isFinite(c.limite) && c.limite >= 0 ? fixo(c.limite) : null; c.dono = String(c.dono || ''); }
       for (const l of g.lines) { if (g.tipo === 'out' && (!l.cat || !catIds.has(l.cat))) l.cat = l.car ? 'dividas' : 'outros'; if (l.pc && l.pc.compra && !/^\d{4}-\d{2}-\d{2}$/.test(l.pc.compra)) delete l.pc.compra; }
     }
     if (!Array.isArray(st.cenarios)) st.cenarios = [];
@@ -207,6 +215,18 @@ window.CF = window.CF || {};
   }
 
   /* ---------- migração de versões ---------- */
+  /* cartões em ordem: 1º compras parceladas, 2º recorrentes (assinaturas, contas fixas), 3º à vista — sem mudar a ordem dentro de cada grupo */
+  function tipoNoCartao(l, months) {
+    if (l.pc) return 0;
+    if (l.rec) return 1;
+    const M = months || [], vs = M.map(m => +((l.v || {})[m]) || 0), com = vs.filter(v => v > 0.005);
+    return M.length && com.length >= Math.max(2, Math.ceil(M.length * 0.75)) ? 1 : 2;
+  }
+  function ordenarCartao(g, months) {
+    if (!g || !g.cartao || !Array.isArray(g.lines)) return;
+    const auto = g.lines.filter(l => l.car), resto = g.lines.filter(l => !l.car).map((l, i) => ({ l, i, t: tipoNoCartao(l, months) }));
+    resto.sort((a, b) => a.t - b.t || a.i - b.i); g.lines = resto.map(x => x.l).concat(auto);
+  }
   function migrar(st) {
     saneia(st);
     const antes = (typeof st.ver === 'number' && st.ver >= 1) ? st.ver : 1;
@@ -301,9 +321,25 @@ window.CF = window.CF || {};
       for (const [id, n] of CATS) if (NOVAS.includes(id) && !st.cats.some(x => x.id === id)) { const k = CATS.findIndex(c => c[0] === id), ant = CATS.slice(0, k).map(c => c[0]).reverse().find(a => st.cats.some(x => x.id === a)), i = ant ? st.cats.findIndex(x => x.id === ant) + 1 : st.cats.length; st.cats.splice(i, 0, { id, n }); }
       for (const g of st.groups || []) if (g.tipo === 'out') for (const l of g.lines || []) { if (l.car) continue; const nova = sugerirCategoria(l.n); if ((l.cat === 'outros' || l.cat === 'utilidades' || !l.cat) && NOVAS.includes(nova)) l.cat = nova; }
     }
+    if (antes < 18 && Array.isArray(st.months) && st.months.length > 2) {
+      /* v18: nos cartões, parcelas que vieram da planilha como valores soltos (mesmo valor por alguns meses seguidos, terminando antes do fim)
+         viram parcelamento de verdade: entram no "comprometido" do cartão e a importação da fatura reconhece. */
+      const M = st.months;
+      for (const g of st.groups || []) if (g.cartao) for (const l of g.lines || []) {
+        if (l.pc || l.rec || l.car || l.imp || /diferen[cç]a/i.test(l.n || '')) continue;
+        const vs = M.map(m => +((l.v || {})[m]) || 0), com = vs.map((v, i) => v > 0.005 ? i : -1).filter(i => i >= 0);
+        if (com.length < 2) continue;
+        const a = com[0], b = com[com.length - 1], v0 = vs[a];
+        if (b - a + 1 !== com.length || b >= M.length - 1) continue;                 // seguido e terminando antes do último mês
+        if (!com.every(i => Math.abs(vs[i] - v0) <= 0.011)) continue;                 // mesmo valor
+        if (Object.keys(l.v).some(m => !M.includes(m) && +l.v[m] > 0.005)) continue;  // tem valor fora da tabela: deixa como está
+        l.pc = { n: com.length, ini: M[a], valor: fixo(v0), daPlanilha: true }; l.v = {};
+      }
+    }
+    if (antes < 19) for (const g of st.groups || []) ordenarCartao(g, st.months);   // v19: cartões em ordem (parceladas, recorrentes, à vista)
     st.ver = VERSAO;
     return validar(st).st;
   }
 
-  Object.assign(CF, { dataReceb, datasReceb, DIAS_SEM, textoReceb, diaUtil, ehFeriado, ddmm, VERSAO, esc, f, f0, fs, fixo, centavos, NUM, MN, MNL, ml, nomeMes, okYm, nextYm, prevYm, entreMeses, pagoEm, hoje, hojeISO, dataBR, lerNumero, CATS, sugerirCategoria, parseNum, diaValido, uid, validar, migrar });
+  Object.assign(CF, { ordenarCartao, tipoNoCartao, dataReceb, datasReceb, DIAS_SEM, textoReceb, diaUtil, ehFeriado, ddmm, VERSAO, esc, f, f0, fs, fixo, centavos, NUM, MN, MNL, ml, nomeMes, okYm, nextYm, prevYm, entreMeses, pagoEm, hoje, hojeISO, dataBR, lerNumero, CATS, sugerirCategoria, parseNum, diaValido, uid, validar, migrar });
 })(window.CF);
