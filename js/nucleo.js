@@ -120,7 +120,7 @@ window.CF = window.CF || {};
     st.months = meses;
     const ids = new Set();
     for (const g of st.groups) {
-      if (!g.id) g.id = uid(); if (g.tipo !== 'in' && g.tipo !== 'out') g.tipo = 'out'; g.n = String(g.n || 'Grupo');
+      if (!g.id) g.id = uid(); if (g.tipo !== 'in' && g.tipo !== 'out') g.tipo = 'out'; g.n = String(g.n || 'Grupo'); if (g.cor !== undefined && !/^#[0-9a-f]{6}$/i.test(String(g.cor))) delete g.cor;
       if (!Array.isArray(g.lines)) g.lines = [];
       for (const l of g.lines) {
         if (!l.id || ids.has(l.id)) l.id = uid(); ids.add(l.id); l.n = String(l.n ?? 'Sem nome');
