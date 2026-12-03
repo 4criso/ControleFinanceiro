@@ -1178,3 +1178,37 @@ nav.tabs .mais-m a.on::after{display:none}
 .passos-l li.ok .ps-n{background:#16a34a}
 .passos-l .ps-t{flex:1;min-width:180px;font-weight:600}
 :root[data-theme=escuro] .passos{background:var(--card);border-color:#34508f}
+/* ===== v60: botões coloridos (cada um com a sua cor), ações em ordem de importância ===== */
+:is(#v-meses .ms-bar,#v-meses .ml-acoes,.acoes-r,#fab-m) button,#v-meses .ms-bar .seg button{background:var(--bb,#eef2ff)!important;color:var(--bt,#1e3a8a)!important;border:1.5px solid var(--bd,#b9c7ff)!important;font-weight:700}
+:is(#v-meses .ms-bar,#v-meses .ml-acoes,.acoes-r,#fab-m) button:hover{filter:brightness(.95) saturate(1.25);box-shadow:0 3px 10px color-mix(in srgb,var(--bd,#8ea2ff) 55%,transparent)!important;transform:translateY(-1px)}
+#ini,#ant,#pro,#fim,#ml-a{--bb:#e8eeff;--bt:#1f3bb3;--bd:#a9b9ff}
+#v-meses .ms-bar #atu{--bb:#2440d8;--bt:#fff;--bd:#2440d8}
+.b-mpg{--bb:#e3f6ea;--bt:#12653a;--bd:#8fd3a9}
+.b-mpg.on{--bb:#1d8a4e;--bt:#fff;--bd:#1d8a4e}
+#gfa,#gff{--bb:#e0f4f6;--bt:#0d5e69;--bd:#8fd0d9}
+#v-meses [data-cores],#ml-org{--bb:#f4e9ff;--bt:#6b21a8;--bd:#d2b2f5}
+#exm{--bb:#fff3d9;--bt:#8a4b00;--bd:#f2c46b}
+#inm{--bb:#e0f2fe;--bt:#075985;--bd:#8cc9ef}
+/* ações: a ordem já diz a importância; a 1ª tem a borda mais forte */
+[data-ar=importar],[data-fa=importar]{--bb:#e3e9ff;--bt:#1a33b8;--bd:#5b76f0}
+[data-ar=importar]{border-width:2px!important}
+[data-ar=entrada],[data-fa=entrada]{--bb:#e3f6ea;--bt:#12653a;--bd:#8fd3a9}
+[data-ar=compra],[data-fa=compra]{--bb:#f4e9ff;--bt:#6b21a8;--bd:#d2b2f5}
+[data-ar=gasto],[data-fa=gasto]{--bb:#fff1e6;--bt:#9a3d07;--bd:#f5b98a}
+[data-ar=conferir],[data-fa=conferir]{--bb:#e0f4f6;--bt:#0d5e69;--bd:#8fd0d9}
+:root[data-theme=escuro] :is(#v-meses .ms-bar,#v-meses .ml-acoes,.acoes-r,#fab-m) button:not(#atu):not(.on){background:color-mix(in srgb,var(--bd) 22%,#141c33)!important;color:color-mix(in srgb,var(--bd) 60%,#fff)!important;border-color:color-mix(in srgb,var(--bd) 60%,#141c33)!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme=claro]):not([data-theme=contraste]) :is(#v-meses .ms-bar,#v-meses .ml-acoes,.acoes-r,#fab-m) button:not(#atu):not(.on){background:color-mix(in srgb,var(--bd) 22%,#141c33)!important;color:color-mix(in srgb,var(--bd) 60%,#fff)!important;border-color:color-mix(in srgb,var(--bd) 60%,#141c33)!important}}
+:root[data-theme=contraste] :is(#v-meses .ms-bar,#v-meses .ml-acoes,.acoes-r,#fab-m) button{background:#000!important;color:#ff0!important;border:2px solid #ff0!important}
+/* instrução do "Marcar pagos" ao passar o mouse */
+.b-mpg{position:relative}
+@media (hover:hover){.b-mpg[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);width:max-content;max-width:300px;white-space:normal;text-align:left;background:#eef6f0;color:#1d3b2a;border:1px solid #9fd3b0;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:500;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.14);z-index:30;pointer-events:none}}
+/* "Em conta antes de": colado no fim da tabela, em destaque */
+#v-meses .ms-din-w{display:flex;justify-content:flex-end;margin:0 0 -2px}
+#v-meses .ms-din{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:#1f3bb3;background:#e8eeff;border:1.5px solid #a9b9ff;border-bottom:0;border-radius:14px 14px 0 0;padding:8px 14px}
+#v-meses .ms-din input{width:130px;font-weight:700}
+:root[data-theme=escuro] #v-meses .ms-din{background:#1e2a4a;color:#cdd8ff;border-color:#34508f}
+.em-kpis{margin:16px 0}
+#v-meses .ms-din-w{padding-right:82px}
+@media(max-width:800px){#v-meses .ms-din-w{padding-right:0}}
+.b-mpg[data-tip]:hover::after{z-index:80!important}
+#v-meses .ms-bar{position:relative;z-index:25}
