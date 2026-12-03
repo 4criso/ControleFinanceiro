@@ -66,13 +66,24 @@
     try { await D.arquivoGravar(S); setSt('Salvo no navegador e no arquivo ✓'); } catch (e) { setSt('Não salvou no arquivo — faça um Backup', true); console.warn(e); }
     salvando = false; if (denovo) { denovo = false; salvar(); }
   }
-  function toast(t) { $$('.toast').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+  /* aviso de um botão que deixa a janela aberta (faltou preencher algo): aparece dentro dela, perto do botão, e não lá embaixo da tela */
+  let avisoModal = null;
+  function avisoNaJanela(o, t) {
+    const md = o.querySelector('.md'); if (!md || !md.isConnected) return toast(t);
+    let av = md.querySelector('.md-aviso'); if (!av) { av = document.createElement('p'); av.className = 'md-aviso'; av.setAttribute('role', 'alert'); md.querySelector('.acts').before(av); }
+    av.textContent = '⚠ ' + t; av.classList.remove('pisca'); void av.offsetWidth; av.classList.add('pisca');
+    if (/^(Diga|Informe|Preencha|Digite|Coloque|Escreva)/.test(t)) { const vazio = [...md.querySelectorAll('input[type=text],input:not([type]),input[type=number],input[type=password],textarea')].find(i => i.offsetParent && !i.value.trim()); if (vazio) { vazio.classList.add('erro'); vazio.focus(); vazio.addEventListener('input', () => vazio.classList.remove('erro'), { once: true }); } }
+    md.addEventListener('input', () => { const x = md.querySelector('.md-aviso'); if (x) x.remove(); }, { once: true });
+  }
+  function toast(t) {
+    if (avisoModal) { avisoModal.msg = t; return; }
+    $$('.toast').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
   function modal(title, body, acts, onOpen) {
     const volta = document.activeElement, o = document.createElement('div'); o.className = 'ov';
     o.innerHTML = '<div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt"><h3 id="mdt">' + esc(title) + '</h3><div class="mb">' + body + '</div><div class="acts"></div></div>';
     const a = o.querySelector('.acts'); const fechar = () => { document.removeEventListener('keydown', k); const sai = o.classList.contains('lado'); if (sai && !o.classList.contains('saindo')) { o.classList.add('saindo'); setTimeout(() => o.remove(), 500); } else o.remove(); if (volta && document.contains(volta)) volta.focus(); };
     function k(e) { if (e.key === 'Escape') fechar(); }
-    (acts || [{ t: 'Fechar' }]).forEach(b => { const x = document.createElement('button'); x.textContent = b.t; if (b.c) x.className = b.c; x.onclick = () => { if (b.fn && b.fn(o) === false) return; fechar(); }; a.appendChild(x); });
+    (acts || [{ t: 'Fechar' }]).forEach(b => { const x = document.createElement('button'); x.textContent = b.t; if (b.c) x.className = b.c; x.onclick = () => { avisoModal = { o, msg: null }; let r; try { r = b.fn ? b.fn(o) : undefined; } finally { const av = avisoModal; avisoModal = null; if (r === false && av.msg) avisoNaJanela(o, av.msg); else if (av.msg) toast(av.msg); } if (r === false) return; fechar(); }; a.appendChild(x); });
     let comecouFora = false; o.addEventListener('pointerdown', e => { comecouFora = e.target === o; }); o.addEventListener('click', e => { if (e.target === o && comecouFora) fechar(); comecouFora = false; }); /* só fecha se o clique começou E terminou fora da janela (arrastar/selecionar texto não fecha) */ document.addEventListener('keydown', k);
     document.body.appendChild(o); if (onOpen) onOpen(o, fechar);
     const fi = o.querySelector('input:not([type=checkbox]),select') || o.querySelector('.acts button:last-child'); if (fi) fi.focus(); return o;
@@ -630,10 +641,10 @@
     const totArq = (g, ym) => CF.fixo(g.lines.reduce((a, l) => a + (l.car ? 0 : CF.valorLinha(l, ym)), 0) + histDe(g.id).reduce((a, h) => a + (h.v[ym] || 0), 0));
     S.groups.forEach(g => {
       const fc = fech.includes(g.id), nl = g.lines.length;
-      rows += `<tr class="gh g-${esc(g.id)}${fc ? ' fech' : ''}"><th scope="row"><div class="ghc"><button class="gtg" data-gtg="${esc(g.id)}" aria-expanded="${!fc}" title="${esc(g.n)} · ${nl} ${nl === 1 ? 'linha' : 'linhas'} · clique para ${fc ? 'mostrar' : 'esconder'}"><i class="chev" aria-hidden="true"></i><span class="gn">${esc(g.n)}</span></button><button class="addb add2" data-add="${esc(g.id)}" data-dica="+ Adicionar em ${esc(g.n)}" aria-label="Adicionar em ${esc(g.n)}"><span aria-hidden="true">+</span></button></div></th>${ARQ.map(ym => `<td class="arq">${totArq(g, ym) ? f(totArq(g, ym)) : '—'}</td>`).join('')}${M.map(ym => `<td class="${ym === A ? 'cur' : ''}${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? ' zero' : ''}" data-t="g|${esc(g.id)}|${ym}"${g.cartao ? ` data-gpg="${esc(g.id)}|${ym}"` : ''}>${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? '—' : f(R.g[g.id + '|' + ym])}</td>`).join('')}</tr>`;
+      rows += `<tr class="gh g-${esc(g.id)}${fc ? ' fech' : ''}"><th scope="row"><div class="ghc"><button class="gtg" data-gtg="${esc(g.id)}" aria-expanded="${!fc}" title="${esc(dicaGrupo(g))}"><i class="chev" aria-hidden="true"></i><span class="gn">${esc(g.n)}</span></button><button class="addb add2" data-add="${esc(g.id)}" data-dica="+ Adicionar em ${esc(g.n)}" aria-label="Adicionar em ${esc(g.n)}"><span aria-hidden="true">+</span></button></div></th>${ARQ.map(ym => `<td class="arq">${totArq(g, ym) ? f(totArq(g, ym)) : '—'}</td>`).join('')}${M.map(ym => `<td class="${ym === A ? 'cur' : ''}${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? ' zero' : ''}" data-t="g|${esc(g.id)}|${ym}"${g.cartao ? ` data-gpg="${esc(g.id)}|${ym}"` : ''}>${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? '—' : f(R.g[g.id + '|' + ym])}</td>`).join('')}</tr>`;
       if (fc) return;
       if (!g.lines.length) rows += `<tr class="g-${esc(g.id)} vazia"><th scope="row" colspan="1"><span class="mute small">${g.cartao ? 'Nenhuma compra neste cartão ainda. Use <b>+ Adicionar</b>: compra (à vista ou parcelada) ou conta fixa (assinatura, celular).' : 'Nada aqui ainda.'}</span></th>${ARQ.map(() => '<td class="arq"></td>').join('')}${M.map(() => '<td></td>').join('')}</tr>`;
-      g.lines.forEach(l => { rows += `<tr class="g-${esc(g.id)}"><th scope="row"><div class="lcell">${l.car ? `<span class="ico-auto" title="Calculado sozinho">${ICON.auto}</span>` : `<button class="lixo" data-del="${esc(l.id)}" title="Excluir linha" aria-label="Excluir ${esc(l.n)}">${ICON.lixo}</button>`}<span class="mvl"><button data-up="${esc(l.id)}" title="Subir" aria-label="Subir ${esc(l.n)}">▲</button><button data-dn="${esc(l.id)}" title="Descer" aria-label="Descer ${esc(l.n)}">▼</button></span><button class="ln" data-ed="${esc(l.id)}" title="${esc(l.n)}: clique para editar, repetir valores ou encerrar">${esc(l.n)}${l.d ? ' <small>· dia ' + l.d + '</small>' : ''}${l.pc ? ' <small>· ' + l.pc.n + 'x</small>' : ''}${l.rec ? ' <small>· ↻ ' + (l.rec.cada === 1 ? 'todo mês' : 'a cada ' + l.rec.cada + ' meses') + '</small>' : ''}${isAuto(l) ? ' <small>· automático</small>' : ''}</button></div></th>${ARQ.map(ym => cArq(l, ym)).join('')}${M.map(ym => cell(l, ym)).join('')}</tr>`; });
+      g.lines.forEach(l => { rows += `<tr class="g-${esc(g.id)}"><th scope="row"><div class="lcell">${l.car ? `<span class="ico-auto" title="Calculado sozinho">${ICON.auto}</span>` : `<button class="lixo" data-del="${esc(l.id)}" title="Excluir linha" aria-label="Excluir ${esc(l.n)}">${ICON.lixo}</button>`}<span class="mvl"><button data-up="${esc(l.id)}" title="Subir" aria-label="Subir ${esc(l.n)}">▲</button><button data-dn="${esc(l.id)}" title="Descer" aria-label="Descer ${esc(l.n)}">▼</button></span><button class="ln" data-ed="${esc(l.id)}" title="${esc(dicaLinha(g, l))}">${esc(l.n)}${l.d ? ' <small>· dia ' + l.d + '</small>' : ''}${l.pc ? ' <small>· ' + l.pc.n + 'x</small>' : ''}${l.rec ? ' <small>· ↻ ' + (l.rec.cada === 1 ? 'todo mês' : 'a cada ' + l.rec.cada + ' meses') + '</small>' : ''}${isAuto(l) ? ' <small>· automático</small>' : ''}</button></div></th>${ARQ.map(ym => cArq(l, ym)).join('')}${M.map(ym => cell(l, ym)).join('')}</tr>`; });
       histDe(g.id).forEach(h => { rows += linhaHist(h, 'g-' + esc(g.id)); });
     });
     { const fora = histDe('__fora'); if (fora.length) { rows += `<tr class="gh hist"><th scope="row"><div class="ghc"><span class="gn">Blocos já excluídos</span></div></th>${ARQ.map(ym => { const t = CF.fixo(fora.reduce((a, h) => a + (h.v[ym] || 0), 0)); return `<td class="arq">${t ? f(t) : '—'}</td>`; }).join('')}${M.map(() => '<td></td>').join('')}</tr>`; fora.forEach(h => { rows += linhaHist(h, ''); }); } }
@@ -1024,6 +1035,23 @@
   const palavrasDe = x => CF.semAcento(x).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !/^(compra|compras|pagamento|parcela|loja|lojas|comercio|servicos|ltda|brasil|fatura|encargos|diferenca|cartao|credito|debito|mensal|conta)$/.test(w));
   const parecido = (a, b) => { const pb = palavrasDe(b); return palavrasDe(a).some(w => pb.includes(w)); };
   const chaveMemo = n => palavrasDe(n).slice(0, 2).join(' ');
+  /* dicas da aba Meses: não repetem o nome (que já está à vista) — mostram o que não aparece */
+  function dicaGrupo(g) {
+    const ym = S.months.includes(H.ativa) ? H.ativa : S.months[0], nl = g.lines.length, tot = R && R.g ? R.g[g.id + '|' + ym] : null;
+    const t = [g.cartao ? 'Cartão' + (g.cartao.dono ? ' de ' + g.cartao.dono : '') + (g.cartao.fech ? ' · fecha dia ' + g.cartao.fech : ' · fechamento não informado') + (g.cartao.venc ? ' · vence dia ' + g.cartao.venc : ' · vencimento não informado') : g.id === 'deb' ? 'Débito e Pix trazidos do extrato da conta, por categoria' : g.tipo === 'in' ? 'Entradas' : 'Saídas'];
+    t.push(nl + (g.cartao ? (nl === 1 ? ' compra' : ' compras') : g.id === 'deb' ? (nl === 1 ? ' categoria' : ' categorias') : (nl === 1 ? ' linha' : ' linhas')));
+    if (tot) t.push(f(tot) + ' em ' + ml(ym));
+    return t.join(' · ');
+  }
+  function dicaLinha(g, l) {
+    const t = [];
+    if (CF.AUTO.includes(l.car)) t.push('Calculado sozinho pelo app');
+    else if (g.tipo === 'in') { t.push(l.va ? 'VA/VR' : 'Entrada'); if (l.d) t.push('cai dia ' + l.d); }
+    else { t.push('Categoria: ' + nomeCat(l.cat || 'outros') + ((l.cat || 'outros') === 'outros' ? ' (clique para trocar)' : '')); if (l.d && !g.cartao) t.push('vence dia ' + l.d); }
+    if (l.pc && +l.pc.n > 1) t.push('parcelado em ' + l.pc.n + 'x'); else if (l.rec && (l.rec.cada || 1) === 1 && !l.car) t.push('↻ todo mês');
+    if (!/clique para trocar/.test(t[0])) t.push('clique para editar');
+    return t.join(' · ');
+  }
   const nomeCat = id => (S.cats.find(c => c.id === id) || { n: 'Outros' }).n;
   const somaYm = (ym, n) => { let x = ym; for (let k = 0; k < Math.abs(n); k++) x = n > 0 ? nextYm(x) : CF.prevYm(x); return x; };
   const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
