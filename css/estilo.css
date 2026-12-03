@@ -1463,3 +1463,21 @@ body.teclado #v-meses .tg tr:focus-within .ic3>*{opacity:1!important}
 /* ===== v73: telas de 1024–1200px ===== */
 #v-meses .ms-sec:last-child{flex:1 0 auto}
 @media(max-width:1200px){#ajuda.manual span{display:none}#ajuda.manual{padding-left:10px;padding-right:10px}}
+/* ===== v74: Este mês em sanfona (mesma cara da aba Meses/Painel) ===== */
+#v-mes .em-sec{margin:14px 0}
+#v-mes .em-sec>summary{padding:12px 16px}
+#v-mes .em-sec>summary h2{font-size:20px;margin:0}
+#v-mes .em-sec .em-dir{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;color:color-mix(in srgb,var(--pc) 60%,#223)}
+#v-mes .em-sec .em-dir b{font-size:18px}
+#v-mes .em-sec>.pn-c{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px;padding:14px 16px;margin-top:-8px}
+#v-mes .em-sec[open]>summary{margin-bottom:0;border-radius:16px 16px 0 0}
+#v-mes .em-sec .quadro-av{margin:0;padding:0;border:0;box-shadow:none;background:none}
+@media(max-width:700px){#v-mes .em-sec>summary{flex-wrap:wrap}#v-mes .em-sec .em-dir{width:100%;justify-content:flex-start;margin-left:34px}}
+:root[data-theme=escuro] #v-mes .em-sec .em-dir{color:#dfe5ff}
+:root[data-theme=contraste] .em-sec>summary{background:#000!important;border:2px solid #ff0!important;border-left-width:7px!important}
+:root[data-theme=contraste] .em-sec>summary h2,:root[data-theme=contraste] .em-sec .em-dir{color:#ff0!important}
+#v-mes .em-sec>summary>span:first-of-type{flex:1;display:block}
+#v-mes .em-sec>summary h2 .cont{display:inline-block;margin-left:6px;vertical-align:middle}
+#v-mes .em-sec>summary .em-dir{flex:none}
+#v-mes .em-sec>summary .em-dir span{display:inline-flex;flex:none;width:auto}
+#v-mes .em-sec>summary .avq-cont{gap:6px}
