@@ -1027,3 +1027,10 @@ label.btn.arquivo input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .ext-l li.ext-pas{background:color-mix(in srgb,var(--mute,#888) 6%,transparent)}
 .ext-l li .fn small.pas{color:light-dark(#7a5a16,#ffd98a)}
 @media (max-width:700px){.fat-l.ext-l li>.ext-p{grid-area:c;align-self:start;margin-top:4px}}
+/* v53: dica ao lado do item na aba Meses (mais clara que a do botão +) */
+.dica-flut{position:fixed;z-index:9999;pointer-events:none;max-width:min(360px,60vw);padding:6px 12px;border-radius:9px;font-size:14px;font-weight:650;line-height:1.35;color:#0b1d5e;
+  background:linear-gradient(180deg,#fffdf2,#ffe89a);border:1px solid #e8c547;box-shadow:0 0 0 2px rgba(255,213,74,.22),0 5px 14px rgba(0,0,0,.16);opacity:0;transform:translate(-6px,-50%);transition:opacity .12s,transform .12s}
+.dica-flut.esq{transform:translate(6px,-50%)}
+.dica-flut.on{opacity:1;transform:translate(0,-50%)}
+.dica-flut::before{content:'';position:absolute;left:-6px;top:50%;width:10px;height:10px;background:#fff4c4;border-left:1px solid #e8c547;border-bottom:1px solid #e8c547;transform:translateY(-50%) rotate(45deg)}
+.dica-flut.esq::before{left:auto;right:-6px;border-left:0;border-bottom:0;border-right:1px solid #e8c547;border-top:1px solid #e8c547}

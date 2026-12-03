@@ -249,7 +249,6 @@
     const ds = lista.map(t => t.data).sort();
     return { fechDia, fechData: fAt || null, trans: lista, ini: ds[0] || null, fim: emis || ds[ds.length - 1] || null, banco, total, dataArq: venc, ofx: false, pdf: true, final };
   }
-  function lerExtrato(nome, buf) { const txt = decodificar(buf); return /\.ofx$/i.test(nome) || /<OFX>|OFXHEADER/i.test(txt) ? lerOFX(txt) : lerExtratoCSV(txt); }
     /* conta paga em dezembro é de novembro (paga com o salário de dezembro) → competência = mês anterior ao da data */
   function compDaData(iso) { return CF.prevYm(iso.slice(0, 7)); }
   /* palavra-chave de uma descrição de extrato (para regras): tira datas, números e palavras genéricas */
@@ -394,7 +393,7 @@
     const txt = decodificar(buf);
     if (/<OFX>|OFXHEADER/i.test(txt)) return { pdf: false, tipo: /<CCSTMTRS>|<CCACCTFROM>/i.test(txt) ? 'fatura' : /^9{6,}$/.test((txt.match(/<ACCTID>([^<\r\n]*)/i) || [])[1] || '') ? 'fatura' : 'extrato' };
     const h = semAcento(txt.split(/\r?\n/).slice(0, 5).join(' '));
-    return { pdf: false, tipo: /identificador/.test(h) || /extrato|conta.?corrente|^nu_\d/i.test(nome) ? 'extrato' : 'fatura' };
+    return { pdf: false, tipo: /\btitle\b|estabelecimento|parcela/.test(h) ? 'fatura' : /identificador|saldo/.test(h) || /extrato|conta.?corrente|^nu_\d/i.test(nome) ? 'extrato' : 'fatura' };   // Nubank cartão: date,title,amount · conta: Identificador
   }
   async function lerExtratoConta(nome, buf) {
     if (/\.pdf$/i.test(nome) || (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46)) return lerExtratoPDF(nome, buf);
@@ -410,5 +409,5 @@
     return fecharExtrato(mov, { banco: /^nu_/i.test(nome) ? 'Nubank' : '', titular: '', check: null });
   }
   Object.assign(CF, { lerExtratoConta, qualArquivo, partesDoMov, ehExtratoTexto });
-  Object.assign(CF, { lerFaturaPDF, leitorPdf, linhasDoPdf, lerFatura, partesDaCompra, decodificar, parseCSV, lerData, lerValor, lerExtratoCSV, lerOFX, lerExtrato, compDaData, chave, semAcento, gerarXLSX, gerarICS, crc32 });
+  Object.assign(CF, { lerFaturaPDF, leitorPdf, linhasDoPdf, lerFatura, partesDaCompra, decodificar, parseCSV, lerData, lerValor, lerExtratoCSV, lerOFX, compDaData, chave, semAcento, gerarXLSX, gerarICS, crc32 });
 })(window.CF);

@@ -50,6 +50,9 @@ IMPORTAR O EXTRATO DA CONTA CORRENTE
   algo que vocês pagaram = Devolução; só passou pela conta (ex.: aluguel do
   pai, sacado para entregar) = Dinheiro de passagem (o que saiu também fica
   de fora). O app acha esses pares sozinho e lembra a escolha por pessoa.
+- Salário que vem a mais (13º, férias, PLR): o valor de sempre fica no
+  salário e o resto vai para a linha "13º, férias e PLR". Salário que vem a
+  menos (mês depois das férias) fica encerrado com o valor real.
 - Confira a lista antes de tocar em Lançar. Importar de novo não duplica.
 
 O QUE O APP BUSCA NA INTERNET
