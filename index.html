@@ -15,7 +15,7 @@
 <header class="top">
   <div class="brand"><img src="img/icone-192.png" alt=""><div><b>Controle Financeiro</b><small id="nomes"></small></div></div>
   <nav class="tabs" id="tabs" aria-label="Telas">
-    <a href="#mes" data-v="mes">Este mês</a><a href="#painel" data-v="painel">Visão geral</a><a href="#meses" data-v="meses">Meses</a><a href="#cartoes" data-v="cartoes">Cartões</a><a href="#quitacao" data-v="quitacao">Quitação</a><a href="#dividas" data-v="dividas">Dívidas</a><a href="#metas" data-v="metas">Metas</a><a href="#mercado" data-v="mercado">Mercado</a><a href="#simulador" data-v="simulador">E se…</a>
+    <a href="#mes" data-v="mes">Este mês</a><a href="#meses" data-v="meses">Meses</a><a href="#cartoes" data-v="cartoes">Cartões</a><a href="#dividas" data-v="dividas">Dívidas</a><a href="#painel" data-v="painel">Painel</a><div class="mais-w"><button type="button" id="mais-b" aria-expanded="false" aria-controls="mais-m" aria-haspopup="true">Mais <span aria-hidden="true">▾</span></button><div class="mais-m" id="mais-m"><a href="#metas" data-v="metas">Metas</a><a href="#mercado" data-v="mercado">Mercado</a><a href="#simulador" data-v="simulador">E se…</a><a href="#ir" data-v="ir">Imposto de Renda</a><a href="#pendencias" data-v="pendencias">Pendências e diário</a></div></div>
     <div class="gav-extra"><button data-dup="busca">Buscar</button><button data-dup="undo">↶ Desfazer</button><button data-dup="redo">↷ Refazer</button><button data-dup="troca" id="troca-g">⇄ Celular e computador (enviar / receber)</button><button data-dup="bk">⚙️ Configurações</button><button data-dup="contraste">Alto contraste</button><a href="#importar">Importar fatura ou extrato</a><a href="#ajuda">Manual</a><button onclick="CF.atalho()">📌 Ícone na tela inicial</button></div>
   </nav>
   <span class="st" id="st" role="status">Abrindo…</span>
@@ -47,6 +47,8 @@
   <section class="view" id="v-metas"></section>
   <section class="view" id="v-mercado"></section>
   <section class="view" id="v-simulador"></section>
+  <section class="view" id="v-ir"></section>
+  <section class="view" id="v-pendencias"></section>
   <section class="view" id="v-importar"></section>
   <section class="view" id="v-relatorio"></section>
   <section class="view" id="v-inicio"></section>

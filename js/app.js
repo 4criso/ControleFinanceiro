@@ -15,8 +15,11 @@
     quitacao: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     dividas: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     metas: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    ir: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+    pendencias: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
     simulador: '<path d="M6 3v6a6 6 0 0 0 12 0V3M6 21h12M12 15v6"/>'
   };
+  { const mb = document.getElementById('mais-b'), mm = document.getElementById('mais-m'); if (mb) { mb.onclick = e => { e.stopPropagation(); const on = !mm.classList.contains('on'); mm.classList.toggle('on', on); mb.setAttribute('aria-expanded', on); if (on) mm.querySelector('a').focus(); }; document.addEventListener('click', e => { if (!e.target.closest('.mais-w')) { mm.classList.remove('on'); mb.setAttribute('aria-expanded', 'false'); } }); mm.addEventListener('keydown', e => { if (e.key === 'Escape') { mm.classList.remove('on'); mb.setAttribute('aria-expanded', 'false'); mb.focus(); } }); } }
   $$('#tabs a[data-v]').forEach(a => { const p = ICON_TELA[a.dataset.v]; if (p) a.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg><span>' + a.textContent + '</span>'; });
   const ICON = {
     info: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
@@ -300,10 +303,11 @@
    <h1 style="margin-top:12px">${abertos.length ? 'Falta pagar <span class="neg">' + f(falta) + '</span>' : it.out.length ? 'Tudo pago neste mês <span class="pos">✓</span>' : 'Nenhuma conta neste mês'}</h1>
    <p style="margin:6px 0 0">${abertos.length ? abertos.length + ' conta(s) em aberto · ' : ''}já pago: <b class="num">${f(jaPago)}</b>${entPrev ? ' · entradas recebidas: <b class="num">' + f(entRec) + '</b> de ' + f(entPrev) : ''}</p>
    <div class="bar big" style="margin-top:12px" role="progressbar" aria-label="Quanto já foi pago" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
-   <div class="col"><button class="pri" id="em-gasto">+ Lançar gasto não previsto</button><button id="em-compra">+ Compra no cartão</button><button id="em-ent">+ Lançar entrada</button><a class="btn" href="#importar">📥 Importar fatura ou extrato</a>${sel === A ? '<button id="em-conf">🏦 Conferir com o banco</button>' : ''}</div></div>
+   </div>
   ${sel === A ? linhaConferencia() : ''}
-  <details class="card sec" id="em-cal" ${verCal ? 'open' : ''}><summary><h2 style="display:inline">Calendário de ${esc(nomeMes(pay))}</h2> <span class="mute small">vencimentos dia a dia</span></summary>${calendarioHTML(sel)}<div class="row" style="margin-top:10px"><button id="em-ics">Lembretes no Outlook / celular (.ics)</button><span class="small mute">Avisa às 9h do dia anterior a cada vencimento em aberto.</span></div></details>
+  ${primeirosPassos()}
   ${quadroAvisos([...alertaAnuais(sel), ...alertaPlano(sel), ...alertasMes(sel, it)])}
+  <details class="card sec" id="em-cal" ${verCal ? 'open' : ''}><summary><h2 style="display:inline">Calendário de ${esc(nomeMes(pay))}</h2> <span class="mute small">vencimentos dia a dia</span></summary>${calendarioHTML(sel)}<div class="row" style="margin-top:10px"><button id="em-ics">Lembretes no Outlook / celular (.ics)</button><span class="small mute">Avisa às 9h do dia anterior a cada vencimento em aberto.</span></div></details>
   ${bloco('Atrasadas', atras, 'out', 'ruim')}
   ${blocoGrupos('A pagar', aPagar)}
   ${it.ent.length ? `<details class="card sec sf" data-sf="em:_ent"><summary class="sf-s"><span class="sf-t"><b>Entradas <span class="cont">${it.ent.length}</span></b><small>${it.ent.filter(x => x.sit.estado !== 'pago').length ? it.ent.filter(x => x.sit.estado !== 'pago').length + ' a receber' : 'tudo recebido ✓'}</small></span><span class="sf-v"><small>recebido</small><b>${f(entRec)}</b><small>de ${f(entPrev)}</small></span><i class="chev" aria-hidden="true"></i></summary><ul class="contas">${it.ent.sort(ord).map(x => linhaConta(x, 'ent')).join('')}</ul></details>` : ''}
@@ -323,8 +327,23 @@
     $('#em-cal').ontoggle = e => { verCal = e.target.open; }; $('#em-ics').onclick = () => exportarICS(sel);
     if ($('#em-conf')) $('#em-conf').onclick = () => conferirBanco(it);
     if ($('#em-conf2')) $('#em-conf2').onclick = () => conferirBanco(it);
-    $('#em-gasto').onclick = () => lancarAvulso('out'); $('#em-ent').onclick = () => lancarAvulso('in'); $('#em-compra').onclick = () => compraCartao();
   }
+  /* primeiros passos: aparece para quem está começando e some quando tudo estiver feito (ou quando esconderem) */
+  function primeirosPassos() {
+    if (D.lsGet('cfcm:passos') === 'ok') return '';
+    const temV = g => g.lines.some(l => S.months.some(m => valorDoMes(l, m) > 0.005));
+    const p = [
+      { ok: S.groups.some(g => g.tipo === 'in' && temV(g)), t: 'Colocar os salários e as outras entradas', ir: '#meses', b: 'Abrir Meses' },
+      { ok: S.groups.filter(g => g.tipo === 'out' && !g.cartao).reduce((a, g) => a + g.lines.filter(l => S.months.some(m => valorDoMes(l, m) > 0.005)).length, 0) >= 3, t: 'Colocar as contas fixas (luz, água, internet…)', ir: '#meses', b: 'Abrir Meses' },
+      { ok: S.groups.some(g => g.cartao) || D.lsGet('cfcm:semcartao') === '1', t: 'Cadastrar os cartões de crédito', ir: '#cartoes', b: 'Abrir Cartões', alt: 'Não uso cartão' },
+      { ok: S.importados.length > 0, t: 'Importar a primeira fatura ou o extrato do banco (PDF)', ir: '#importar', b: 'Importar' }
+    ], feitos = p.filter(x => x.ok).length;
+    if (feitos === p.length) return '';
+    return `<section class="card sec passos"><div class="row" style="justify-content:space-between"><h2>Primeiros passos <span class="cont">${feitos} de ${p.length}</span></h2><button class="lnk" id="ps-x">Esconder</button></div>
+      <div class="bar" style="margin:6px 0 12px"><i style="width:${feitos / p.length * 100}%"></i></div>
+      <ol class="passos-l">${p.map((x, i) => `<li class="${x.ok ? 'ok' : ''}"><span class="ps-n" aria-hidden="true">${x.ok ? '✓' : i + 1}</span><span class="ps-t">${x.t}${x.ok ? ' <small class="pos">feito</small>' : ''}</span>${x.ok ? '' : `<a class="btn" href="${x.ir}">${x.b}</a>${x.alt ? `<button class="lnk" data-ps-alt="${i}">${x.alt}</button>` : ''}`}</li>`).join('')}</ol></section>`;
+  }
+  document.addEventListener('click', e => { if (e.target.closest('#ps-x')) { D.lsSet('cfcm:passos', 'ok'); render(); toast('Primeiros passos escondidos'); } else if (e.target.closest('[data-ps-alt]')) { D.lsSet('cfcm:semcartao', '1'); render(); } });
   /* ---------- CONFERIR COM O BANCO: o dinheiro de verdade bate com o do app? ---------- */
   function esperadoAgora(it) {
     const M = S.months, k = M.indexOf(sel), base = k > 0 ? R.acum[M[k - 1]] : (+S.saldoInicial || 0);
@@ -336,6 +355,31 @@
     if (!c) return '';
     const dias = Math.round((Date.now() - new Date(c.d + 'T12:00').getTime()) / 864e5), dif = CF.fixo(c.banco - c.esperado);
     return `<p class="small conf-l">🏦 Última conferência com o banco: <b>${CF.dataBR(c.d)}</b>${dias > 0 ? ' (há ' + dias + (dias > 1 ? ' dias)' : ' dia)') : ' (hoje)'} · ${Math.abs(dif) < 1 ? '<span class="pos">batia ✓</span>' : 'diferença de <b>' + fs(dif) + '</b>' + (c.acao ? ' → ' + esc(c.acao) : '')}${dias >= 15 ? ' · <button class="lnk" id="em-conf2">conferir de novo</button>' : ''}</p>`;
+  }
+  /* ações de lançar: no botão + (todas as telas) e lado a lado no Meses */
+  const ACOES_RAPIDAS = [['gasto', '+ Gasto não previsto', 'pri'], ['compra', '+ Compra no cartão', ''], ['entrada', '+ Entrada', ''], ['importar', '📥 Importar fatura ou extrato', ''], ['conferir', '🏦 Conferir com o banco', '']];
+  function acaoRapida(a) {
+    const A = H.ativa;
+    if (a === 'gasto') lancarAvulso('out'); else if (a === 'entrada') lancarAvulso('in'); else if (a === 'compra') compraCartao();
+    else if (a === 'importar') location.hash = 'importar';
+    else if (a === 'conferir') { if (S.months.includes(A)) sel = A; conferirBanco(itensDoMes(sel)); }
+  }
+  const botoesAcoes = cls => `<div class="acoes-r ${cls || ''}">${ACOES_RAPIDAS.map(([a, t, c]) => `<button class="${c}" data-ar="${a}">${t}</button>`).join('')}</div>`;
+  function ligarAcoes(raiz) { (raiz || document).querySelectorAll('[data-ar]').forEach(b => b.onclick = () => acaoRapida(b.dataset.ar)); }
+  function montarFab() {
+    let w = $('#fab-w');
+    if (!w) {
+      w = document.createElement('div'); w.id = 'fab-w';
+      w.innerHTML = `<div id="fab-m" role="menu" aria-label="Lançar" hidden>${ACOES_RAPIDAS.map(([a, t]) => `<button role="menuitem" data-fa="${a}">${t.replace(/^\+ /, '')}</button>`).join('')}</div><button id="fab" aria-haspopup="menu" aria-expanded="false" aria-label="Lançar gasto, compra, entrada, importar ou conferir" title="Lançar"><span aria-hidden="true">+</span></button>`;
+      document.body.appendChild(w);
+      const m = w.querySelector('#fab-m'), b = w.querySelector('#fab');
+      const abre = on => { m.hidden = !on; b.setAttribute('aria-expanded', on); w.classList.toggle('aberto', on); if (on) m.querySelector('button').focus(); };
+      b.onclick = () => abre(m.hidden);
+      m.onclick = e => { const x = e.target.closest('[data-fa]'); if (!x) return; abre(false); acaoRapida(x.dataset.fa); };
+      document.addEventListener('click', e => { if (!m.hidden && !w.contains(e.target)) abre(false); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { abre(false); b.focus(); } });
+    }
+    w.hidden = !S || ['inicio', 'ajuda', 'relatorio', 'importar'].includes(view);
   }
   function conferirBanco(it) {
     const e = esperadoAgora(it);
@@ -414,13 +458,13 @@
 
   /* ---------- gráficos interativos (SVG próprio, sem internet) ----------
      mouse: dica com os valores · teclado: Tab até o gráfico, ← → percorre os meses, Enter escolhe · tabela com os números logo abaixo */
-  const fk = v => { const a = Math.abs(v); return a >= 1000 ? (v < 0 ? '−' : '') + 'R$ ' + (a / 1000).toLocaleString('pt-BR', { maximumFractionDigits: a >= 10000 ? 0 : 1 }) + ' mil' : f0(v); };
+  const fk = v => { const a = Math.abs(v); if (a >= 1e6) return (v < 0 ? '−' : '') + 'R$ ' + (a / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi'; return a >= 1000 ? (v < 0 ? '−' : '') + 'R$ ' + (a / 1000).toLocaleString('pt-BR', { maximumFractionDigits: a >= 10000 ? 0 : 1 }) + ' mil' : f0(v); };
   let observadores = [];
   function grafico(box, cfg) {
-    const L = cfg.labels, SR = cfg.series, fmt = cfg.fmt || f;
+    const rot = cfg.rot || ml, L = cfg.labels, SR = cfg.series, fmt = cfg.fmt || f;
     box.innerHTML = `<div class="gx"><svg tabindex="0" role="img" aria-label="${esc(cfg.titulo)}. Use as setas para ver cada mês."></svg><div class="tip" role="status" hidden></div></div>
       ${SR.length > 1 ? `<div class="leg">${SR.map(s => `<span><i style="background:${s.cor}"></i>${esc(s.n)}</span>`).join('')}${cfg.ref ? `<span><i class="tr"></i>${esc(cfg.refN || '')}</span>` : ''}</div>` : ''}
-      <details class="tabg"><summary>Ver os números em tabela</summary><div class="scroll"><table class="tbl"><thead><tr><th scope="col">Mês</th>${SR.map(s => `<th scope="col">${esc(s.n)}</th>`).join('')}</tr></thead><tbody>${L.map((l, i) => `<tr><th scope="row">${ml(l)}</th>${SR.map(s => `<td>${fmt(s.v[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+      <details class="tabg"><summary>Ver os números em tabela</summary><div class="scroll"><table class="tbl"><thead><tr><th scope="col">Mês</th>${SR.map(s => `<th scope="col">${esc(s.n)}</th>`).join('')}</tr></thead><tbody>${L.map((l, i) => `<tr><th scope="row">${rot(l)}</th>${SR.map(s => `<td>${fmt(s.v[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
     const svg = box.querySelector('svg'), tip = box.querySelector('.tip'); let foco = cfg.sel ? L.indexOf(cfg.sel) : -1, ativo = false;
     const draw = () => {
       const W = svg.clientWidth, Ht = svg.clientHeight; if (!W) return;
@@ -433,7 +477,7 @@
       if (mn < 0) h += `<line x1="${pl}" x2="${W - pr}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)" stroke-width="1.5"/>`;
       if (foco >= 0) h += `<rect x="${pl + cw * foco}" y="${pt}" width="${cw}" height="${Ht - pt - pb}" fill="var(--blueBg)" opacity=".7"/>`;
       const step = W < 560 ? 3 : W < 860 ? 2 : 1;
-      L.forEach((l, i) => { if (i === foco || (i % step === 0 && (foco < 0 || step === 1 || Math.abs(i - foco) > 1))) h += `<text x="${xc(i)}" y="${Ht - 10}" text-anchor="middle" font-size="12.5" font-weight="${i === foco ? 700 : 500}" fill="${i === foco ? 'var(--ink)' : 'var(--mute)'}">${ml(l)}</text>`; });
+      L.forEach((l, i) => { if (i === foco || (i % step === 0 && (foco < 0 || step === 1 || Math.abs(i - foco) > 1))) h += `<text x="${xc(i)}" y="${Ht - 10}" text-anchor="middle" font-size="12.5" font-weight="${i === foco ? 700 : 500}" fill="${i === foco ? 'var(--ink)' : 'var(--mute)'}">${rot(l)}</text>`; });
       if (cfg.tipo === 'barras') {
         const bw = Math.max(3, cw * 0.72 / SR.length);
         SR.forEach((s, j) => s.v.forEach((v, i) => { const x = pl + cw * i + cw * 0.14 + bw * j, y0 = y(0), y1 = y(v); h += `<rect x="${x}" y="${Math.min(y0, y1)}" width="${bw - 1}" height="${Math.max(1.5, Math.abs(y1 - y0))}" rx="3" fill="${v < 0 && cfg.negVermelho ? 'var(--neg)' : s.cor}" opacity="${foco < 0 || i === foco ? 1 : .55}"/>`; }));
@@ -443,7 +487,7 @@
       if (cfg.ref != null) h += `<line x1="${pl}" x2="${W - pr}" y1="${y(cfg.ref)}" y2="${y(cfg.ref)}" stroke="var(--warn)" stroke-dasharray="8 6" stroke-width="2.5"/><text x="${W - pr - 4}" y="${y(cfg.ref) - 7}" text-anchor="end" font-size="12.5" font-weight="700" fill="var(--warn)">${esc(cfg.refN || '')}</text>`;
       svg.innerHTML = h;
       if (ativo && foco >= 0) {
-        tip.hidden = false; tip.innerHTML = `<b>${ml(L[foco])}</b>` + SR.map(s => `<div><i style="background:${s.cor}"></i>${esc(s.n)}: <b>${fmt(s.v[foco])}</b></div>`).join('') + (cfg.extraTip ? cfg.extraTip(foco) : '');
+        tip.hidden = false; tip.innerHTML = `<b>${rot(L[foco])}</b>` + SR.map(s => `<div><i style="background:${s.cor}"></i>${esc(s.n)}: <b>${fmt(s.v[foco])}</b></div>`).join('') + (cfg.extraTip ? cfg.extraTip(foco) : '');
         const x = xc(foco), tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(W - tw, x - tw / 2)) + 'px'; tip.style.top = '4px';
       } else tip.hidden = true;
     };
@@ -542,51 +586,127 @@
 
   /* ---------- PAINEL ---------- */
   function contar(el, v) { if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = f(v); return; } const t0 = performance.now(); const step = t => { const p = Math.min(1, (t - t0) / 600), e = 1 - Math.pow(1 - p, 3); el.textContent = f(v * e); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  /* ===================== PAINEL: Presente · Passado · Futuro =====================
+     Presente = o mês de hoje em 5 segundos (semáforos + radar de riscos); Passado = padrões (fluxo, categorias que subiram, os "vilões");
+     Futuro = curto (parcelas já travadas, guardado), médio (metas, dívidas) e longo prazo (projeção do patrimônio). */
+  const semaf = (v, ruimSe, ateSe) => ruimSe(v) ? 'ruim' : ateSe(v) ? 'ate' : 'bom';
+  const pct0 = x => Math.round(x * 100) + '%';
+  function catsDe(ym) {   // gastos por categoria de um mês: do controle (meses abertos) ou do arquivo (meses arquivados)
+    if (S.months.includes(ym)) { const o = {}; CF.porCategoria(S, R, ym).forEach(c => { o[c.id] = c.v; }); return o; }
+    const a = S.arquivo.find(x => x.ym === ym); return a && a.cats ? a.cats : null;
+  }
+  function mesesPassados(ate, n) {   // até n meses antes de "ate" que têm dados de categoria
+    const todos = [...S.arquivo.map(a => a.ym), ...S.months].filter((m, i, a) => a.indexOf(m) === i && m < ate).sort();
+    return todos.filter(m => catsDe(m)).slice(-n);
+  }
   function rPainel() {
     const M = S.months, A = H.ativa; if (!M.includes(sel)) sel = M.includes(A) ? A : M[0];
-    const sm = R.saldo[sel], ac = R.acum[sel], k = M.indexOf(sel);
-    const fd = R.fundo[sel] || 0, res = +S.reserva || 0, pr = res ? Math.max(0, Math.min(1, (ac - fd) / res)) : 0, cb = R.car[sel], ck = R.cons[sel];
-    const extra = cb.amo + ck.amo + R.neg[sel].tot;
-    const falta = cb.B + ck.B + S.dividas.filter(d => d.st !== 'quitada' && !(R.pagaEm[d.id] && R.pagaEm[d.id] <= sel)).reduce((a, d) => a + (+d.oferta || 0), 0);
-    const prox = etapas().find(x => !(x.q && x.q <= sel));
+    const k = M.indexOf(sel), sm = R.saldo[sel], ac = R.acum[sel], ind = CF.indicadores(S, R, sel);
+    const cb = R.car[sel], ck = R.cons[sel], extra = cb.amo + ck.amo + R.neg[sel].tot, ent = R.ent[sel] || 0;
+    const nomeC = id => (S.cats.find(c => c.id === id) || { n: id === 'outros' ? 'Outros' : id }).n;
+    /* ---- PRESENTE ---- */
+    let prevT = 0, realT = 0; const acima = [];
+    S.groups.filter(g => g.tipo === 'out').forEach(g => g.lines.forEach(l => {
+      const p = valorDoMes(l, sel), s = CF.situacao(S, l, sel, p); if (p < 0.005 && !(s.pago > 0.005)) return;
+      prevT += p; if (s.estado === 'pago' || s.estado === 'parcial') { realT += s.pago || 0; if (s.estado === 'pago' && (s.pago || 0) - p > Math.max(5, p * 0.1)) acima.push({ n: l.n, d: (s.pago || 0) - p }); }
+    }));
+    const recorrente = S.groups.filter(g => g.tipo === 'out').flatMap(g => g.lines).filter(l => (l.rec || l.pc) && !l.car).reduce((a, l) => a + valorDoMes(l, sel), 0);
+    const compromet = ent > 0 ? (recorrente + ind.fixasDivida) / ent : 0;
+    const tiles = [
+      { t: 'Termômetro do mês', v: prevT ? pct0(realT / prevT) : '—', c: acima.length ? 'ate' : 'bom', s: `pago ${f(realT)} de ${f(prevT)} previsto${acima.length ? ` · <b>${acima.length} conta(s) acima do previsto</b> (+${f(acima.reduce((a, x) => a + x.d, 0))})` : ' · nada acima do previsto'}`, bar: prevT ? realT / prevT : 0 },
+      { t: 'Quanto sobra da renda', v: ent ? pct0(ind.poupanca) : '—', c: semaf(ind.poupanca, x => x < 0, x => x < 0.10), s: ent ? `de cada R$ 100 que entram, sobram R$ ${Math.max(-999, Math.round(ind.poupanca * 100))} antes dos adiantamentos · ideal: 10% ou mais` : 'sem entradas neste mês' },
+      { t: 'Renda já comprometida', v: ent ? pct0(compromet) : '—', c: semaf(compromet, x => x > 0.6, x => x > 0.5), s: `contas que se repetem, parcelas e dívidas levam ${f(recorrente + ind.fixasDivida)} por mês · acima de 50% sobra pouca margem para imprevistos` },
+      { t: 'Reserva de emergência', v: ind.mesesReserva >= 0.05 ? ind.mesesReserva.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (ind.mesesReserva < 1.95 ? ' mês' : ' meses') : '0 meses', c: semaf(ind.mesesReserva, x => x < 1, x => x < 3), s: `quanto tempo o guardado (${f(Math.max(0, ind.guardado))}) paga o custo do mês sem renda · ideal: 6 meses` }
+    ];
+    /* categorias: este mês × média dos meses anteriores */
+    const cur = catsDe(sel) || {}, ant = mesesPassados(sel, 3).map(catsDe), media = {};
+    ant.forEach(o => Object.entries(o).forEach(([id, v]) => { media[id] = (media[id] || 0) + v / ant.length; }));
+    const ids = [...new Set([...Object.keys(cur), ...Object.keys(media)])].filter(id => (cur[id] || 0) > 0.005 || (media[id] || 0) > 0.005).sort((a, b) => (cur[b] || 0) - (cur[a] || 0));
+    const totCur = Object.values(cur).reduce((a, v) => a + v, 0), mx = Math.max(1, ...ids.map(id => cur[id] || 0));
+    const subiu = ids.filter(id => ant.length && media[id] > 0.005 && (cur[id] || 0) > media[id] * 1.2 && (cur[id] || 0) - media[id] > 50);
+    /* radar de riscos */
+    const prox3 = M.slice(k + 1, k + 4), parc3 = prox3.reduce((a, m) => a + S.groups.filter(g => g.cartao).flatMap(g => g.lines).filter(l => l.pc).reduce((b, l) => b + valorDoMes(l, m), 0), 0);
+    const radar = [];
+    if (parc3 > 0.5) radar.push({ n: parc3 > ent * 0.15 ? 'ate' : 'info', t: `<b>${f(parc3)}</b> das faturas de ${ml(prox3[0])} a ${ml(prox3[prox3.length - 1])} já estão presos em parcelas de compras feitas (antes de qualquer compra nova).` });
+    subiu.slice(0, 3).forEach(id => radar.push({ n: 'ate', t: `<b>${esc(nomeC(id))}</b> subiu: ${f(cur[id])} em ${ml(sel)}, contra ${f(media[id])} de média nos ${ant.length} mês(es) anteriores (+${Math.round(((cur[id] || 0) / media[id] - 1) * 100)}%).` }));
+    acima.sort((a, b) => b.d - a.d).slice(0, 3).forEach(x => radar.push({ n: 'ate', t: `<b>${esc(x.n)}</b> veio ${f(x.d)} acima do previsto.` }));
+    avisos().forEach(h => { const m = /^<div class="av ?(\w*)">([\s\S]*)<\/div>$/.exec(h) || [, '', h]; radar.push({ n: m[1] === 'bad' ? 'urg' : m[1] === 'ok' ? 'ok' : 'ate', t: m[2] }); });
+    /* ---- PASSADO: os "vilões" (soma dos últimos até 6 meses) ---- */
+    const ult6 = [...mesesPassados(sel, 5), sel].filter(m => catsDe(m)), vil = {};
+    ult6.forEach(m => Object.entries(catsDe(m)).forEach(([id, v]) => { vil[id] = (vil[id] || 0) + v; }));
+    const vilT = Object.values(vil).reduce((a, v) => a + v, 0), viloes = Object.entries(vil).filter(([id]) => id !== 'dividas').sort((a, b) => b[1] - a[1]).slice(0, 5);
+    /* ---- FUTURO ---- */
+    const plano = calcPlano(), metas = plano.lista.map(m => { const pm = plano.metas.find(x => x.id === m.id) || {}; return { n: m.n, alvo: +m.alvo || 0, tem: saldoEnv(m.id), conclui: pm.conclui, estimado: pm.estimado }; }).filter(m => m.alvo > 0);
+    const fimM = M[M.length - 1], aporte = Math.max(0, R.saldo[fimM] || 0), base0 = Math.max(0, R.acum[fimM] || 0), rReal = Math.pow(1.04, 1 / 12) - 1;
+    const anos = Array.from({ length: 21 }, (_, i) => i), proj = mult => anos.map(t => { let v = base0; for (let i = 0; i < t * 12; i++) v = v * (1 + rReal) + aporte * mult; return CF.fixo(v); });
+    const pA = proj(1), pB = proj(1.2), ano0 = +fimM.slice(0, 4);
+    const tile = x => `<div class="pn-t ${x.c}"><span>${x.t}</span><b>${x.v}</b>${x.bar != null ? `<div class="bar" role="progressbar" aria-valuenow="${Math.round(x.bar * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.min(100, x.bar * 100)}%"></i></div>` : ''}<small>${x.s}</small></div>`;
+    const sec = (id, titulo, sub, corpo) => `<section class="pn-sec pn-${id}"><div class="pn-h"><h2>${titulo}</h2><p class="small mute">${sub}</p></div>${corpo}</section>`;
     $('#v-painel').innerHTML = `
   <div class="hero"><div style="flex:1">
    <div class="row"><div class="mp"><button class="ico" id="pm" aria-label="Mês anterior">◀</button><b>${esc(ml(sel))}</b><button class="ico" id="nm" aria-label="Próximo mês">▶</button></div>
    <span class="tag">Competência ${esc(nomeMes(sel))} · paga com os salários de ${salariosDe(sel)}</span>${sel !== A && M.includes(A) ? '<button id="hj">Ir para o mês atual</button>' : ''}<a class="btn" href="#relatorio">Relatório do mês (PDF)</a></div>
    <h1 style="margin-top:12px">${Math.abs(sm) < 0.5 ? (extra > 0.005 ? 'Toda a sobra do mês vai para as dívidas' : 'O mês fecha no zero') : sm > 0 ? 'Sobram <span class="pos" id="hv"></span>' : 'Faltam <span class="neg" id="hv"></span>'}</h1>
-   <p style="margin:8px 0 0">${extra > 0.005 ? '<b class="num">' + f(extra) + '</b> adiantados (' + [cb.amo > 0.005 ? 'carro' : '', ck.amo > 0.005 ? 'consignado' : '', R.neg[sel].tot > 0.005 ? 'negativados' : ''].filter(Boolean).join(', ') + '). ' : ''}Guardado ao fim do mês: <b class="num ${cls(ac)}">${f(ac)}</b>${fd > 0.5 ? ` <span class="small mute">(${f(fd)} dele já estão juntando para o próximo acordo dos negativados)</span>` : ''}</p></div></div>
-  <div class="kpis">
-   <div class="kpi k-in"><span>Entradas</span><b>${f(R.ent[sel])}</b></div>
-   <div class="kpi k-out"><span>Saídas</span><b>${f(R.sai[sel])}</b><small>dívidas no mês: ${f(R.g['div|' + sel])}</small></div>
-   <div class="kpi k-div"><span>Dívidas: falta quitar</span><b>${f(falta)}</b><small>${prox ? 'agora: ' + esc(prox.n) + (prox.q ? ' · quitado em ' + ml(prox.q) : '') : 'tudo quitado ✓'}</small></div>
-   <div class="kpi k-res"><span>Reserva (meta ${f0(res)})</span><b>${Math.round(pr * 100)}%</b><div class="bar" style="margin-top:8px" role="progressbar" aria-valuenow="${Math.round(pr * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pr * 100}%"></i></div></div>
-  </div>
-  <div class="card"><h3 style="margin-bottom:8px">Caminho para ficar sem dívidas</h3>${trilha()}</div>
-  <section class="sec"><h2 style="margin-bottom:10px">Saúde financeira em ${esc(ml(sel))}</h2>${cardsIndicadores(sel)}</section>
-  <div class="grid g2 sec">
-   <div class="card"><h3>Quanto teremos guardado</h3><div id="g-guard" class="gbox"></div></div>
-   <div class="card"><h3>Patrimônio líquido</h3><p class="small mute">Guardado + valor do carro − dívidas.</p><div id="g-patr" class="gbox"></div></div>
-   <div class="card"><h3>Entradas e saídas</h3><div id="g-fluxo" class="gbox"></div></div>
-   <div class="card"><h3>Quanto falta das dívidas</h3><p class="small mute">A queda de cada dívida seguindo a fila.</p><div id="g-div" class="gbox"></div></div>
-  </div>
-  <div class="grid sec">
-   <div class="card"><div class="row" style="justify-content:space-between"><h3>Para onde vai o dinheiro em ${esc(ml(sel))}</h3><button class="lnk" id="cat-ed">Editar categorias</button></div>
-    ${(() => { const pc = CF.porCategoria(S, R, sel), tot = pc.reduce((a, c) => a + c.v, 0), mx = pc.length ? pc[0].v : 1; return pc.length ? '<ul class="cats">' + pc.map(c => `<li><span class="cn">${esc(c.n)}</span><span class="cb2"><i style="width:${c.v / mx * 100}%"></i></span><b>${f(c.v)}</b><small>${Math.round(c.v / tot * 100)}%</small></li>`).join('') + '</ul><p class="small mute">Total de saídas: ' + f(tot) + '. A categoria de cada conta se muda clicando no nome dela na aba Meses.</p>' : '<p class="mute">Sem saídas neste mês.</p>'; })()}</div>
-   <div>${quadroAvisos(avisos().map(h => { const m = /^<div class="av ?(\w*)">([\s\S]*)<\/div>$/.exec(h) || [, '', h]; return { n: m[1] === 'bad' ? 'urg' : m[1] === 'ok' ? 'ok' : 'ate', t: m[2] }; }))}
-    <div class="card" style="margin-top:16px"><h3>Pendências</h3><ul class="list">${S.pend.map((p, i) => `<li><input type="checkbox" id="pd-${i}" data-pd="${i}" ${p.ok ? 'checked' : ''}><label for="pd-${i}" class="${p.ok ? 'done' : ''}" style="flex:1">${esc(p.t)}</label><button class="lixo" data-pdx="${i}" aria-label="Excluir pendência: ${esc(p.t)}" title="Excluir">${ICON.lixo}</button></li>`).join('')}</ul>
-     <div class="row" style="margin-top:10px"><input type="text" id="pdn" placeholder="Nova pendência" style="flex:1" aria-label="Nova pendência"><button id="pda" class="pri">Adicionar</button></div></div>
-    <div class="card" style="margin-top:16px"><h3>Diário de decisões</h3>${diarioHTML()}</div></div>
-  </div>`;
-    ligarAvisos();
+   <p style="margin:8px 0 0">Entram <b class="num">${f(ent)}</b> · saem <b class="num">${f(R.sai[sel])}</b>${extra > 0.005 ? ' (' + f(extra) + ' adiantados das dívidas)' : ''} · guardado ao fim do mês: <b class="num ${cls(ac)}">${f(ac)}</b> · ${comoF('visao')}</p></div></div>
+  <nav class="pn-ir" aria-label="Partes do painel"><a href="#pn-agora">● Agora</a><a href="#pn-passado">◀ O que aconteceu</a><a href="#pn-futuro">▶ Para onde vamos</a></nav>
+  ${sec('agora" id="pn-agora', 'Agora: como está ' + esc(ml(sel)), 'O que dá para ver em 5 segundos. Verde = tudo bem · amarelo = atenção · vermelho = agir.', `<div class="pn-tiles">${tiles.map(tile).join('')}</div>
+    <div class="card pn-radar"><h3>Radar de riscos</h3>${radar.length ? `<ul class="pn-rl">${radar.map(x => `<li class="${x.n}"><i aria-hidden="true"></i><span>${x.t}</span></li>`).join('')}</ul>` : '<p class="mute">Nada fora do normal neste mês. ✓</p>'}</div>`)}
+  ${sec('passado" id="pn-passado', 'O que aconteceu', 'Padrões e hábitos: o que subiu, o que desceu e para onde o dinheiro mais foi.', `
+    <div class="grid g2">
+     <div class="card"><h3>Entradas × saídas mês a mês</h3><p class="small mute">Os meses já arquivados e os do controle até ${esc(ml(sel))}.</p><div id="g-hist" class="gbox"></div></div>
+     <div class="card"><h3>Os "vilões" do orçamento</h3><p class="small mute">As 5 categorias que mais levaram dinheiro ${ult6.length > 1 ? 'nos últimos ' + ult6.length + ' meses' : 'neste mês'} (sem as dívidas).</p>
+      ${viloes.length ? `<ol class="pn-vil">${viloes.map(([id, v]) => `<li><span>${esc(nomeC(id))}</span><b>${f(v)}</b><small>${pct0(v / (vilT || 1))} do total</small></li>`).join('')}</ol>` : '<p class="mute">Ainda sem gastos.</p>'}</div>
+    </div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h3>Gastos por categoria em ${esc(ml(sel))}</h3><button class="lnk" id="cat-ed">Editar categorias</button></div>
+     <p class="small mute">${ant.length ? `Comparado com a média de ${ant.map(ml).join(', ')}. ▲ vermelho = gastou mais que o normal · ▼ verde = gastou menos.` : 'Quando houver meses anteriores, aparece a comparação com a média.'}</p>
+     ${ids.length ? `<ul class="cats pn-cats">${ids.map(id => { const v = cur[id] || 0, md = media[id], dif = ant.length && md > 0.005 ? v / md - 1 : null; return `<li><span class="cn">${esc(nomeC(id))}</span><span class="cb2"><i style="width:${v / mx * 100}%"></i></span><b>${f(v)}</b><small>${totCur ? pct0(v / totCur) : ''}</small><em class="${dif == null ? '' : dif > 0.1 ? 'neg' : dif < -0.1 ? 'pos' : 'mute'}">${dif == null ? (ant.length && v > 0.005 ? 'novo' : '') : (dif > 0 ? '▲ ' : dif < 0 ? '▼ ' : '') + Math.abs(Math.round(dif * 100)) + '%'}</em></li>`; }).join('')}</ul>` : '<p class="mute">Sem saídas neste mês.</p>'}</div>`)}
+  ${sec('futuro" id="pn-futuro', 'Para onde vamos', 'O GPS: as consequências das escolhas de hoje no curto, médio e longo prazo.', `
+    <h3 class="pn-sub">Curto prazo · próximos meses</h3>
+    <div class="grid g2">
+     <div class="card"><h3>O que já está travado</h3><p class="small mute">Parcelas de cartão e dívidas que já vão sair, mês a mês. Evita assumir dívida nova achando que o dinheiro está livre.</p><div id="g-trav" class="gbox"></div></div>
+     <div class="card"><h3>Quanto teremos guardado</h3><p class="small mute">Seguindo o plano de cada mês.</p><div id="g-guard" class="gbox"></div></div>
+    </div>
+    <h3 class="pn-sub">Médio prazo · 1 a 5 anos</h3>
+    <div class="card"><h3>Caminho para ficar sem dívidas</h3>${trilha()}</div>
+    <div class="grid g2">
+     <div class="card"><h3 style="margin-bottom:12px">Metas</h3>${metas.length ? `<ul class="pn-metas">${metas.map(m => `<li><div class="row" style="justify-content:space-between"><b>${esc(m.n)}</b><span class="small">${f(m.tem)} de ${f(m.alvo)}</span></div><div class="bar"><i style="width:${Math.min(100, m.tem / m.alvo * 100)}%"></i></div><small class="mute">${m.conclui === 'já' ? '✓ completa' : m.conclui ? 'completa em ' + mlLongo(m.conclui) + (m.estimado ? ' (estimado)' : '') : 'sem previsão no ritmo atual'}</small></li>`).join('')}</ul>` : '<p class="mute">Nenhuma meta com valor. Crie na aba Metas (menu Mais).</p>'}</div>
+     <div class="card"><h3>Quanto falta das dívidas</h3><p class="small mute">A queda de cada dívida seguindo a fila.</p><div id="g-div" class="gbox"></div></div>
+    </div>
+    <h3 class="pn-sub">Longo prazo · 20 anos</h3>
+    <div class="grid g2">
+     <div class="card"><h3>Projeção do que dá para juntar</h3><p class="small mute">Guardando <b>${f(aporte)}</b> por mês (a sobra prevista depois das dívidas) × guardando <b>20% a mais</b> (${f(aporte * 1.2)}). Supõe rendimento de 4% ao ano acima da inflação; os valores são em dinheiro de hoje. É uma estimativa para comparar caminhos, não recomendação de investimento.</p>
+      <div id="g-longo" class="gbox"></div>
+      <p class="small">Em 10 anos: <b>${f(pA[10])}</b> × <b class="pos">${f(pB[10])}</b> · em 20 anos: <b>${f(pA[20])}</b> × <b class="pos">${f(pB[20])}</b> — os 20% a mais viram <b class="pos">${f(pB[20] - pA[20])}</b>.</p></div>
+     <div class="card"><h3>Patrimônio líquido</h3><p class="small mute">Guardado + valor do carro − dívidas. Essa linha precisa subir com o tempo.</p><div id="g-patr" class="gbox"></div></div>
+    </div>`)}`;
     if ($('#hv')) contar($('#hv'), Math.abs(sm));
     $('#pm').onclick = () => { if (k > 0) { sel = M[k - 1]; render(); } }; $('#nm').onclick = () => { if (k < M.length - 1) { sel = M[k + 1]; render(); } };
     if ($('#hj')) $('#hj').onclick = () => { sel = A; render(); };
-    $$('.chip').forEach(c => c.onclick = () => { sel = c.dataset.ym; render(); });
-    $$('[data-pd]').forEach(c => c.onchange = () => commit(s => { s.pend[+c.dataset.pd].ok = c.checked; }));
     $('#cat-ed').onclick = editarCategorias;
+    $$('.pn-ir a').forEach(a => a.onclick = e => { e.preventDefault(); const el = document.querySelector(a.getAttribute('href')); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+    desenharGraficosPainel();
+    const box = id => document.getElementById(id), ir = ym => { if (M.includes(ym)) { sel = ym; render(); } };
+    const hist = [...S.arquivo.map(a => a.ym).filter(m => m < M[0]).sort().slice(-11), ...M.filter(m => m <= sel)];
+    const deA = (m, c) => { const a = S.arquivo.find(x => x.ym === m); return a ? +a[c] || 0 : 0; };
+    if (box('g-hist')) grafico(box('g-hist'), { titulo: 'Entradas e saídas mês a mês', tipo: 'barras', labels: hist, sel, onClick: ir, series: [{ n: 'Entradas', cor: 'var(--c-rec)', v: hist.map(m => M.includes(m) ? R.ent[m] : deA(m, 'ent')) }, { n: 'Saídas', cor: 'var(--neg)', v: hist.map(m => M.includes(m) ? R.sai[m] : deA(m, 'sai')) }] });
+    const fut = M.slice(k, k + 6), parcM = m => S.groups.filter(g => g.cartao).flatMap(g => g.lines).filter(l => l.pc).reduce((b, l) => b + valorDoMes(l, m), 0);
+    if (box('g-trav')) grafico(box('g-trav'), { titulo: 'Parcelas e dívidas já travadas', tipo: 'barras', labels: fut, sel, onClick: ir, series: [{ n: 'Parcelas no cartão', cor: 'var(--c-cm)', v: fut.map(parcM) }, { n: 'Dívidas (parcelas)', cor: 'var(--c-div)', v: fut.map(m => R.car[m].parc + R.cons[m].parc) }, { n: 'Entradas', cor: 'var(--c-rec)', v: fut.map(m => R.ent[m]) }] });
+    if (box('g-longo')) grafico(box('g-longo'), { titulo: 'Projeção em 20 anos', tipo: 'linha', labels: anos.map(t => String(ano0 + t)), rot: x => x, series: [{ n: 'Guardando ' + f0(aporte) + '/mês', cor: 'var(--blue)', v: pA }, { n: 'Guardando 20% a mais', cor: 'var(--pos)', v: pB }] });
+  }
+  /* telas que saíram do painel: Imposto de Renda; Pendências e diário */
+  function rIR() {
+    $('#v-ir').innerHTML = `<div class="hero"><div style="flex:1"><h1>Imposto de Renda</h1><p style="margin:6px 0 0" class="small mute">Quem precisa declarar, o que guardar durante o ano e os links oficiais.</p></div></div>` + htmlIR();
+    $$('[data-ird]').forEach(c => c.onchange = () => commit(s => { s.ir.docs[c.dataset.ird] = c.checked; }));
+    const z = $('#ir-zera'); if (z) z.onclick = () => commit(s => { s.ir.docs = {}; }, 'Lista de documentos zerada');
+  }
+  function rPend() {
+    $('#v-pendencias').innerHTML = `<div class="hero"><div style="flex:1"><h1>Pendências e diário</h1><p style="margin:6px 0 0" class="small mute">O que falta resolver, e as decisões que vocês tomaram (com data).</p></div></div>
+    <div class="grid g2 sec"><div class="card"><h3>Pendências</h3><ul class="list">${S.pend.map((p, i) => `<li><input type="checkbox" id="pd-${i}" data-pd="${i}" ${p.ok ? 'checked' : ''}><label for="pd-${i}" class="${p.ok ? 'done' : ''}" style="flex:1">${esc(p.t)}</label><button class="lixo" data-pdx="${i}" aria-label="Excluir pendência: ${esc(p.t)}" title="Excluir">${ICON.lixo}</button></li>`).join('') || '<li class="mute">Nenhuma pendência.</li>'}</ul>
+     <div class="row" style="margin-top:10px"><input type="text" id="pdn" placeholder="Nova pendência" style="flex:1" aria-label="Nova pendência"><button id="pda" class="pri">Adicionar</button></div></div>
+     <div class="card"><h3>Diário de decisões</h3>${diarioHTML()}</div></div>`;
+    $$('[data-pd]').forEach(c => c.onchange = () => commit(s => { s.pend[+c.dataset.pd].ok = c.checked; }));
     $$('[data-pdx]').forEach(c => c.onclick = () => commit(s => { s.pend.splice(+c.dataset.pdx, 1); }, 'Pendência excluída'));
     const add = () => { const t = $('#pdn').value.trim(); if (t) commit(s => { s.pend.push({ t, ok: false }); }); }; $('#pda').onclick = add; $('#pdn').onkeydown = e => { if (e.key === 'Enter') add(); };
-    desenharGraficosPainel();
   }
   function editarCategorias() {
     modal('Categorias', `<p class="small mute">Renomeie à vontade. Para excluir, as contas daquela categoria passam para "Outros".</p><ul class="list" id="ce-l">${S.cats.map(c => `<li><input type="text" data-ce="${esc(c.id)}" value="${esc(c.n)}" style="flex:1" aria-label="Nome da categoria">${c.id === 'outros' ? '' : `<button class="lixo" data-cx="${esc(c.id)}" aria-label="Excluir ${esc(c.n)}">${ICON.lixo}</button>`}</li>`).join('')}</ul><div class="row"><input type="text" id="ce-n" placeholder="Nova categoria" style="flex:1"><button id="ce-a">Adicionar</button></div>`,
@@ -653,11 +773,15 @@
     const contasMes = ym => R.sai[ym] - adiMes(ym);
     const linhaR = (lab, key, fn, c2, colr, tit) => `<tr class="tot ${c2 || ''}"><th scope="row" title="${esc(tit || '')}">${lab}</th>${ARQ.map(() => '<td class="arq">—</td>').join('')}${M.map(ym => { const v = CF.fixo(fn(ym)); return `<td class="${colr ? (Math.abs(v) < 0.005 ? 'zero' : cls(v)) : ''}${ym === A ? ' cur' : ''}">${key === 'adi' && v < 0.005 ? '—' : colr ? (Math.abs(v) < 0.005 ? 'R$ 0,00' : fs(v)) : f(v)}</td>`; }).join('')}</tr>`;
     const sumRow = (lab, key, colr, c2, arqKey) => `<tr class="tot ${c2 || ''}"><th scope="row">${lab}</th>${ARQ.map(ym => `<td class="arq">${a2(ym)[arqKey] != null ? f(a2(ym)[arqKey]) : '—'}</td>`).join('')}${M.map(ym => `<td data-t="${key}|${ym}" class="${colr ? cls(R[key][ym]) : ''}${ym === A ? ' cur' : ''}">${colr ? fs(R[key][ym]) : f(R[key][ym])}</td>`).join('')}</tr>`;
-    $('#v-meses').innerHTML = `<div class="hero"><div><h1>Planejamento mês a mês</h1><p style="margin:6px 0 0">${comoF('meses')}</p></div></div>
-   ${barraMarcar()}<div class="tbar"><button data-mpg aria-pressed="${marcarPg}" class="${marcarPg ? 'on' : ''}">✓ Marcar pagos</button><button data-cores>🎨 Cores</button><button id="exm">${ICON.escudo} Arquivar ${esc(ml(M[0]))}</button><button id="inm" class="pri">+ Incluir ${esc(ml(nextYm(M[M.length - 1])))}</button>
-    <label class="small">Dinheiro em conta antes de ${esc(ml(M[0]))}: <input type="text" class="in" id="sini" inputmode="decimal" value="${NUM.format(+S.saldoInicial || 0)}" style="width:140px"></label>
-    ${S.arquivo.length ? `<label class="chk small"><input type="checkbox" id="varq" ${verArq ? 'checked' : ''}><span>Mostrar ${S.arquivo.length} mês(es) arquivado(s)</span></label>` : ''}</div>
-   <div class="tbar"><button id="ini">⏮ Início</button><button id="ant">◀ Anteriores</button><button id="atu" class="pri">Mês atual</button><button id="pro">Próximos ▶</button><button id="fim">Fim ⏭</button><span class="sp"></span><button id="gfa" title="Mostrar as linhas de todos os grupos">▾ Abrir todos os grupos</button><button id="gff" title="Mostrar só o total de cada grupo">▸ Fechar todos</button></div>
+    $('#v-meses').innerHTML = `<div class="hero ms-hero"><div><h1>Planejamento mês a mês</h1><p style="margin:6px 0 0">${comoF('meses')}</p></div>${botoesAcoes()}</div>
+   ${barraMarcar()}<div class="tbar ms-bar">
+    <div class="seg" role="group" aria-label="Andar pelos meses"><button id="ini" title="Primeiro mês" aria-label="Primeiro mês">⏮</button><button id="ant" title="Meses anteriores" aria-label="Meses anteriores">◀</button><button id="atu" title="Voltar ao mês atual">Mês atual</button><button id="pro" title="Próximos meses" aria-label="Próximos meses">▶</button><button id="fim" title="Último mês" aria-label="Último mês">⏭</button></div>
+    <button data-mpg aria-pressed="${marcarPg}" class="${marcarPg ? 'on' : ''}">✓ Marcar pagos</button>
+    <div class="seg" role="group" aria-label="Grupos"><button id="gfa" title="Mostrar as linhas de todos os grupos">▾ Abrir todos</button><button id="gff" title="Mostrar só o total de cada grupo">▸ Fechar todos</button></div>
+    <button data-cores title="Cores dos blocos">🎨 Cores</button><button id="exm" title="O mês sai da tabela e vai para o histórico">${ICON.escudo} Arquivar ${esc(ml(M[0]))}</button><button id="inm" title="Acrescentar mais um mês no fim">+ Incluir ${esc(ml(nextYm(M[M.length - 1])))}</button>
+    <span class="sp"></span>
+    <label class="small ms-din">Em conta antes de ${esc(ml(M[0]))} <input type="text" class="in" id="sini" inputmode="decimal" value="${NUM.format(+S.saldoInicial || 0)}" style="width:120px"></label>
+    ${S.arquivo.length ? `<label class="chk small"><input type="checkbox" id="varq" ${verArq ? 'checked' : ''}><span>Ver ${S.arquivo.length} arquivado(s)</span></label>` : ''}</div>
    <div class="twrap"><button class="fl l" id="fl" aria-label="Meses anteriores">◀</button>
    <div class="tw" tabindex="0" aria-label="Tabela de planejamento; role para os lados para ver mais meses"><table class="tg"><caption class="sr">Planejamento por mês de competência, de ${ml(M[0])} a ${ml(M[M.length - 1])}</caption><thead><tr><th scope="col">Item</th>${ARQ.map(ym => `<th scope="col" class="arq">${ml(ym)}<small>arquivado</small></th>`).join('')}${M.map(ym => `<th scope="col" class="${ym === A ? 'cur' : ''}" data-h="${ym}">${ml(ym)}<small>salários ${salariosDe(ym)}</small></th>`).join('')}</tr></thead><tbody>${rows}
    <tr class="tot tsep"><th scope="row" colspan="1">Resumo do mês</th>${ARQ.map(() => '<td class="arq"></td>').join('')}${M.map(ym => `<td class="${ym === A ? 'cur' : ''}"></td>`).join('')}</tr>
@@ -766,10 +890,10 @@
     const vaM = R.temVA ? R.va[sel] : null;
     $('#v-meses').innerHTML = `<div class="hero"><div style="flex:1"><h1>Planejamento</h1>
         <div class="mp ml-mes" style="margin-top:10px"><b>${ml(sel)}${sel === A ? ' <small class="tag">mês atual</small>' : ''}</b><span class="ml-pts" aria-hidden="true">${M.map((m, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</span></div>
-        <p class="small" style="margin:8px 0 0">Salários: <b>${esc(salariosDe(sel))}</b> · ${comoF('meses')}</p>
+        <p class="small" style="margin:8px 0 0">Salários: <b>${esc(salariosDe(sel))}</b> · ${comoF('meses')}</p>${botoesAcoes('cel')}
         <div class="row ml-acoes">${sel !== A && M.includes(A) ? '<button id="ml-a">Mês atual</button>' : ''}<button id="gfa">▾ Abrir todos</button><button id="gff">▸ Fechar todos</button><button data-mpg aria-pressed="${marcarPg}" class="${marcarPg ? 'on' : ''}">✓ Marcar pagos</button><button data-cores>🎨 Cores</button><button id="ml-org" aria-pressed="${organizar}">↕ ${organizar ? 'Pronto' : 'Organizar linhas'}</button></div></div></div>
-      ${barraMarcar()}${S.groups.map(g => { const fc = fech.includes(g.id), vis = g.lines; return `<section class="card sec g-${esc(g.id)} mlg${fc ? ' fech' : ''}">
-        <div class="mlg-h"><button class="gtg" data-gtg="${esc(g.id)}" aria-expanded="${!fc}"><i class="chev" aria-hidden="true"></i><span class="gn">${esc(g.n)}</span></button><b class="mlg-t"${g.cartao ? ` data-gpg="${esc(g.id)}|${sel}"` : ''}>${R.g[g.id + '|' + sel] ? f(R.g[g.id + '|' + sel]) : '—'}</b></div>
+      ${barraMarcar()}${S.groups.map(g => { const fc = fech.includes(g.id), vis = g.lines; return `<section class="card sec g-${esc(g.id)} mlg${fc ? ' fech' : ''}${g.lines.length ? '' : ' vz'}">
+        <div class="mlg-h"><button class="gtg" data-gtg="${esc(g.id)}" aria-expanded="${!fc}"><i class="chev" aria-hidden="true"></i><span class="gn">${esc(g.n)}</span></button><b class="mlg-t"${g.cartao ? ` data-gpg="${esc(g.id)}|${sel}"` : ''}>${R.g[g.id + '|' + sel] ? f(R.g[g.id + '|' + sel]) : g.lines.length ? '—' : '<small class="mute">vazio</small>'}</b></div>
         ${fc ? '' : `<ul class="list mlg-l">${vis.length ? vis.map(l => `<li><div class="ml-n">${organizar && !l.car ? `<span class="ml-mv"><button class="ico" data-up="${esc(l.id)}" aria-label="Subir ${esc(l.n)}">▲</button><button class="ico" data-dn="${esc(l.id)}" aria-label="Descer ${esc(l.n)}">▼</button></span>` : ''}<button class="ln" data-ed="${esc(l.id)}">${esc(l.n)}${l.rec && !l.pc ? ' <small class="mute">↻</small>' : ''}${l.d && !g.cartao && g.tipo !== 'in' ? ` <small class="mute">· dia ${l.d}</small>` : ''}</button>${organizar && !l.car ? `<button class="lixo" data-del="${esc(l.id)}" aria-label="Excluir ${esc(l.n)}">${ICON.lixo}</button>` : ''}</div>${valorCel(l)}</li>`).join('') : `<li class="vazia small mute">${g.cartao ? 'Nenhuma compra neste cartão ainda.' : 'Nada aqui ainda.'}</li>`}</ul>
         <button class="addb add2" data-add="${esc(g.id)}">+ Adicionar</button>`}</section>`; }).join('')}
       <details class="card sec ml-ext"${mlExtAberto ? ' open' : ''}><summary><b>Incluir ou arquivar meses</b> <small class="mute">${ml(M[0])} a ${ml(M[M.length - 1])}</small></summary>
@@ -843,7 +967,7 @@
           const pagos = [...o.querySelectorAll('[data-arpg]')].filter(x => x.checked).map(x => x.dataset.arpg);
           D.copia(S, 'antes de arquivar ' + ml(m0)); let limpas = 0;
           commit(s => {
-            s.arquivo.push({ ym: m0, ent: R.ent[m0], sai: R.sai[m0], saldo: R.saldo[m0], acum: din.valor, carB: car.valor, consB: con.valor, em: Date.now() });
+            s.arquivo.push({ ym: m0, ent: R.ent[m0], sai: R.sai[m0], saldo: R.saldo[m0], acum: din.valor, carB: car.valor, consB: con.valor, em: Date.now(), cats: Object.fromEntries(CF.porCategoria(S, R, m0).map(c => [c.id, c.v])) });
             s.saldoInicial = din.valor; s.car.saldoBase = car.valor; s.car.saldoBanco = null; s.cons.saldo = con.valor;
             pagos.forEach(id => { const x = s.dividas.find(y => y.id === id); if (x) { x.st = 'quitada'; x.obs = (x.obs ? x.obs + ' · ' : '') + 'paga em ' + ml(m0); } });
             s.months.shift();
@@ -1950,19 +2074,28 @@
         <p><b>Qual valor de salário colocar?</b> O <b>líquido</b>: bruto menos os descontos que <b>sempre</b> vêm (INSS, imposto, convênio odontológico). <b>Não</b> tire o consignado nem o que varia (convênio médico quando usa, faltas): o consignado entra em Dívidas e o que varia vai na linha <b>Descontos em folha</b>, preenchida só no mês em que acontece. Exemplo: bruto 4.000,00 − INSS 380,00 − odontológico 25,00 = <b>3.595,00</b>.</p>
         <p><b>Dívidas e empréstimos:</b> o que precisa está no contrato (valor da parcela, "taxa de juros mensal") e no app do banco (quantas parcelas faltam, valor para quitar). Se faltar um dado, o app calcula: com o saldo e as parcelas que faltam ele descobre os juros, e com os juros descobre o saldo. Na aba Quitação também há o botão <b>Calcular pelas parcelas que faltam</b>. Outros empréstimos e carnês entram como <b>parcelas fixas</b> no grupo Dívidas (+ Dívida, "Parcelado").</p>
         <p><b>Reserva de emergência:</b> dinheiro guardado só para imprevistos. O costume é ter de 3 a 6 meses das contas da casa; o assistente sugere o valor somando as contas informadas.</p>
-<ol><li>Na aba <b>Meses</b>, confira os valores previstos (células amarelas).</li><li>No dia a dia, use <b>Este mês</b> e toque em <b>Paguei</b> quando pagar cada conta.</li><li>Uma vez por mês, se quiser, importe o extrato do banco: o app marca sozinho o que foi pago.</li><li>De vez em quando, baixe um <b>backup</b> (⚙️ Configurações → <b>Backup e planilhas</b>).</li></ol>`],
+<ol><li>Na aba <b>Meses</b>, confira os valores previstos (células amarelas).</li><li>No dia a dia, use <b>Este mês</b> e toque em <b>Paguei</b> quando pagar cada conta. Para lançar algo (gasto, compra no cartão, entrada, importar, conferir com o banco), use o <b>botão redondo +</b> no canto da tela, que aparece em todas as abas.</li><li>O menu tem as abas do dia a dia (<b>Este mês, Meses, Cartões, Dívidas, Painel</b>); o resto (Metas, Mercado, E se…, Imposto de Renda, Pendências e diário) fica em <b>Mais ▾</b>. A aba Dívidas só aparece no menu principal se houver dívida, financiamento ou consignado.</li><li>Uma vez por mês, se quiser, importe o extrato do banco: o app marca sozinho o que foi pago.</li><li>De vez em quando, baixe um <b>backup</b> (⚙️ Configurações → <b>Backup e planilhas</b>).</li></ol>`],
       ['este-mes', 'Este mês', `<p><b>Quadro de avisos:</b> os avisos vêm em ordem de urgência, com cor e etiqueta: <b style="color:var(--urg)">Urgente</b> (vermelho: conta atrasada, vence hoje ou amanhã), <b style="color:var(--ate)">Atenção</b> (amarelo: vence em poucos dias, dados sem cópia), <b style="color:var(--inf)">Informação</b> (azul: lembretes como os 12 avos) e <b style="color:var(--okc)">Boa notícia</b> (verde). No topo do quadro aparece quantos há de cada tipo, e muitos avisos têm um botão para resolver na hora.</p><p>Mostra o que falta pagar no mês, separado em <b>Atrasadas</b>, <b>A pagar</b> (por grupo) e <b>Entradas</b>.</p><p><b>🏦 Conferir com o banco</b> (de 15 em 15 dias, ou quando bater a dúvida): digite quanto vocês têm hoje somando todas as contas e aplicações (sem limite de cartão ou cheque especial). O app compara com o que ele espera (guardado do mês anterior + o que foi recebido − o que foi pago) e, se não bater, oferece <b>lançar a diferença</b> como gasto ou entrada, ou <b>ajustar o ponto de partida</b> (quando a diferença é antiga e ninguém sabe de onde veio). A última conferência fica anotada logo abaixo do topo.</p><p>Os grupos de <b>A pagar</b> (custos fixos, cada cartão, dívidas…), as <b>Entradas</b> e as <b>Pagas</b> funcionam como sanfona: abrir um fecha os outros. O título mostra o total e quantos itens há, e o app lembra qual estava aberto quando vocês marcam um pagamento. As <b>Atrasadas</b> ficam sempre abertas.</p><ul>
         <li><b>Paguei</b>: registra o valor previsto com a data de hoje. Nas entradas, o botão é <b>Recebi</b>.</li><li><b>Outro valor</b>: quando a conta veio diferente, ou para um <b>pagamento parcial</b> (a conta continua em aberto mostrando quanto falta).</li>
         <li><b>Paguei a fatura</b>: marca todas as compras de um cartão de uma vez.</li><li><b>+ Lançar gasto não previsto</b>: um gasto que não estava no plano (conserto, farmácia…).</li>
         <li><b>Calendário</b>: os vencimentos dia a dia. O botão <b>Lembretes (.ics)</b> gera um arquivo para o Outlook ou o celular avisarem no dia anterior.</li><li>Errou? <b>Desmarcar</b>, ou a seta ↶ (desfazer) no topo.</li></ul>`],
-      ['visao', 'Visão geral', `<p>No gráfico <b>Quanto teremos guardado</b>, clique num mês para ver os detalhes dele. <b>Entradas e saídas</b> mostra para onde vai a renda de cada mês.</p><ul><li><b>Caminho para ficar sem dívidas</b>: a fila de quitação e o mês previsto de cada etapa.</li><li><b>Saúde financeira</b>: 4 sinais com selo Bom, Atenção ou Crítico. <i>Sobra antes dos adiantamentos</i> (quanto da renda sobra depois das contas e parcelas; bom a partir de 20%), <i>Renda presa em parcelas</i> (bom até 15%), <i>A reserva cobre</i> (quantos meses de contas o guardado paga; bom a partir de 6), <i>Patrimônio líquido</i> (guardado + bens − dívidas).</li>
-        <li><b>Gráficos</b>: passe o mouse para ver os valores. Pelo teclado: aperte Tab até o gráfico e use as setas ← →. "Ver os números em tabela" mostra os mesmos dados em texto.</li><li><b>Relatório do mês (PDF)</b>: uma página para imprimir ou salvar.</li><li><b>Diário de decisões</b>: o que foi decidido no app, com data.</li></ul>`],
+      ['visao', 'Painel (visão geral)', `<p>O <b>Painel</b> conta a história das finanças em três tempos. Os botões no topo (● Agora · ◀ O que aconteceu · ▶ Para onde vamos) levam direto a cada parte.</p>
+<p><b>● Agora: como está o mês</b> (o que dá para ver em 5 segundos). Cada quadro tem um semáforo: <span class="pos">verde</span> = tudo bem, <span class="warn">amarelo</span> = atenção, <span class="neg">vermelho</span> = agir.</p><ul>
+<li><b>Termômetro do mês</b>: quanto já foi pago do que estava previsto, e quantas contas vieram acima do previsto.</li>
+<li><b>Quanto sobra da renda</b>: de cada R$ 100 que entram, quanto sobra depois das contas e parcelas. Amarelo abaixo de 10%, vermelho se faltar.</li>
+<li><b>Renda já comprometida</b>: quanto do salário já "nasce" preso em contas que se repetem, parcelas e dívidas. Amarelo acima de 50%, vermelho acima de 60%.</li>
+<li><b>Reserva de emergência</b>: quantos meses o guardado paga sem renda. Vermelho abaixo de 1, amarelo abaixo de 3; o ideal são 6.</li>
+<li><b>Radar de riscos</b>: parcelas que já prendem as próximas faturas, categorias que subiram mais que o normal, contas acima do previsto e os avisos do plano.</li></ul>
+<p><b>◀ O que aconteceu</b>: entradas × saídas mês a mês (inclui os meses arquivados), os 5 "vilões" do orçamento (as categorias que mais levaram dinheiro) e os gastos por categoria comparados com a média dos meses anteriores (▲ vermelho = gastou mais que o normal; ▼ verde = gastou menos). A categoria de uma conta se troca clicando no nome dela na aba Meses.</p>
+<p><b>▶ Para onde vamos</b>: no <b>curto prazo</b>, o que já está travado em parcelas e dívidas nos próximos meses e quanto teremos guardado; no <b>médio prazo</b>, o caminho para ficar sem dívidas e as metas; no <b>longo prazo</b>, uma projeção de 20 anos comparando guardar a sobra prevista × guardar 20% a mais (estimativa com rendimento de 4% ao ano acima da inflação, só para comparar caminhos) e o patrimônio líquido.</p>
+<ul><li><b>Gráficos</b>: passe o mouse para ver os valores; clique num mês para ir até ele. Pelo teclado: Tab até o gráfico e setas ← →. "Ver os números em tabela" mostra os mesmos dados em texto.</li><li><b>Relatório do mês (PDF)</b>: uma página para imprimir ou salvar.</li>
+<li><b>Imposto de Renda</b> e <b>Pendências e diário</b> ficam no menu <b>Mais</b>.</li></ul>`],
       ['meses', 'Meses (planejamento)', `<p><b>✓ Marcar pagos:</b> toque no botão <b>✓ Marcar pagos</b> e depois nas contas que já pagaram: cada uma fica <b>verde com ✓ pago</b> (toque de novo para desmarcar). Nos cartões, toque no <b>total do cartão</b> para marcar a fatura inteira daquele mês. Termine em <b>Pronto</b>. A conta paga <b>continua contando</b> no mês — ela é um gasto de verdade. Não coloque esses valores em "Dinheiro em conta antes de…": esse campo é só o dinheiro que vocês tinham <b>antes do primeiro mês</b> da tabela.</p><p><b>🎨 Cores:</b> escolham a cor de cada bloco (cada cartão numa cor, por exemplo). <b>A</b> volta para a cor automática.</p><p><b>Legenda da tabela:</b> amarelo = previsto, para digitar (aceita <b>100+43</b> e <b>200-15</b>); ✓ = já pago (tela Este mês); ↻ = repete sozinho; engrenagem = calculado sozinho; lixeira exclui; clique no nome para editar, repetir valores ou encerrar. Na aba Este mês, o <b>Calendário</b> mostra só as contas que têm dia de vencimento.</p><ul><li>Amarelo = <b>previsto</b>, para digitar. Aceita contas: <b>100+43</b>, <b>200-15</b>.</li><li><b>Quadrinho azul</b> com "1/10" = <b>parcela</b> de uma compra parcelada: é calculada sozinha a partir da compra (para mudar, clique no nome da linha).</li><li>Cada <b>bloco</b> (grupo) fica separado do próximo por um espaço, e os valores vazios ficam bem clarinhos, para não pesar a tela.</li><li>✓ embaixo do valor = já pago. Engrenagem = calculado sozinho (carro, consignado, acordos). ↻ = repete sozinho.</li>
         <li>Clique no <b>nome</b> da linha para: mudar o nome, o dia de vencimento ou a categoria; repetir um valor em vários meses; tornar a conta <b>recorrente</b>; mover para outro cartão; <b>encerrar</b> (quando acaba um parcelamento).</li>
         <li><b>No celular</b>, a aba Meses mostra <b>um mês por vez</b>: <b>passe o dedo para o lado em qualquer parte da tela</b> para trocar de mês (para a esquerda vai para o próximo, para a direita volta); os pontinhos embaixo do nome mostram em que mês você está, e <b>Mês atual</b> volta para hoje. Tem tudo o que o computador tem: grupos que abrem e fecham (com <b>Abrir todos</b> / <b>Fechar todos</b>), campos amarelos para digitar, quadrinho azul das parcelas, o "tem" do VA/VR, <b>+ Adicionar</b> em cada grupo e o <b>Resumo do mês</b> completo. Para mudar a ordem ou excluir linhas, toque em <b>↕ Organizar linhas</b> (aparecem ▲ ▼ e a lixeira) e depois em <b>Pronto</b>.</li><li><b>Clique no nome de um grupo</b> (a setinha ao lado) para esconder ou mostrar as linhas dele; fica só o total. Cada grupo abre e fecha sozinho, e o app lembra como vocês deixaram. Em cima da tabela há <b>Abrir todos</b> e <b>Fechar todos</b>.</li><li>No fim da tabela, o <b>Resumo do mês</b> mostra a conta inteira: Entradas − Contas do mês = Sobra antes das dívidas − o que vai para as dívidas (adiantar e acordos) = Sobra do mês. Quando a sobra fica em zero, é porque toda ela foi para quitar dívidas mais cedo.</li><li>O botão <b>+ Adicionar</b> ao lado do nome de cada grupo acrescenta uma linha nele (entrada, conta ou dívida). Nos cartões, ele pergunta se é uma <b>compra</b> (à vista ou parcelada) ou uma <b>conta fixa</b> que cobra todo mês no cartão (streaming, celular). Nome comprido aparece cortado com "…": passe o mouse em cima para ver inteiro. Na janela dá para escolher a <b>posição</b> (ex.: logo abaixo do seu salário). <b>Lixeira</b>: excluir a linha.</li><li><b>▲▼</b> ao lado do nome (aparecem ao passar o mouse): sobem ou descem a linha dentro do grupo.</li><li>Nas <b>entradas</b>, clique no nome para dizer <b>quando o dinheiro cai</b>: Nº dia útil (ex.: 5º dia útil, contando sábado como manda a CLT), dia fixo, ou último dia do próprio mês.</li><li><b>Arquivar mês</b>: tira o primeiro mês da tabela sem perder nada. O app pergunta o dinheiro em conta e os saldos reais. Para a tabela não crescer sem fim, as linhas que só tinham valor naquele mês — <b>compras à vista, parcelas que terminaram, estornos e contas "só uma vez"</b> — também saem (ficam registradas no histórico do mês arquivado). Recorrentes, parcelas que continuam e linhas vazias de modelo ficam. Marque <b>Mostrar meses arquivados</b> para ver tudo: as linhas que saíram aparecem em itálico, com "(histórico)", só nas colunas arquivadas. Excluir uma linha, um bloco ou um cartão também não apaga o que já foi arquivado (blocos excluídos aparecem em "Blocos já excluídos").</li><li><b>Cores dos botões:</b> verde = pagar/receber/guardar; roxo = cartão e cores; âmbar = arquivar, cancelar, retirar; azul = andar pelos meses e importar; cinza = abrir/fechar grupos e dados.</li><li>No celular, a tabela vira <b>um mês por vez</b>.</li></ul>`],
       ['cartoes', 'Cartões', `<p>Cada pessoa pode ter vários cartões. Com o <b>fechamento</b> e o <b>vencimento</b> preenchidos, cada compra cai sozinha na fatura certa (1/10, 2/10…). Compra no cartão errado? Use <b>Mover para…</b>. Nos <b>avisos</b> e no <b>calendário</b>, as compras aparecem juntas como <b>Fatura do cartão</b>, no dia do vencimento dele.</p><ul><li>Cada cartão aparece fechado, como sanfona: no título já se vê o fechamento, o vencimento, a fatura do mês e quanto do limite está livre. Clique para abrir os detalhes; abrir um fecha os outros.</li><li>Cada pessoa pode ter vários cartões. Em <b>Dados do cartão</b>: banco, dono, dia de fechamento, dia de vencimento e limite.</li><li><b>+ Compra</b>: informe o total e em quantas vezes. O app põe cada parcela na fatura certa (compra no dia do fechamento ou depois vai para a fatura seguinte).</li>
         <li><b>Limite comprometido</b>: tudo o que ainda será cobrado, inclusive parcelas futuras. A barra fica vermelha acima de 80%.</li><li>Compra no cartão errado? Abra "Compras e contas deste cartão" e use <b>Mover para…</b>.</li></ul>`],
-      ['quitacao', 'Quitação e Dívidas', `<p>As dívidas negativadas entram na fila <b>depois do carro e do consignado</b>, na ordem da aba Dívidas (use ▲▼ para mudar). A previsão usa o valor <b>à vista</b>: quando o dinheiro juntado alcança o acordo da vez, ele é pago naquele mês. Marque <b>Quitada</b> quando pagar de verdade.</p><p>A sobra de cada mês segue uma <b>fila</b>: 1º o financiamento, 2º o consignado, 3º as dívidas negativadas, na ordem da aba Dívidas (▲▼ para mudar).</p><ul>
+      ['quitacao', 'Quitação e Dívidas', `<p>Fica tudo na aba <b>Dívidas</b>: em cima, o plano de quitação (a fila e a regra da sobra); embaixo, a lista das dívidas.</p><p>As dívidas negativadas entram na fila <b>depois do carro e do consignado</b>, na ordem da aba Dívidas (use ▲▼ para mudar). A previsão usa o valor <b>à vista</b>: quando o dinheiro juntado alcança o acordo da vez, ele é pago naquele mês. Marque <b>Quitada</b> quando pagar de verdade.</p><p>A sobra de cada mês segue uma <b>fila</b>: 1º o financiamento, 2º o consignado, 3º as dívidas negativadas, na ordem da aba Dívidas (▲▼ para mudar).</p><ul>
         <li><b>% da sobra</b>: quanto da sobra vai para as dívidas (100% = tudo).</li><li><b>Guardar a reserva antes</b>: o app só adianta dívidas depois de juntar a reserva.</li>
         <li>As dívidas negativadas são pagas <b>à vista</b>: o dinheiro vai juntando e, quando dá o valor do próximo acordo, ele é pago naquele mês.</li><li>Quando pagar de verdade, marque <b>Quitada</b> na aba Dívidas.</li></ul>`],
       ['ese', 'E se… (simulador)', `<p>O simulador responde perguntas como <i>"e se eu vender o carro agora?"</i> ou <i>"e se entrar uma renda extra?"</i> <b>sem mexer nos seus dados</b>. Ele faz uma cópia do plano, aplica as mudanças do cenário e compara com o plano atual.</p>
@@ -2010,7 +2143,7 @@
 <p>Pix recebido de alguém que o app não conhece vem <b>desmarcado</b>, perguntando "O que é?". Depois que vocês escolhem uma vez, o app <b>lembra por pessoa</b> nos próximos extratos.</p>
 <p><b>Qual mês?</b> O mesmo virar de mês do app (dia 20): um gasto de 25/11 conta para novembro; um de 10/11 conta para outubro. Movimentos de meses fora do controle (já arquivados) ficam de fora.</p>
 <p><b>Sem duplicar:</b> importar o mesmo extrato de novo (ou o PDF e depois o OFX) não lança nada repetido. Se algo já tinha sido lançado à mão (mesmo valor, data parecida), vem desmarcado com o aviso "parece já lançado à mão". Para desfazer um lançamento, desmarque o pagamento na conta (ele volta para em aberto) e importe de novo.</p>`],
-      ['ir', 'Imposto de Renda', `<p>Na <b>Visão geral</b>, no final, fica o quadro do Imposto de Renda. Ele mostra a renda tributável de cada um pela planilha e se fica até R$ 5 mil por mês (sem imposto desde 2026), entre R$ 5 mil e R$ 7.350 (imposto reduzido) ou acima. Lembra quando costuma ser o prazo e traz uma lista de documentos para ir guardando durante o ano; marque cada um quando tiver em mãos.</p><p>Quem precisa declarar é definido pela Receita todo ano (renda, bens, investimentos…). O app ajuda a conferir, mas a palavra final é do programa da Receita ou de um contador.</p>`],
+      ['ir', 'Imposto de Renda', `<p>Em <b>Mais ▾ → Imposto de Renda</b> fica o quadro do Imposto de Renda. Ele mostra a renda tributável de cada um pela planilha e se fica até R$ 5 mil por mês (sem imposto desde 2026), entre R$ 5 mil e R$ 7.350 (imposto reduzido) ou acima. Lembra quando costuma ser o prazo e traz uma lista de documentos para ir guardando durante o ano; marque cada um quando tiver em mãos.</p><p>Quem precisa declarar é definido pela Receita todo ano (renda, bens, investimentos…). O app ajuda a conferir, mas a palavra final é do programa da Receita ou de um contador.</p>`],
       ['backup', 'Configurações', `<p>A engrenagem ⚙️ abre o menu de <b>Configurações</b>: uma linha por assunto (nomes da família, blocos e cartões, cores, categorias, celular e computador, pasta, ícone, PIN, backup, cópias, manual e começar do zero). Toque numa linha para abrir; <b>‹ Configurações</b> volta ao menu.</p><p><b>Tudo salva sozinho</b> neste aparelho. O app também guarda <b>cópias automáticas</b> (as últimas 30): ao abrir, antes de atualizar, antes de arquivar um mês e antes de restaurar. Em <b>Cópias automáticas</b>, "Voltar para esta" desfaz tudo até aquele momento. O <b>backup (.json)</b> é o arquivo para guardar fora do aparelho ou restaurar depois; a <b>planilha (.xlsx)</b> e o <b>.csv</b> saem sem senha, guarde com cuidado.</p><p><b>Blocos e cartões:</b> em ⚙️ → <b>Blocos e cartões</b>, o lápis ✏️ de cada bloco muda o nome ou exclui; nos cartões, abre os <b>Dados do cartão</b> (dias, limite, dono), que também ficam na aba <b>Cartões</b>. Ao excluir um bloco com contas, dá para mover as contas para outro bloco. Receitas, Custos fixos, Dívidas e o carro não se excluem, só mudam de nome. <b>Nomes da família:</b> trocar um nome troca também nos cartões e nas linhas.</p><p><b>⇄ Envio direto para o Google Drive (computador):</b> instale o <b>Google Drive para computador</b> (grátis). Ele cria uma unidade no computador (normalmente <b>G:</b>). Em <b>⇄ Celular e computador → Enviar</b> → <b>⚙️ Deixar o envio direto</b>, escolha a pasta <b>G:\\Meu Drive\\envio</b>. Daí em diante, <b>Enviar agora</b> grava o arquivo lá e o Drive sobe sozinho, sem baixar e subir. Para receber no computador, o botão <b>📥 Receber o mais novo da pasta envio</b> pega o último arquivo que veio do celular. Dá também para colar o <b>link da sua pasta envio</b> do site do Drive: o botão <b>Abrir o Google Drive</b> passa a abrir direto nela.</p><p><b>📁 Pasta do controle</b> (no computador): escolha uma vez uma pasta só para o controle (ex.: Documentos → Controle Financeiro, ou uma pasta dentro do <b>Google Drive para computador</b>, que aparece sozinha no Drive do celular). Backups, envios e a cópia antes de apagar vão sempre para ela, em vez de Downloads. Fica na tela de boas-vindas e em ⚙️ Configurações.</p><p><b>⇄ Celular e computador.</b> Cada aparelho guarda os seus dados. Um botão só, no menu (no computador, no topo, com o desenho de um computador e um celular; no celular, no menu ☰), abre duas opções: <b>📤 Enviar deste aparelho</b> e <b>📥 Receber neste aparelho</b>. O caminho é o <b>Google Drive</b> da sua conta Google (o WhatsApp do celular guarda os arquivos numa pasta escondida, por isso não serve). <b>Enviar do computador:</b> salve o arquivo (vai para a pasta do controle) e arraste-o para o Google Drive (botão "Abrir o Google Drive"); se a pasta do controle está dentro do <b>Google Drive para computador</b>, isso é automático. <b>Enviar do celular:</b> "Salvar no Google Drive" → Drive → Salvar. <b>Receber no celular:</b> 📥 Receber → no seletor, <b>☰ → Drive</b> → o arquivo mais novo (sem o app Google Drive, o app mostra o link para instalar). <b>Receber no computador:</b> baixe o arquivo do Google Drive e escolha-o em 📥 Receber. O arquivo é <b>.txt</b> e o app carrega sozinho (não precisa copiar nada). Antes de trocar, o app mostra as datas, <b>avisa em vermelho</b> se o aparelho tem alterações mais novas e guarda uma cópia automática; com PIN, o arquivo vai trancado. Regra do bastão: <b>quem recebe fica igual a quem mandou</b>. Num aparelho novo, o <b>Receber</b> já está na tela de boas-vindas, sem preencher nada.</p><p>O botão <b>⚙️</b> no topo (antes chamado "Backup") abre uma <b>gaveta pela direita</b> (feche no <b>✕</b>, com Esc ou, no celular, com o voltar) e reúne: <b>📌 Ícone na área de trabalho</b> (com o passo a passo do Edge), <b>PIN ou senha</b>, <b>backup</b> (baixar e restaurar), cópias automáticas e <b>Começar do zero</b>.</p><p><b>Começar do zero</b> pede para escrever APAGAR e apaga tudo deste navegador. Se o app estiver aberto em <b>outra janela</b> (a do ícone e uma aba, por exemplo), ela também recomeça sozinha e <b>não grava os dados antigos de volta</b>. O ícone da área de trabalho continua: ele é só a porta, não guarda dados.</p><p><b>O mais importante: o arquivo meus-dados.json.</b> Ele deve ficar na pasta do app (Documentos → ControleFinanceiro), e não em Downloads. O aviso "Seus dados estão só no navegador" tem o botão <b>Proteger agora</b>, que mostra o passo a passo.</p><p><button class="pri" onclick="CF.guiaArquivo()">Abrir o passo a passo do arquivo</button></p><ul><li>Tudo salva sozinho. O app guarda as <b>30 últimas cópias automáticas</b> (Backup → Cópias automáticas → Voltar para esta).</li><li><b>Guardar os dados num arquivo</b>: cria o meus-dados.json. Se ficar numa pasta do OneDrive, também fica na nuvem.</li>
         <li><b>Começar do zero (apagar tudo)</b>: apaga todos os dados, o histórico, as cópias automáticas e o PIN deste aparelho, e abre o app como na primeira vez. Pede confirmação (escrever APAGAR) e oferece baixar um backup antes.</li><li><b>Baixar backup (.json)</b>: uma cópia para guardar em outro lugar. <b>Baixar planilha do Excel (.xlsx)</b>: tudo em abas.</li><li>Use o app em <b>uma janela só</b>. Se abrir duas, a segunda fica só para leitura.</li><li><b>Começar do zero</b> (Backup): monta um controle novo pelo assistente. O atual vira uma cópia automática.</li></ul>`],
       ['senha', 'PIN, senha e privacidade', `<ul><li><b>Alto contraste</b> (botão ◐): fundo preto, letras brancas e amarelas. Todos os botões do topo, inclusive o ◐ (para desligar), ficam com <b>ícone e borda brancos</b>, fáceis de achar.</li><li>Ao criar o PIN, cada campo é <b>conferido na hora</b>: fica <b class="pos">verde com ✓</b> quando está certo e <b class="neg">vermelho</b> com o motivo quando não está (ex.: "Não é igual ao de cima"). Há a opção <b>Mostrar o que estou digitando</b>.</li><li><b>Proteger com PIN ou senha</b> (cadeado no topo, ou ⚙️ Configurações): os dados passam a ficar <b>criptografados</b> neste aparelho. Sem o PIN, ninguém consegue ler, nem mexendo no navegador.</li>
@@ -2202,7 +2335,7 @@
     S.metas.forEach(m => itens.push({ t: m.n, s: 'Meta · ' + f(m.alvo), ir: () => { location.hash = 'metas'; } }));
     S.pend.forEach(p => itens.push({ t: p.t, s: 'Pendência', ir: () => { location.hash = 'painel'; } }));
     S.groups.filter(g => g.cartao).forEach(g => itens.push({ t: g.n, s: 'Cartão', ir: () => { location.hash = 'cartoes'; } }));
-    [['Importar fatura ou extrato', 'importar'], ['Relatório do mês (PDF)', 'relatorio'], ['Este mês', 'mes'], ['Visão geral', 'painel'], ['Meses', 'meses'], ['Cartões', 'cartoes'], ['Quitação', 'quitacao'], ['Dívidas', 'dividas'], ['Metas', 'metas'], ['Simulador E se', 'simulador']].forEach(([t, h]) => itens.push({ t, s: 'Tela', ir: () => { location.hash = h; } }));
+    [['Importar fatura ou extrato', 'importar'], ['Relatório do mês (PDF)', 'relatorio'], ['Este mês', 'mes'], ['Painel', 'painel'], ['Meses', 'meses'], ['Cartões', 'cartoes'], ['Quitação', 'quitacao'], ['Dívidas', 'dividas'], ['Metas', 'metas'], ['Simulador E se', 'simulador']].forEach(([t, h]) => itens.push({ t, s: 'Tela', ir: () => { location.hash = h; } }));
     const norm = x => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     modal('Buscar', `<input type="text" id="bs-q" placeholder="Digite: drogaria, itaú, cartão, metas…" aria-label="Buscar" autocomplete="off"><ul class="list busca" id="bs-r" role="listbox"></ul>
       <p class="small mute">Atalhos: <b>Ctrl+K</b> buscar · <b>N</b> lançar gasto · <b>C</b> compra no cartão · <b>I</b> importar extrato · <b>←/→</b> mês anterior/próximo · <b>1 a 8</b> trocar de tela · <b>Ctrl+Z / Ctrl+Y</b> desfazer/refazer · <b>?</b> manual</p>`, [{ t: 'Fechar' }], (o, fechar) => {
@@ -2317,6 +2450,7 @@
       <ul class="ir-docs">${IR_DOCS.map(([k, t]) => `<li><label><input type="checkbox" data-ird="${k}" ${docs[k] ? 'checked' : ''}> ${t}</label></li>`).join('')}</ul>
       ${feitos ? '<p class="small"><button class="lnk" id="ir-zera">Desmarcar tudo (começar um ano novo)</button></p>' : ''}</section>`;
   }
+  const MAIS = ['metas', 'mercado', 'simulador', 'ir', 'pendencias'];
   function rPainelIR() { rPainel(); $('#v-painel').insertAdjacentHTML('beforeend', htmlIR()); $$('[data-ird]').forEach(c => c.onchange = () => commit(s => { s.ir.docs[c.dataset.ird] = c.checked; })); const z = $('#ir-zera'); if (z) z.onclick = () => commit(s => { s.ir.docs = {}; }, 'Lista de documentos do IR desmarcada'); }
 
   /* ---------- MERCADO: lista de compras do mês (VA/VR) ---------- */
@@ -2787,6 +2921,7 @@
     ${linhaM('cores', '🎨', 'Cores dos blocos', '')}
     ${linhaM('cats', '🏷️', 'Categorias', S.cats.length + '')}
     ${linhaM('troca', '⇄', 'Celular e computador', '')}
+    ${linhaM('cot', '📈', 'Cotações no topo', tickerLigado() ? 'ligadas' : 'desligadas')}
     ${temPastaApi() ? linhaM('pasta', '📁', 'Pasta do controle', pastaH ? esc(pastaH.name) : 'não escolhida') : ''}
     ${linhaM('atalho', '📌', ehCelular() ? 'Ícone na tela inicial' : 'Ícone na área de trabalho', atl ? '' : '✓ pronto')}
     ${linhaM('senha', ICON_CADEADO, 'PIN ou senha', prot ? '<span class="pos">ligada</span>' : 'desligada')}
@@ -2803,7 +2938,7 @@
       const dl = async (name, data) => { const json = name.endsWith('.json'), r = await baixar(name, data, json ? 'application/json' : 'application/octet-stream'); if (r && json) D.lsSet('cf_backup', String(Date.now())); }; 
       o.classList.add('lado'); { const h = o.querySelector('.md h3'); h.insertAdjacentHTML('beforeend', '<button class="gav-x" aria-label="Fechar as configurações" title="Fechar (Esc)">✕</button>'); h.querySelector('.gav-x').onclick = () => fechar(); }
       const mostrar = id => { o.querySelectorAll('[data-p]').forEach(x => { x.hidden = x.dataset.p !== id; }); const m = o.querySelector('.md'); if (m) m.scrollTop = 0; const alvo = o.querySelector(id === 'menu' ? '.cfg-r' : '[data-p="' + id + '"] h4'); if (alvo) { if (alvo.tagName === 'H4') alvo.tabIndex = -1; alvo.focus({ preventScroll: true }); } };
-      const ACOES = { nomes: editarNomes, cores: abrirCores, cats: editarCategorias, troca: abrirTroca, manual: () => irAjuda('comecar'), zero: comecarDoZero };
+      const ACOES = { cot: () => { D.lsSet('cfcm:ticker', tickerLigado() ? '0' : '1'); if (tickerLigado()) atualizarCotacoes(true); desenharTicker(); toast(tickerLigado() ? 'Cotações ligadas' : 'Cotações desligadas (para ligar de novo: Configurações)'); }, nomes: editarNomes, cores: abrirCores, cats: editarCategorias, troca: abrirTroca, manual: () => irAjuda('comecar'), zero: comecarDoZero };
       o.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { const id = b.dataset.ir; if (ACOES[id]) { fechar(); setTimeout(ACOES[id], 0); } else mostrar(id); });
       o.querySelectorAll('[data-volta-cfg]').forEach(b => b.onclick = () => mostrar('menu'));
       o.addEventListener('click', e => { if (e.target.closest('[data-man],[data-bloco]')) fechar(); });
@@ -2986,7 +3121,7 @@
 
 
   /* ---------- navegação e desenho ---------- */
-  const VIEWS = { mes: rMes, painel: rPainelIR, meses: rMeses, cartoes: rCartoes, quitacao: rQuit, dividas: rDividas, metas: rMetas, mercado: rMercado, simulador: rSim, importar: rImportar, relatorio: rRelatorio, inicio: rInicio, ajuda: rAjuda };
+  const VIEWS = { mes: rMes, painel: rPainel, meses: rMeses, cartoes: rCartoes, dividas: () => { rQuit(); rDividas(); }, ir: rIR, pendencias: rPend, metas: rMetas, mercado: rMercado, simulador: rSim, importar: rImportar, relatorio: rRelatorio, inicio: rInicio, ajuda: rAjuda };
   /* redesenha preservando rolagem e foco (o leitor de tela não perde o lugar) */
   function chaveFoco(el) { if (!el || el === document.body) return null; if (el.id) return '#' + CSS.escape(el.id); for (const a of el.getAttributeNames()) if (a.startsWith('data-')) return '[' + a + '="' + CSS.escape(el.getAttribute(a)) + '"]'; return null; }
   const PALETA = ['#0e7c86', '#b45309', '#7c3aed', '#be123c', '#15803d', '#1d4ed8', '#a16207', '#9d174d', '#0891b2', '#c026d3', '#65a30d', '#4f46e5', '#ea580c', '#57534e', '#db2777', '#059669'];
@@ -3008,15 +3143,19 @@
   function iniciarExtras() { if (extrasOk) return; extrasOk = true; desenharTicker(); atualizarCotacoes(); setInterval(() => atualizarCotacoes(), 30 * 60e3); const tp = $('.top'), aj = () => document.documentElement.style.setProperty('--topo-h', tp.offsetHeight + 'px'); aj(); if (window.ResizeObserver) new ResizeObserver(aj).observe(tp); }
   const NF = () => (S && S.car && S.car.nome) || 'Carro', nf = () => (S && S.car && S.car.nome) ? S.car.nome : 'carro';
   function render() {
-    if (S) coresGrupos();
+    if (S) coresGrupos(); else if ($('#fab-w')) $('#fab-w').hidden = true;
     document.body.classList.toggle('sem-controle', !S);
     if (!S && view === 'ajuda') { $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-ajuda')); try { VIEWS.ajuda(); const v = $('#v-ajuda'); if (!v.querySelector('.volta-wz')) v.insertAdjacentHTML('afterbegin', '<p class="volta-wz"><a class="btn pri" href="#inicio">◀ Voltar para os 5 passos</a></p>'); } catch (e) { location.hash = 'inicio'; } return; }
     if (!S) { if (view === 'inicio') { $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-inicio')); rInicio(); } return; } R = CF.calc(S); observadores.forEach(o => o.disconnect()); observadores = [];
     const y = window.scrollY, foco = chaveFoco(document.activeElement);
     $$('#tabs a').forEach(a => { const on = a.dataset.v === view; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
+    $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view || (view === 'dividas' && v.id === 'v-quitacao')));   // Dívidas = plano de quitação + lista
+    { const ld = $('#tabs a[data-v="dividas"]'), mm = $('#mais-m'), temDiv = S.car.tem !== false || S.cons.tem !== false || S.dividas.some(d => d.st !== 'quitada') || S.groups.some(g => g.id === 'div' && g.lines.some(l => S.months.some(m => valorDoMes(l, m) > 0.005)));
+      if (ld && mm) { if (!temDiv && ld.parentElement !== mm) mm.insertBefore(ld, mm.firstChild); else if (temDiv && ld.parentElement === mm) $('#tabs').insertBefore(ld, $('#tabs a[data-v="painel"]')); }
+      if (!temDiv && !MAIS.includes('dividas')) MAIS.push('dividas'); else if (temDiv && MAIS.includes('dividas')) MAIS.splice(MAIS.indexOf('dividas'), 1); }
+    const mb = $('#mais-b'); if (mb) { const dentro = MAIS.includes(view); mb.classList.toggle('on', dentro); if (dentro) mb.setAttribute('aria-current', 'page'); else mb.removeAttribute('aria-current'); $('#mais-m').classList.remove('on'); mb.setAttribute('aria-expanded', 'false'); }
     const nomes = S.nomes.length ? S.nomes.join(' & ') : 'Família'; $('#nomes').textContent = nomes; document.title = 'Controle Financeiro · ' + nomes;
-    const mn = $('#main'); mn.classList.toggle('full', view === 'meses' && !estreito()); VIEWS[view]();
+    const mn = $('#main'); mn.classList.toggle('full', view === 'meses' && !estreito()); VIEWS[view](); ligarAcoes($('#v-' + view)); montarFab();
     // tamanho padrão; só alarga se alguma tabela precisar de rolagem para os lados
     mn.style.maxWidth = '';
     if (view !== 'meses' && !estreito()) { const extra = Math.max(0, ...[...mn.querySelectorAll('.scroll,.trilha')].filter(e => e.offsetParent).map(e => e.scrollWidth - e.clientWidth)); if (extra > 1) mn.style.maxWidth = (mn.offsetWidth + extra + 4) + 'px'; }
@@ -3026,7 +3165,7 @@
   }
   let lerAssistente = null;   // guarda o que já foi digitado no assistente antes de sair dele
   function route() {
-    let h = location.hash.slice(1); if (h === 'carro') h = 'quitacao';
+    let h = location.hash.slice(1); if (h === 'carro' || h === 'quitacao') h = 'dividas';
     // antes de terminar o "Vamos montar o seu controle" só existe o assistente (e o manual em janela)
     if (!S && h === 'ajuda') { if (view === 'inicio' && lerAssistente) lerAssistente(); view = 'ajuda'; document.body.classList.add('sem-controle'); render(); window.scrollTo(0, 0); return; }
     if (!S) {
