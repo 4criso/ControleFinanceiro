@@ -1212,3 +1212,254 @@ nav.tabs .mais-m a.on::after{display:none}
 @media(max-width:800px){#v-meses .ms-din-w{padding-right:0}}
 .b-mpg[data-tip]:hover::after{z-index:80!important}
 #v-meses .ms-bar{position:relative;z-index:25}
+/* ===== v61: painel em sanfona ===== */
+.pn-sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;border:0;border-left:7px solid var(--pc);background:color-mix(in srgb,var(--pc) 13%,var(--card));border-radius:16px;padding:14px 18px;margin-bottom:0;box-shadow:0 2px 0 color-mix(in srgb,var(--pc) 35%,transparent),0 6px 16px rgba(0,0,0,.07);transition:filter .15s}
+.pn-sec>summary::-webkit-details-marker{display:none}
+.pn-sec>summary:hover{filter:brightness(.97) saturate(1.2)}
+.pn-sec>summary span{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;flex:1}
+.pn-sec>summary h2{color:color-mix(in srgb,var(--pc) 80%,#000)}
+.pn-sec>summary p{margin:0;color:color-mix(in srgb,var(--pc) 45%,#334)}
+.pn-sec>summary .chev{border-color:var(--pc)}
+.pn-sec[open]>summary{margin-bottom:16px}
+.pn-agora{--pc:#2440d8}.pn-passado{--pc:#7c3aed}.pn-futuro{--pc:#0e8f63}
+:root[data-theme=escuro] .pn-sec>summary{background:color-mix(in srgb,var(--pc) 22%,var(--card))}
+:root[data-theme=escuro] .pn-sec>summary h2{color:color-mix(in srgb,var(--pc) 45%,#fff)}
+:root[data-theme=escuro] .pn-sec>summary p{color:color-mix(in srgb,var(--pc) 30%,#dde)}
+/* ===== v61: botões com relevo (efeito 3D) ===== */
+:is(#v-meses .ms-bar,#v-meses .ml-acoes,.acoes-r,#fab-m) button,#v-meses .ms-bar .seg button{border-width:2px!important;border-color:color-mix(in srgb,var(--bd,#8ea2ff) 75%,var(--bt,#1e3a8a))!important;background:linear-gradient(180deg,color-mix(in srgb,var(--bb,#eef2ff) 70%,#fff),var(--bb,#eef2ff) 55%,color-mix(in srgb,var(--bb,#eef2ff) 88%,var(--bd,#8ea2ff)))!important;box-shadow:0 3px 0 color-mix(in srgb,var(--bd,#8ea2ff) 80%,var(--bt,#1e3a8a)),0 5px 12px rgba(15,30,80,.16)!important;transition:transform .08s,box-shadow .08s,filter .15s}
+:is(#v-meses .ms-bar,#v-meses .ml-acoes,.acoes-r,#fab-m) button:hover{transform:translateY(-1px);filter:brightness(1.02) saturate(1.3);box-shadow:0 4px 0 color-mix(in srgb,var(--bd,#8ea2ff) 80%,var(--bt,#1e3a8a)),0 8px 16px rgba(15,30,80,.2)!important}
+:is(#v-meses .ms-bar,#v-meses .ml-acoes,.acoes-r,#fab-m) button:active{transform:translateY(2px);box-shadow:0 1px 0 color-mix(in srgb,var(--bd,#8ea2ff) 80%,var(--bt,#1e3a8a)),0 2px 4px rgba(15,30,80,.15)!important}
+#v-meses .ms-bar .seg{gap:4px}
+#v-meses .ms-bar .seg button{margin-left:0!important;border-radius:10px!important}
+#v-meses .ms-bar #atu,.b-mpg.on{background:linear-gradient(180deg,color-mix(in srgb,var(--bb) 80%,#fff),var(--bb))!important}
+#fab-m button{margin-bottom:3px}
+/* "Em conta antes de" com relevo */
+#v-meses .ms-din{background:linear-gradient(180deg,#f1f4ff,#dfe6ff)!important;border:2px solid #6f86f0!important;border-bottom:0!important;box-shadow:0 -3px 10px rgba(36,64,216,.15),inset 0 1px 0 #fff;color:#1a33b8}
+#v-meses .ms-din input{border:2px solid #e0b33a;box-shadow:inset 0 2px 3px rgba(0,0,0,.08)}
+:root[data-theme=escuro] #v-meses .ms-din{background:linear-gradient(180deg,#25335c,#1c2747)!important;border-color:#4d68c9!important;color:#cdd8ff}
+/* ===== v61: cabeçalho da tabela em azul-marinho vivo; mês atual em dourado ===== */
+#v-meses .tg thead th{background:linear-gradient(180deg,#2b3fb8,#1c2a86)!important;color:#fff!important;border-bottom:3px solid #0f1a5c;box-shadow:none}
+#v-meses .tg thead th small{color:#c9d3ff!important}
+#v-meses .tg thead th.cur{background:linear-gradient(180deg,#ffd75e,#f5b922)!important;color:#3a2600!important;box-shadow:inset 0 -4px 0 #c78a00!important}
+#v-meses .tg thead th.cur small{color:#5a3d00!important;font-weight:600}
+#v-meses .tg thead th.arq{background:linear-gradient(180deg,#5d6785,#454e6b)!important}
+#v-meses .tg thead th:first-child{border-top-left-radius:12px}
+#v-meses .tg thead th:last-child{border-top-right-radius:12px}
+#v-meses .tg thead th:first-child::after{background:#0f1a5c}
+:root[data-theme=contraste] #v-meses .tg thead th{background:#000!important;color:#ff0!important;border-bottom:3px solid #ff0}
+.pn-sec>summary::before,.pn-sec>summary::marker{content:none!important;display:none!important}
+@media(max-width:700px){.pn-sec>summary span{display:block}.pn-sec>summary h2{font-size:21px;margin-bottom:4px}.pn-sec>summary{padding:12px 14px;gap:10px}}
+/* ===== v62: barra da tabela não passa por cima do topo ao rolar ===== */
+#v-meses .ms-bar{z-index:12}
+/* ===== v62: cores padronizadas — azul = navegar/organizar · verde = dinheiro entrando/pago · laranja = dinheiro saindo · âmbar = atenção · azul cheio = destaque ===== */
+#ini,#ant,#pro,#fim,#ml-a,#gfa,#gff,#v-meses [data-cores],#ml-org,#inm,[data-ar=conferir],[data-fa=conferir]{--bb:#e8eeff;--bt:#1f3bb3;--bd:#a9b9ff}
+.b-mpg,[data-ar=entrada],[data-fa=entrada]{--bb:#e3f6ea;--bt:#12653a;--bd:#8fd3a9}
+[data-ar=compra],[data-fa=compra],[data-ar=gasto],[data-fa=gasto]{--bb:#fff1e6;--bt:#9a3d07;--bd:#f5b98a}
+#exm{--bb:#fff3d9;--bt:#8a4b00;--bd:#f2c46b}
+#v-meses .ms-bar #atu,[data-ar=importar],[data-fa=importar]{--bb:#2f4de0;--bt:#fff;--bd:#2440d8}
+[data-ar=importar],[data-fa=importar],#v-meses .ms-bar #atu{background:linear-gradient(180deg,#4a66f0,#2440d8)!important;color:#fff!important;border-color:#1a30a8!important;box-shadow:0 3px 0 #16288f,0 5px 12px rgba(15,30,80,.25)!important}
+:root[data-theme=escuro] :is(.acoes-r,#fab-m) [data-ar=importar],:root[data-theme=escuro] #fab-m [data-fa=importar]{background:linear-gradient(180deg,#4a66f0,#2440d8)!important;color:#fff!important}
+/* ===== v62: números dos quadros na cor do quadro ===== */
+.kpi.k-in b{color:#13753f}.kpi.k-out b{color:#c22222}.kpi.k-div b{color:#b45309}.kpi.k-res b{color:#2440d8}
+:root[data-theme=escuro] .kpi.k-in b{color:#5fd391}:root[data-theme=escuro] .kpi.k-out b{color:#ff7b7b}:root[data-theme=escuro] .kpi.k-div b{color:#f6a65a}:root[data-theme=escuro] .kpi.k-res b{color:#8ea2ff}
+:root[data-theme=contraste] .kpi b{color:#ff0!important}
+/* ===== v63: sem botão flutuante; Importar sem exagero; Abrir/Fechar junto da tabela; "Em conta" em 3D ===== */
+#fab-w{display:none!important}
+[data-ar=importar]{--bb:#dde5ff;--bt:#1a33b8;--bd:#7d93f2;background:linear-gradient(180deg,#eef2ff,#d9e2ff)!important;color:#1a33b8!important;border:2px solid #5b76f0!important;box-shadow:0 3px 0 #3f5bd9,0 5px 12px rgba(15,30,80,.16)!important}
+:root[data-theme=escuro] .acoes-r [data-ar=importar]{background:color-mix(in srgb,#5b76f0 30%,#141c33)!important;color:#dfe5ff!important}
+#v-meses .ms-din-w{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:0 82px;margin:18px 0 0}
+#v-meses .ms-grp{display:inline-flex;gap:6px;margin-bottom:10px}
+#v-meses .ms-grp button{--bb:#e8eeff;--bt:#1f3bb3;--bd:#a9b9ff;background:linear-gradient(180deg,#f6f8ff,#e8eeff 55%,#dbe3ff)!important;color:#1f3bb3!important;border:2px solid #8094ec!important;border-radius:12px!important;box-shadow:0 3px 0 #6f86e6,0 5px 12px rgba(15,30,80,.14)!important;font-weight:700;padding:7px 13px;min-height:38px;transition:transform .08s,box-shadow .08s}
+#v-meses .ms-grp button:hover{transform:translateY(-1px)}
+#v-meses .ms-grp button:active{transform:translateY(2px);box-shadow:0 1px 0 #6f86e6!important}
+#v-meses .ms-din{font-size:16px!important;padding:11px 18px!important;border:2.5px solid #3f5bd9!important;border-bottom:0!important;border-radius:16px 16px 0 0!important;background:linear-gradient(180deg,#ffffff,#e3e9ff 45%,#c9d4ff)!important;color:#142a9e!important;box-shadow:inset 0 2px 0 #fff,inset 0 -3px 6px rgba(36,64,216,.18),0 -4px 0 #2a45c9,0 -8px 20px rgba(36,64,216,.28)!important;transform:translateY(0)}
+#v-meses .ms-din input{font-size:17px;border:2.5px solid #d39b13!important;background:linear-gradient(180deg,#fff7d6,#ffe9a3)!important;box-shadow:inset 0 3px 5px rgba(120,80,0,.18),0 2px 0 #fff!important;border-radius:10px}
+:root[data-theme=escuro] #v-meses .ms-din{background:linear-gradient(180deg,#2c3c6c,#1c2747)!important;color:#dfe5ff!important;border-color:#5b76f0!important}
+:root[data-theme=escuro] #v-meses .ms-grp button{background:color-mix(in srgb,#8094ec 22%,#141c33)!important;color:#cdd8ff!important}
+@media(max-width:800px){#v-meses .ms-din-w{padding:0}}
+/* ===== v64: aba Meses compacta — tudo numa faixa colada no topo da tabela ===== */
+#v-meses .ms-strip{display:flex;align-items:flex-end;gap:10px 14px;flex-wrap:wrap;padding:0 82px;margin:4px 0 0}
+#v-meses .ms-strip .ms-rot{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#5b6b9a;position:absolute;top:-17px;left:6px}
+#v-meses .ms-sw,#v-meses .ms-gp{position:relative;display:inline-flex;align-items:center;gap:6px;margin:18px 0 10px}
+#v-meses .ms-strip button{--bb:#e8eeff;--bt:#1f3bb3;--bd:#a9b9ff;min-height:38px;padding:6px 12px;font-size:15px;font-weight:700;white-space:nowrap;border-radius:12px;border:2px solid color-mix(in srgb,var(--bd) 75%,var(--bt))!important;color:var(--bt)!important;background:linear-gradient(180deg,color-mix(in srgb,var(--bb) 70%,#fff),var(--bb) 55%,color-mix(in srgb,var(--bb) 88%,var(--bd)))!important;box-shadow:0 3px 0 color-mix(in srgb,var(--bd) 80%,var(--bt)),0 5px 12px rgba(15,30,80,.14)!important;transition:transform .08s,box-shadow .08s,filter .15s}
+#v-meses .ms-strip button:hover{transform:translateY(-1px);filter:saturate(1.3)}
+#v-meses .ms-strip button:active{transform:translateY(2px);box-shadow:0 1px 0 color-mix(in srgb,var(--bd) 80%,var(--bt))!important}
+#v-meses .ms-strip [data-ar=importar]{border-color:#5b76f0!important}
+#v-meses .ms-strip .b-mpg{--bb:#e3f6ea;--bt:#12653a;--bd:#8fd3a9}
+#v-meses .ms-strip .b-mpg.on{--bb:#1d8a4e;--bt:#fff;--bd:#14703d}
+#v-meses .ms-strip #exm{--bb:#fff3d9;--bt:#8a4b00;--bd:#f2c46b}
+#v-meses .ms-gp+.ms-gp{padding-left:14px;border-left:2px dashed #c3cdf0}
+#v-meses .ms-como{font-size:14px;margin-left:4px}
+/* chave Abertos / Fechados: uma peça só, o lado ligado fica "saltado" */
+#v-meses .ms-sw{background:#dfe6ff;border-radius:14px;padding:4px;gap:4px;box-shadow:inset 0 2px 5px rgba(20,40,120,.22);border:1px solid #b9c6f5}
+#v-meses .ms-sw button{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#4a5a8a!important;padding:5px 12px;min-height:32px;display:inline-flex;align-items:center;gap:7px}
+#v-meses .ms-sw button.on{background:linear-gradient(180deg,#fff,#eef2ff)!important;color:#1a33b8!important;border-color:#6f86f0!important;box-shadow:0 2px 0 #6f86f0,0 4px 10px rgba(15,30,80,.18)!important}
+#v-meses .ms-sw .chev{width:9px;height:9px;margin:0 0 4px;border-width:0 2.5px 2.5px 0;border-color:currentColor;transform:rotate(45deg)}
+#v-meses .ms-sw .chev.fe{transform:rotate(-45deg);margin:0}
+#v-meses .ms-sw .ms-rot{left:4px}
+/* "Em conta antes de" vira a aba da direita, colada na tabela */
+#v-meses .ms-strip .ms-din{margin-left:auto}
+:root[data-theme=escuro] #v-meses .ms-sw{background:#1a2442;border-color:#34508f}
+:root[data-theme=escuro] #v-meses .ms-strip button:not(.on){background:color-mix(in srgb,var(--bd) 22%,#141c33)!important;color:color-mix(in srgb,var(--bd) 60%,#fff)!important}
+:root[data-theme=escuro] #v-meses .ms-sw button:not(.on){background:transparent!important;color:#aab6dd!important}
+:root[data-theme=escuro] #v-meses .ms-strip .ms-rot{color:#9fb0e0}
+:root[data-theme=contraste] #v-meses .ms-strip button{background:#000!important;color:#ff0!important;border:2px solid #ff0!important}
+#v-meses .ms-strip .b-mpg[data-tip]:hover::after{z-index:80}
+#v-meses .ms-strip{position:relative;z-index:12}
+@media(max-width:1300px){#v-meses .ms-strip{padding:0 10px}}
+/* v64b: mais compacto */
+#v-meses .ms-strip{gap:8px 12px;padding:0 82px;flex-wrap:nowrap}
+#v-meses .ms-strip button{padding:6px 10px;font-size:14.5px}
+#v-meses .ms-gp+.ms-gp{padding-left:12px}
+#v-meses .ms-strip .ms-ajuda{width:36px;padding:0;border-radius:50%;font-weight:900}
+#v-meses .ms-strip .ms-din{flex-direction:column;align-items:stretch;gap:4px;padding:7px 12px!important;font-size:13px!important}
+#v-meses .ms-strip .ms-din .ms-din-t{white-space:nowrap}
+#v-meses .ms-strip .ms-din input{width:100%;min-width:150px;font-size:17px;padding:5px 10px}
+@media(max-width:1500px){#v-meses .ms-strip{padding:0 10px;flex-wrap:wrap}}
+/* v64c: "Em conta antes de" dentro do canto da tabela (sempre visível) */
+#v-meses .tg thead th.th-din{padding:6px 8px;vertical-align:middle}
+#v-meses .th-din .ms-din{display:flex!important;flex-direction:column;align-items:stretch;gap:4px;margin:0;padding:7px 10px!important;font-size:13px!important;border-radius:12px!important;border:2px solid #ffd75e!important;background:linear-gradient(180deg,#3550d8,#1f2f9a)!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 0 #0f1a5c,0 6px 14px rgba(0,0,0,.35)!important}
+#v-meses .th-din .ms-din-t{white-space:nowrap;font-weight:700;color:#fff}
+#v-meses .th-din .ms-din input{width:100%;font-size:17px;font-weight:800;padding:5px 10px;border:2.5px solid #d39b13!important;background:linear-gradient(180deg,#fff7d6,#ffe9a3)!important;color:#1a2a7a;border-radius:9px;box-shadow:inset 0 3px 5px rgba(120,80,0,.2)!important}
+#v-meses .ms-strip{flex-wrap:nowrap}
+@media(max-width:1300px){#v-meses .ms-strip{flex-wrap:wrap}}
+@media(max-width:1500px){#v-meses .ms-strip{padding:0 82px}}
+@media(max-width:1400px){#v-meses .ms-strip{padding:0 10px}}
+/* ===== v65: a faixa vira a "tampa" da tabela — uma barra só, com 3 compartimentos ===== */
+#v-meses .tcol{min-width:0;display:flex;flex-direction:column}
+#v-meses .tcol>.tw{border-top-left-radius:0!important;border-top-right-radius:0!important}
+#v-meses .tg thead th:first-child,#v-meses .tg thead th:last-child{border-radius:0!important}
+#v-meses .ms-strip{display:flex!important;flex-wrap:wrap;align-items:stretch;gap:0!important;padding:0!important;margin:10px 0 0!important;position:relative;z-index:12;
+  background:linear-gradient(180deg,#f7f9ff,#e4eaff);border:2px solid #2b3fb8;border-bottom:0;border-radius:18px 18px 0 0;box-shadow:0 -2px 14px rgba(20,40,140,.12)}
+#v-meses .ms-sec{display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px;border-left:2px solid #c3cdf0}
+#v-meses .ms-sec:first-child{border-left:0}
+#v-meses .ms-sec:last-child{flex:1}
+#v-meses .ms-cap{font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#4a5b94;line-height:1}
+#v-meses .ms-strip .ms-sw,#v-meses .ms-strip .ms-gp{margin:0!important;border-left:0!important;padding-left:0!important}
+#v-meses .ms-strip .ms-gp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#v-meses .ms-strip .ms-sw{padding:3px!important}
+#v-meses .ms-strip .ms-ajuda{margin-left:auto}
+:root[data-theme=escuro] #v-meses .ms-strip{background:linear-gradient(180deg,#1d2848,#162038);border-color:#4d68c9}
+:root[data-theme=escuro] #v-meses .ms-sec{border-color:#2f3f6e}
+:root[data-theme=escuro] #v-meses .ms-cap{color:#9fb0e0}
+@media(max-width:1500px){#v-meses .ms-strip{padding:0!important}}
+@media(max-width:1400px){#v-meses .ms-strip{padding:0!important}#v-meses .ms-sec{padding:8px 12px 12px}}
+#v-meses .ms-strip .ms-ajuda{position:absolute;top:6px;right:10px;width:26px!important;height:26px;min-height:26px!important;padding:0!important;font-size:13px!important;margin:0}
+#v-meses .ms-sec:last-child{padding-right:44px}
+@media(max-width:1600px){
+ #v-meses .ms-sec{padding:7px 10px 11px}
+ #v-meses .ms-strip button{padding:5px 8px!important;font-size:13.5px!important;min-height:34px!important}
+ #v-meses .ms-strip .ms-gp{gap:6px}
+ #v-meses .ms-strip .ms-sw button{padding:4px 9px!important;min-height:30px!important}
+}
+#v-meses .ms-strip .ms-gp,#v-meses .ms-strip .ms-sw{position:static!important}
+#v-meses .ms-sec{position:relative}
+#v-meses .ms-sec:last-child{padding-right:10px}
+#v-meses .ms-strip .ms-ajuda{top:4px!important;right:8px!important;width:24px!important;height:24px!important;min-height:24px!important;box-shadow:0 2px 0 #6f86e6!important}
+/* ===== v66: grade de ícones na linha (✓ pago · ▲ / 🗑 · ▼) ===== */
+#v-meses .tg .ic3{display:grid;grid-template-columns:22px 22px;grid-template-rows:20px 20px;gap:2px 3px;flex:none;align-items:center;justify-items:center}
+#v-meses .tg .ic3>*{opacity:0;transition:opacity .15s}
+#v-meses .tg tr:hover .ic3>*,#v-meses .tg .ic3>:focus-visible,#v-meses .tg .ic3 .pgb.on{opacity:1}
+@media (hover:none){#v-meses .tg .ic3>*{opacity:1}}
+#v-meses .tg .ic3 .mv{border:0;background:transparent;color:var(--blue);font-size:10px;line-height:1;padding:0;min-height:0;min-width:0;width:22px;height:20px;border-radius:6px;cursor:pointer}
+#v-meses .tg .ic3 .mv:hover{background:#e3e9ff}
+#v-meses .tg .ic3 .lixo{width:22px;height:20px;min-height:0;padding:0;display:grid;place-items:center}
+#v-meses .tg .ic3 .lixo .ic{width:15px;height:15px}
+#v-meses .tg .ic3 .ico-auto{width:22px;height:20px;display:grid;place-items:center}
+.pgb{width:22px;height:20px;min-height:0!important;min-width:0;padding:0!important;border-radius:6px;border:1.5px solid #8fd3a9;background:#f0faf3;color:#1d8a4e;font-size:12px;font-weight:900;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 1.5px 0 #8fd3a9}
+.pgb:hover{background:#d8f2e1}
+.pgb.on{background:#1d8a4e;border-color:#14703d;color:#fff;box-shadow:0 1.5px 0 #0f5a30}
+.pgb.vz{border:0;background:none;box-shadow:none}
+.pgb.pgf{width:26px;height:26px;border-radius:8px;font-size:14px;flex:none}
+:root[data-theme=escuro] .pgb:not(.on){background:#16301f;color:#8fe0ad;border-color:#2f6b45}
+/* celular: ✓ sempre visível antes do nome */
+#v-meses .ml-n .pgb{width:30px;height:30px;border-radius:9px;font-size:16px;flex:none;margin-right:4px}
+#v-meses .mlg-h .pgf{width:32px;height:32px;margin-left:auto;margin-right:8px}
+/* alavanca única Abrir/Fechar todos */
+.alav{display:inline-flex;align-items:center;gap:10px}
+.alav .alav-t{position:relative;width:38px;height:22px;border-radius:999px;background:#b8c3e6;box-shadow:inset 0 2px 4px rgba(20,40,120,.35);transition:background .2s;flex:none}
+.alav .alav-t i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#fff,#dfe5f7);box-shadow:0 2px 3px rgba(0,0,0,.3);transition:left .2s}
+.alav.ab .alav-t{background:#2f6fe0}
+.alav.ab .alav-t i{left:18px}
+#v-meses .ms-strip .alav{--bb:#e8eeff;--bt:#1f3bb3;--bd:#a9b9ff;min-width:150px}
+/* Arquivar e Incluir: um par, mesmo padrão */
+#v-meses .ms-par{display:inline-flex;gap:6px}
+#v-meses .ms-strip #exm,#v-meses .ms-strip #inm{--bb:#fff3d9;--bt:#8a4b00;--bd:#f2c46b}
+/* ===== v67: grade da linha — só aparece no passar do mouse, tudo do mesmo tamanho ===== */
+#v-meses .tg th:focus-within .lixo{opacity:0}
+#v-meses .tg .ic3>*,#v-meses .tg .ic3 .pgb.on{opacity:0!important}
+#v-meses .tg tr:hover .ic3>*{opacity:1!important}
+@media (hover:none){#v-meses .tg .ic3>*{opacity:1!important}}
+#v-meses .tg .ic3{grid-template-rows:22px 22px;gap:3px}
+#v-meses .tg .ic3>*{width:22px!important;height:22px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:6px!important;box-sizing:border-box;transform:none!important;outline-offset:1px}
+#v-meses .tg .ic3 .lixo{border:1.5px solid transparent}
+#v-meses .tg .ic3 .lixo:hover,#v-meses .tg .ic3 .lixo:focus-visible{border-color:var(--neg);background:#fdeceb}
+#v-meses .tg .ic3 .lixo .ic{width:14px;height:14px}
+/* ✓ ainda não pago: cinza-azulado; passar o mouse só muda a cor; pago: verde */
+.pgb{border:1.5px solid #a8b3cf!important;background:#f3f5fa!important;color:#9aa5c0!important;box-shadow:none!important;transform:none!important;transition:background .12s,color .12s,border-color .12s}
+.pgb:hover,.pgb:focus-visible{background:#dff3e6!important;border-color:#3fa66a!important;color:#1d8a4e!important}
+.pgb.on{background:#1d8a4e!important;border-color:#14703d!important;color:#fff!important}
+.pgb.on:hover{background:#156b3c!important}
+:root[data-theme=escuro] .pgb:not(.on){background:#1c2438!important;color:#7f8bb0!important;border-color:#3a4766!important}
+/* Arquivar (atenção, laranja) × Incluir (o inverso, azul) — mesmo tamanho */
+#v-meses .ms-strip #exm{--bb:#ffe9d6;--bt:#a63d00;--bd:#f5a462}
+#v-meses .ms-strip #inm{--bb:#e3ecff;--bt:#1a3fb8;--bd:#8ea9f2}
+#v-meses .ms-par button{display:inline-flex;align-items:center;gap:6px;min-width:150px;justify-content:center}
+#v-meses .ms-par .ic{width:17px;height:17px;flex:none}
+/* Como funciona com texto */
+#v-meses .ms-strip .ms-ajuda{width:auto!important;height:26px!important;border-radius:999px!important;padding:0 10px!important;font-size:12.5px!important;display:inline-flex;align-items:center;gap:5px}
+#v-meses .ms-strip .ms-ajuda .ic{width:14px;height:14px}
+/* ===== v68 ===== */
+#v-meses .tg tr:hover .ic3 .pgb,#v-meses .tg tr:hover .ic3 .pgb.on{opacity:1!important}
+/* ✓ da fatura igual ao ✓ das linhas */
+#v-meses .tg .pgb.pgf{width:22px!important;height:22px!important;border-radius:6px!important;font-size:12px!important;margin:0 2px}
+/* "Como funciona" como link, igual às outras abas */
+#v-meses .ms-strip .ms-ajuda{position:absolute;top:6px;right:12px;width:auto!important;height:auto!important;min-height:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important}
+#v-meses .ms-strip .ms-ajuda button{all:unset;cursor:pointer;color:var(--blue);font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:5px;text-decoration:underline;text-underline-offset:2px}
+#v-meses .ms-strip .ms-ajuda button:hover{color:#1d2fb0}
+#v-meses .ms-strip .ms-ajuda .ic{width:15px;height:15px}
+#v-meses .ms-strip .ms-ajuda button{border:0!important;background:none!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:var(--blue)!important;font-size:13.5px!important;transform:none!important;filter:none!important}
+/* ===== v69: ✓ num tom só (verde-claro quando pago), tudo do mesmo tamanho; linhas mais baixas ===== */
+.pgb.on,.pgb.on:hover{background:#dff3e6!important;border-color:#3fa66a!important;color:#1d8a4e!important}
+.pgb.on:hover{background:#cdebd8!important}
+:root[data-theme=escuro] .pgb.on{background:#1f3a2a!important;border-color:#3fa66a!important;color:#8fe0ad!important}
+#v-meses .tg .ic3{grid-template-columns:19px 19px;grid-template-rows:19px 19px;gap:2px}
+#v-meses .tg .ic3>*,#v-meses .tg .pgb.pgf{width:19px!important;height:19px!important;border-radius:5px!important;font-size:11px!important}
+#v-meses .tg .ic3 .lixo .ic{width:13px;height:13px}
+#v-meses .tg .ic3 .mv{font-size:9px}
+#v-meses .tg tbody td{padding-top:3px;padding-bottom:3px}
+#v-meses .tg tbody th{padding-top:3px;padding-bottom:3px}
+#v-meses .tg td .in{height:30px;min-height:30px}
+/* "✓ pago" vira um selinho no canto da célula: a linha não cresce */
+#v-meses .tg tbody td.pg-ok{position:relative}
+#v-meses .tg tbody td.pg-ok small.rl.ok{position:absolute;left:4px;bottom:1px;margin:0;font-size:9.5px;line-height:1;padding:1px 4px;border-radius:5px;background:#dff3e6;border:1px solid #9fd8b0;color:#1d8a4e;pointer-events:none}
+:root[data-theme=escuro] #v-meses .tg tbody td.pg-ok small.rl.ok{background:#1f3a2a;border-color:#2b6a42;color:#8fe0ad}
+/* ===== v70: linhas ainda mais baixas ===== */
+#v-meses .tg .ic3{grid-template-columns:17px 17px;grid-template-rows:17px 17px;gap:2px}
+#v-meses .tg .ic3>*,#v-meses .tg .pgb.pgf{width:17px!important;height:17px!important;font-size:10px!important;border-radius:4px!important}
+#v-meses .tg .ic3 .lixo .ic{width:12px;height:12px}
+#v-meses .tg tbody td,#v-meses .tg tbody th{padding-top:2px;padding-bottom:2px}
+#v-meses .tg td .in{height:28px;min-height:28px;font-size:14.5px}
+#v-meses .tg tbody th .ln{min-height:0;padding-top:0;padding-bottom:0}
+#v-meses .tg tr.vazia th{white-space:nowrap;padding-top:6px;padding-bottom:6px}
+/* ===== v71: aba Meses sem espaço em cima e sem rolar a página ===== */
+main.full:has(#v-meses.on){padding-top:8px;padding-bottom:0}
+#v-meses .ms-strip{margin-top:0!important}
+#v-meses .tw{min-height:0}
+body.teclado #v-meses .tg tr:focus-within .ic3>*{opacity:1!important}
+/* ===== v72: alto contraste — sanfona do Painel e mês atual da tabela ===== */
+:root[data-theme=contraste] .pn-sec>summary{background:#000!important;border:2px solid #ff0!important;border-left-width:7px!important;box-shadow:none!important}
+:root[data-theme=contraste] .pn-sec>summary h2{color:#ff0!important}
+:root[data-theme=contraste] .pn-sec>summary p{color:#fff!important}
+:root[data-theme=contraste] .pn-sec>summary .chev{border-color:#ff0!important}
+:root[data-theme=contraste] #v-meses .tg thead th.cur{background:#ff0!important;color:#000!important}
+:root[data-theme=contraste] #v-meses .tg thead th.cur small{color:#000!important}
+:root[data-theme=contraste] #v-meses .tg thead th small{color:#fff!important}
+:root[data-theme=contraste] #v-meses .ms-strip{background:#000!important;border-color:#ff0!important}
+:root[data-theme=contraste] #v-meses .ms-cap{color:#fff!important}
+:root[data-theme=contraste] #v-meses .th-din .ms-din{background:#000!important;border-color:#ff0!important}
+:root[data-theme=contraste] .pgb{background:#000!important;border-color:#ff0!important;color:#ff0!important}
+:root[data-theme=contraste] .pgb.on{background:#0a0!important;color:#fff!important;border-color:#fff!important}
+/* ===== v73: telas de 1024–1200px ===== */
+#v-meses .ms-sec:last-child{flex:1 0 auto}
+@media(max-width:1200px){#ajuda.manual span{display:none}#ajuda.manual{padding-left:10px;padding-right:10px}}
