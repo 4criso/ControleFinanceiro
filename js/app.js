@@ -1540,7 +1540,7 @@
       if (s.importados.length > 5000) s.importados = s.importados.slice(-5000);
       const km = Object.keys(s.memoExt); if (km.length > 800) km.slice(0, km.length - 800).forEach(k => delete s.memoExt[k]);   // memória por pessoa com limite
     }, 'Extrato lançado: ' + sel.length + ' movimento(s)');
-    ext = null; render();
+    ext = null; if (location.hash !== '#meses') location.hash = 'meses'; else render();
   }
   function rImportar() {
     if (ext) return rExtrato();

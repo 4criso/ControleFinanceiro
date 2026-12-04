@@ -1506,3 +1506,7 @@ html,body{overscroll-behavior-x:none}
 .ajuda-ind a:active{transform:translateY(1px);box-shadow:0 1px 0 #16288f}
 :root[data-theme=escuro] .ajuda-ind a:hover{background:#4a66f0!important}
 :root[data-theme=contraste] .ajuda-ind a:hover,:root[data-theme=contraste] .ajuda-ind a:focus-visible{background:#ff0!important;color:#000!important;border-color:#fff}
+/* ===== v77: parcela paga também fica verde (um tom um pouco mais claro que a conta à vista) ===== */
+.tg td.pg-ok .pcx,#v-meses .mlg-l .pg-ok .pcx,#v-meses .pg-ok .pcx{background:light-dark(#edf8f1,#17382a)!important;border-color:light-dark(#b5e0c4,#2b6a42)!important;color:light-dark(#166534,#a7e3b9)!important}
+.tg td.pg-ok .pcx .xn,#v-meses .pg-ok .pcx .xn{background:light-dark(#d3eedc,#21543a)!important;color:light-dark(#166534,#bdf0cc)!important}
+:root[data-theme=contraste] .tg td.pg-ok .pcx{background:#0a0!important;color:#fff!important}
