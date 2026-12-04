@@ -3,7 +3,7 @@
 window.CF = window.CF || {};
 (function (CF) {
   'use strict';
-  const VERSAO = 19;
+  const VERSAO = 20;
   /* categorias padrão (dá para renomear e criar outras na tela Visão geral) */
   const CATS = [['moradia', 'Moradia'], ['casa', 'Contas da casa'], ['mercado', 'Mercado'], ['alimentacao', 'Comer fora'], ['saude', 'Saúde'], ['carro', 'Carro e transporte'], ['roupas', 'Roupas'], ['beleza', 'Beleza'], ['utilidades', 'Utilidades'], ['eletro', 'Eletrodomésticos'], ['tecnologia', 'Tecnologia'], ['moveis', 'Móveis e decoração'], ['reformas', 'Obras e consertos'], ['educacao', 'Educação'], ['streaming', 'Streaming'], ['assinaturas', 'Assinaturas'], ['esporte', 'Esporte'], ['lazer', 'Lazer'], ['viagens', 'Viagens'], ['pets', 'Pets'], ['filhos', 'Filhos'], ['presentes', 'Presentes'], ['doacoes', 'Igreja e doações'], ['impostos', 'Taxas e tarifas'], ['seguros', 'Seguros'], ['dividas', 'Dívidas'], ['outros', 'Outros']];
   // a ordem importa: a primeira regra que combinar decide
@@ -197,7 +197,6 @@ window.CF = window.CF || {};
     if (!st.envelopes || typeof st.envelopes !== 'object') st.envelopes = {};
     for (const [k, l] of Object.entries(st.envelopes)) { if (!Array.isArray(l)) { delete st.envelopes[k]; continue; } st.envelopes[k] = l.filter(x => x && typeof x.v === 'number' && isFinite(x.v)).map(x => ({ v: fixo(x.v), d: typeof x.d === 'string' ? x.d : null, obs: String(x.obs || '') })); }
     for (const g of st.groups || []) for (const l of g.lines || []) if (l.receb) { if (!['util', 'dia', 'diaMesmo', 'ultimo', 'semana', 'varia'].includes(l.receb.tipo)) delete l.receb; else if (l.receb.tipo === 'semana') l.receb.n = Math.max(0, Math.min(6, parseInt(l.receb.n, 10) || 5)); else l.receb.n = Math.max(1, Math.min(31, parseInt(l.receb.n, 10) || 5)); }
-    for (const g of st.groups || []) for (const l of g.lines || []) { if (l.va !== true || g.tipo !== 'in') delete l.va; if (l.pagaVa !== true || g.tipo !== 'out') delete l.pagaVa; }
     if (!Array.isArray(st.anuais)) { st.anuais = []; const av = (st.groups || []).find(g => g.id === 'avos'); if (av) for (const l of av.lines) { let ult = null; for (const k of Object.keys(l.v || {}).sort()) if (+l.v[k]) ult = k; st.anuais.push({ id: uid(), n: l.n, cat: 'carro', mes: ult ? +nextYm(ult).slice(5) : null, ultimo: 0, reaj: 5, linha: l.id }); } }
     st.anuais = st.anuais.filter(x => x && typeof x === 'object'); for (const x of st.anuais) { if (!x.id) x.id = uid(); x.n = String(x.n || 'Conta do ano'); x.mes = +x.mes >= 1 && +x.mes <= 12 ? +x.mes : null; x.ultimo = typeof x.ultimo === 'number' && isFinite(x.ultimo) ? x.ultimo : 0; x.reaj = typeof x.reaj === 'number' && isFinite(x.reaj) ? x.reaj : 0; if (x.linha && typeof x.linha !== 'string') x.linha = null; }
     if (!st.mercado || typeof st.mercado !== 'object' || !Array.isArray(st.mercado.itens)) st.mercado = { itens: [], va: 0 };
@@ -300,21 +299,7 @@ window.CF = window.CF || {};
       const LONGO = {casa: 'Contas da casa (luz, água, internet)', streaming: 'Streaming (filmes, séries, música)', alimentacao: 'Comer fora e delivery', roupas: 'Roupas e calçados', utilidades: 'Casa e utilidades', assinaturas: 'Assinaturas e apps', esporte: 'Esporte e academia', lazer: 'Lazer e passeios', pets: 'Animais de estimação', presentes: 'Presentes e festas', doacoes: 'Igreja e doações', impostos: 'Impostos, taxas e tarifas', saude: 'Saúde e farmácia', beleza: 'Beleza e cuidados'};
       for (const c of st.cats || []) if (LONGO[c.id] && c.n === LONGO[c.id]) c.n = (CATS.find(x => x[0] === c.id) || [, c.n])[1];
     }
-    if (antes < 15) {
-      /* v15: linhas de VA/VR criadas antes passam a ter a sobra calculada (receita "VA/VR …" e despesas "… (VA/VR)") */
-      for (const g of st.groups || []) for (const l of g.lines || []) { if (g.tipo === 'in' && /^\s*(VA|VR|VA\/VR|vale[- ](alimenta|refei))/i.test(l.n)) l.va = true; if (g.tipo === 'out' && /\((VA|VR|VA\/VR)\)/i.test(l.n)) l.pagaVa = true; }
-    }
-    if (antes < 16) {
-      /* v16: quem já usava VA/VR só em Receitas: liga ao gasto. Marca a conta de mercado/refeição que já existe; se não houver, cria "Mercado (VA/VR)". */
-      const ins = (st.groups || []).filter(g => g.tipo === 'in').flatMap(g => g.lines), outs = (st.groups || []).filter(g => g.tipo === 'out');
-      const vas = ins.filter(l => l.va);
-      if (vas.length && !outs.some(g => g.lines.some(l => l.pagaVa))) {
-        const cand = outs.filter(g => !g.cartao && g.id !== 'div').flatMap(g => g.lines).find(l => !l.car && (l.cat === 'mercado' || l.cat === 'alimentacao' || /mercado|supermerc|refei[cç]|alimenta|a[cç]ougue|feira/i.test(l.n)));
-        if (cand) cand.pagaVa = true;
-        else { const g = outs.find(g => g.id === 'fix') || outs.find(g => !g.cartao && g.id !== 'div' && g.id !== 'avos'); const valor = fixo(vas.reduce((a, l) => a + (l.rec ? +l.rec.valor || 0 : 0), 0)), ini = vas.map(l => l.rec && l.rec.ini).filter(Boolean).sort()[0] || (st.months || [])[0];
-          if (g) { const l = { id: uid(), n: 'Mercado (VA/VR)', v: {}, d: null, cat: 'mercado', pagaVa: true }; if (valor && ini) l.rec = { valor, ini, cada: 1, fim: null }; const k = g.lines.findIndex(x => /extra|eventual/i.test(x.n)); if (k >= 0) g.lines.splice(k, 0, l); else g.lines.push(l); } }
-      }
-    }
+    /* v15/v16 (VA/VR dentro da tabela) foram aposentadas na v20: o VA/VR fica só na aba Mercado */
     if (antes < 17) {
       /* v17: categorias novas (Eletrodomésticos, Tecnologia, Móveis e decoração, Obras e consertos, Filhos).
          Só mudam de categoria as contas que estavam em "Outros" ou "Utilidades" e cujo nome combina com uma nova. */
@@ -338,6 +323,27 @@ window.CF = window.CF || {};
       }
     }
     if (antes < 19) for (const g of st.groups || []) ordenarCartao(g, st.months);   // v19: cartões em ordem (parceladas, recorrentes, à vista)
+    if (antes < 20) {
+      /* v20: VA/VR sai da tabela (Receitas/Despesas) e fica só na aba Mercado ("Saldo do VA/VR").
+         Sai: receita de VA/VR e a despesa "… (VA/VR)" criada pelo app. Conta de vocês só marcada "paga com o vale" fica (perde só a marca).
+         O saldo que sobrava no cartão do VA até o mês atual vai para o Mercado, se lá ainda não houver saldo digitado. */
+      const RX_IN = /^\s*(VA|VR|VA\/VR|vale[- ](alimenta|refei))/i, RX_OUT = /\((VA|VR|VA\/VR)\)/i;
+      const ins = [], outs = []; for (const g of st.groups || []) for (const l of g.lines || []) { if (g.tipo === 'in' && (l.va || RX_IN.test(l.n || ''))) ins.push(l); if (g.tipo === 'out' && (l.pagaVa || RX_OUT.test(l.n || ''))) outs.push(l); }
+      if (ins.length || outs.length) {
+        const vl = (l, ym) => typeof CF.valorLinha === 'function' ? (+CF.valorLinha(l, ym) || 0) : 0, d = new Date(), ymHoje = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), ativa = d.getDate() >= (st.virada || 20) ? ymHoje : prevYm(ymHoje);
+        let carry = 0; for (const ym of (st.months || []).filter(m => m <= ativa)) { const disp = carry + ins.reduce((a, l) => a + vl(l, ym), 0), gasto = outs.reduce((a, l) => a + vl(l, ym), 0); carry = Math.max(0, disp - gasto); }
+        const saiu = [], marca = [];
+        for (const g of st.groups || []) g.lines = (g.lines || []).filter(l => {
+          if (g.tipo === 'in' && ins.includes(l)) { saiu.push(l.n); return false; }
+          if (g.tipo === 'out' && outs.includes(l)) { if (RX_OUT.test(l.n || '')) { saiu.push(l.n); return false; } delete l.pagaVa; marca.push(l.n); }
+          return true;
+        });
+        st.mercado = st.mercado && typeof st.mercado === 'object' ? st.mercado : { itens: [], va: 0 };
+        const saldo = fixo(carry); let foiSaldo = false; if (saldo > 0.005 && !(+st.mercado.va > 0.005)) { st.mercado.va = saldo; foiSaldo = true; }
+        st.avisoVA = { saiu, marca, saldo: foiSaldo ? saldo : 0 };
+      }
+    }
+    for (const g of st.groups || []) for (const l of g.lines || []) { delete l.va; delete l.pagaVa; }
     st.ver = VERSAO;
     return validar(st).st;
   }
