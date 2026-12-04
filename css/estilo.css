@@ -1500,3 +1500,9 @@ html,body{overscroll-behavior-x:none}
 #v-meses .ms-tit .ms-como button{all:unset;cursor:pointer;display:inline-flex!important;align-items:center;gap:5px;color:var(--blue)!important;font-size:13px!important;font-weight:600;text-decoration:underline;text-underline-offset:2px;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;min-height:0!important;transform:none!important}
 #v-meses .ms-tit .ms-como .ic{width:14px;height:14px}
 #v-meses .ms-sec.ms-tit{padding-top:4px!important;padding-bottom:4px!important}
+/* ===== v76: índice do manual acende ao passar o mouse ===== */
+.ajuda-ind a{transition:background .15s,color .15s,box-shadow .15s,transform .12s;border:1.5px solid transparent}
+.ajuda-ind a:hover,.ajuda-ind a:focus-visible{background:#2440d8!important;color:#fff!important;border-color:#1a30a8;box-shadow:0 3px 0 #16288f,0 6px 14px rgba(36,64,216,.3);transform:translateY(-1px);text-decoration:none}
+.ajuda-ind a:active{transform:translateY(1px);box-shadow:0 1px 0 #16288f}
+:root[data-theme=escuro] .ajuda-ind a:hover{background:#4a66f0!important}
+:root[data-theme=contraste] .ajuda-ind a:hover,:root[data-theme=contraste] .ajuda-ind a:focus-visible{background:#ff0!important;color:#000!important;border-color:#fff}
