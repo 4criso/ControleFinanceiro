@@ -172,6 +172,12 @@ window.CF = window.CF || {};
     num(c, 'pct', 100, 'Carro'); num(c, 'vendaHoje', 0, 'Carro'); num(c, 'deprec', 0, 'Carro'); c.auto = c.auto !== false;
     c.pct = Math.max(0, Math.min(100, c.pct));
     st.cons = st.cons || { saldo: 0, taxa: 0, parcela: 0 }; num(st.cons, 'saldo', 0, 'Consignado'); num(st.cons, 'taxa', 0, 'Consignado'); num(st.cons, 'parcela', 0, 'Consignado');
+    // outros empréstimos e financiamentos (lista livre) e a ordem da fila da sobra
+    if (!Array.isArray(st.emps)) st.emps = [];
+    st.emps = st.emps.filter(e => !!e && typeof e === 'object' && !Array.isArray(e) && typeof e.id === 'string');
+    for (const e of st.emps) { if (!['fin', 'cons', 'pes', 'acp'].includes(e.tipo)) e.tipo = 'pes'; e.n = String(e.n || 'Empréstimo'); num(e, 'saldo', 0, e.n); num(e, 'taxa', 0, e.n); num(e, 'parcela', 0, e.n); if (e.valorBem != null) num(e, 'valorBem', 0, e.n); if (e.ini && !/^\d{4}-\d{2}$/.test(e.ini)) delete e.ini; }
+    { const ids = new Set(st.emps.map(e => e.id)); for (const g of st.groups) g.lines = g.lines.filter(l => l.car !== 'emp' || ids.has(l.emp)); }
+    if (st.ordemDiv != null && !Array.isArray(st.ordemDiv)) delete st.ordemDiv; else if (st.ordemDiv) st.ordemDiv = st.ordemDiv.filter(x => typeof x === 'string');
     num(st, 'saldoInicial', 0, 'Dinheiro em conta'); num(st, 'reserva', 0, 'Reserva'); num(st, 'diaPgto', 5, 'Dia do pagamento'); num(st, 'virada', 20, 'Virada do mês');
     if (!Array.isArray(st.dividas)) st.dividas = [];
     for (const d of st.dividas) { if (!d.id) d.id = uid(); num(d, 'devido', 0, d.n); num(d, 'oferta', 0, d.n); if (!['aberta', 'negociando', 'quitada'].includes(d.st)) d.st = 'aberta'; d.n = String(d.n || 'Dívida'); d.obs = String(d.obs || ''); }

@@ -4,7 +4,26 @@
 (function (CF) {
   'use strict';
   const C = CF.centavos, R$ = c => c / 100;
-  const AUTO = ['parcela', 'amort', 'cons', 'neg'];
+  const AUTO = ['parcela', 'amort', 'cons', 'neg', 'emp'];
+  /* Empréstimos e financiamentos: o financiamento principal (st.car), o consignado (st.cons) e quantos mais vocês tiverem (st.emps).
+     tipos de st.emps: fin (financiamento), cons (consignado), pes (pessoal / cartão / cheque especial), acp (acordo parcelado de negativado).
+     Ordem da sobra: st.ordemDiv (ids; 'car' e 'cons' são os dois fixos); sem ordem salva, maior juros primeiro. */
+  const TIPOS_EMP = { fin: 'Financiamento', cons: 'Consignado', pes: 'Empréstimo pessoal / cartão / cheque especial', acp: 'Acordo parcelado (negativado)' };
+  function empsAtivos(st) {
+    const L = [];
+    if (st.car && st.car.tem !== false && (+(st.car.saldoBanco || st.car.saldoBase) > 0 || +st.car.parcela > 0)) L.push({ id: 'car', n: st.car.nome || 'Financiamento', tipo: 'fin', taxa: +st.car.taxa || 0, fixo: true });
+    if (st.cons && st.cons.tem !== false && (+st.cons.saldo > 0 || +st.cons.parcela > 0)) L.push({ id: 'cons', n: st.cons.nome || 'Consignado', tipo: 'cons', taxa: +st.cons.taxa || 0, fixo: true });
+    for (const e of st.emps || []) L.push({ id: e.id, n: e.n, tipo: e.tipo, taxa: +e.taxa || 0, e });
+    return L;
+  }
+  function ordemEmps(st) {
+    const L = empsAtivos(st), por = new Map(L.map(x => [x.id, x])), o = (st.ordemDiv || []).filter(id => por.has(id));
+    const resto = L.filter(x => !o.includes(x.id)).sort((a, b) => b.taxa - a.taxa);
+    if (!st.ordemDiv) return L.filter(x => x.fixo).concat(resto.filter(x => !x.fixo));   // sem ordem salva: como sempre foi (financiamento, consignado) e os outros por juros
+    // item novo sem lugar na ordem: entra antes do primeiro de juros menor
+    const out = o.map(id => por.get(id)); for (const x of resto) { const i = out.findIndex(y => y.taxa < x.taxa); if (i < 0) out.push(x); else out.splice(i, 0, x); }
+    return out;
+  }
 
   /* valor digitado/parcelado de uma linha comum no mês (em reais) */
   /* PREVISTO de uma linha comum no mês: parcelado > valor digitado no mês > repetição */
@@ -30,7 +49,7 @@
   function findLine(st, tipo) { for (const g of st.groups) for (const l of g.lines) if (l.car === tipo) return l; return null; }
 
   function calc(st) {
-    const r = { ent: {}, sai: {}, saldo: {}, acum: {}, g: {}, car: {}, cons: {}, neg: {}, fundo: {}, quit: null, quitCons: null, pagaEm: {}, fimNeg: null };
+    const r = { ent: {}, sai: {}, saldo: {}, acum: {}, g: {}, car: {}, cons: {}, emp: {}, quitEmp: {}, neg: {}, fundo: {}, quit: null, quitCons: null, pagaEm: {}, fimNeg: null };
     const c = st.car, k = st.cons, M = st.months;
     const ic = (+c.taxa || 0) / 100, ik = (+k.taxa || 0) / 100, pct = Math.max(0, Math.min(100, +c.pct || 0));
     let ac = C(st.saldoInicial), B = C(c.saldoBanco || c.saldoBase), Bc = C(k.saldo), fundo = 0;
@@ -39,6 +58,9 @@
     const filaP = st.dividas.filter(d => d.st !== 'quitada' && d.prio), fila = st.dividas.filter(d => d.st !== 'quitada' && !d.prio); let qi = 0, pi = 0;
     r.prioEm = {};
     const B0 = B, Bc0 = Bc;
+    // os outros empréstimos (st.emps) e a ordem de todos na fila da sobra
+    const ORD = ordemEmps(st).map(x => x.id), EX = (st.emps || []).map(e => ({ e, i: (+e.taxa || 0) / 100, B: C(e.saldo) }));
+    r.ordem = ORD.slice(); for (const x of EX) r.emp[x.e.id] = {};
     const venda = c.venda && c.venda.ym ? c.venda : null; let vendido = false; r.venda = null;
     for (const ym of M) {
       let e = 0, s0 = 0;
@@ -53,7 +75,10 @@
         Bj += parc; parc = 0; const quita = Bj; e += C(venda.valor); s0 += quita; r.venda = { ym, valor: venda.valor, quitou: R$(quita), liquido: R$(C(venda.valor) - quita) }; Bj = 0;
       }
       const jk = Bc > 0 ? Math.round(Bc * ik) : 0; let Bk = Bc + jk; const pk = Bc > 0 ? Math.min(C(k.parcela), Bk) : 0; Bk -= pk;
-      const antes = e - s0 - parc - pk;
+      // outros empréstimos: juros e parcela do mês (o acordo parcelado começa no mês da 1ª parcela)
+      let pe = 0; const ME = {};
+      for (const x of EX) { const ini = x.e.ini && ym < x.e.ini; const j = x.B > 0 && !ini ? Math.round(x.B * x.i) : 0, Bj2 = x.B + j, p = x.B > 0 && !ini ? Math.min(C(x.e.parcela), Bj2) : 0; ME[x.e.id] = { x, j, p, Bx: Bj2 - p, a: 0 }; pe += p; }
+      const antes = e - s0 - parc - pk - pe;
       // quanto da sobra pode ir para a fila: % escolhido, sem deixar o guardado abaixo da reserva (se marcada)
       let livre = Math.max(0, Math.min(Math.floor(antes * pct / 100), ac + antes - guard));
       let np = 0; const pagas = [];
@@ -64,36 +89,40 @@
       livre = Math.max(0, Math.min(livre, ac + antes - np - guard));
       // oportunidade ainda não coberta: a sobra fica guardada juntando para ela (o carro e o consignado só pagam a parcela)
       const segura = pi < filaP.length; if (segura) livre = 0;
-      // 1) carro: automático pela sobra ou valor digitado (modo manual vale só para o carro)
-      let amo = 0;
-      if (Bj > 0) amo = c.auto ? Math.min(livre, Bj) : Math.min(Bj, C(am ? am.v[ym] : 0));
-      if (c.auto) livre -= amo; else livre = Math.max(0, livre - amo);
-      Bj -= amo;
-      // 2) consignado: só depois do carro quitado
-      let ak = 0; if (Bk > 0 && Bj === 0) ak = Math.min(livre, Bk); livre -= ak; Bk -= ak;
-      // 3) negativados: à vista, juntando o que sobra (o "fundo") até dar o próximo acordo
-      if (Bj === 0 && Bk === 0) {
+      // 1) empréstimos na ordem escolhida: o próximo só recebe a sobra quando os anteriores estão quitados.
+      //    O financiamento principal pode ter o adiantamento digitado à mão (modo manual); quem tem "só parcelas" não recebe sobra.
+      let amo = 0, ak = 0, ae = 0, livresAte = true;
+      for (const id of ORD) {
+        if (id === 'car') { if (Bj > 0) amo = c.auto ? (livresAte ? Math.min(livre, Bj) : 0) : Math.min(Bj, C(am ? am.v[ym] : 0)); if (c.auto) livre -= amo; else livre = Math.max(0, livre - amo); Bj -= amo; if (Bj > 0) livresAte = false; }
+        else if (id === 'cons') { if (Bk > 0 && livresAte) ak = Math.min(livre, Bk); livre -= ak; Bk -= ak; if (Bk > 0) livresAte = false; }
+        else { const m = ME[id]; if (!m || m.Bx <= 0) continue; if (m.x.e.adiantar === false) continue; if (livresAte) { m.a = Math.min(livre, m.Bx); livre -= m.a; m.Bx -= m.a; ae += m.a; } if (m.Bx > 0) livresAte = false; }
+      }
+      const amoOutros = ae;
+      // 2) negativados: à vista, juntando o que sobra (o "fundo") até dar o próximo acordo (depois de todos os empréstimos que recebem sobra)
+      if (livresAte && Bj === 0 && Bk === 0) {
         if (qi < fila.length) fundo += livre;
-        const caixa = () => Math.min(fundo, ac + antes - amo - ak - np - guard);
+        const caixa = () => Math.min(fundo, ac + antes - amo - ak - amoOutros - np - guard);
         while (qi < fila.length && C(fila[qi].oferta) <= caixa()) {
           const d = fila[qi], v = C(d.oferta); fundo -= v; np += v; pagas.push(d); r.pagaEm[d.id] = ym; qi++;
         }
         if (qi >= fila.length && pi >= filaP.length) { fundo = 0; if (!r.fimNeg) r.fimNeg = ym; }   // fila acabou: o que sobrou do fundo fica livre
       }
-      r.fundo[ym] = R$(segura && pi < filaP.length ? Math.max(0, ac + antes - amo - ak - np) : fundo);   // dinheiro do guardado que está juntando para o próximo acordo
+      r.fundo[ym] = R$(segura && pi < filaP.length ? Math.max(0, ac + antes - amo - ak - amoOutros - np) : fundo);
+      for (const x of EX) { const m = ME[x.e.id]; r.emp[x.e.id][ym] = { juros: R$(m.j), parc: R$(m.p), amo: R$(m.a), B: R$(m.Bx) }; if (x.B > 0 && m.Bx === 0 && !r.quitEmp[x.e.id]) r.quitEmp[x.e.id] = ym; x.B = m.Bx; }   // dinheiro do guardado que está juntando para o próximo acordo
       if (B > 0 && Bj === 0 && !r.quit) r.quit = ym;
       if (Bc > 0 && Bk === 0 && !r.quitCons) r.quitCons = ym;
       r.car[ym] = { juros: R$(jc), parc: R$(parc), amo: R$(amo), B: R$(Bj) };
       r.cons[ym] = { juros: R$(jk), parc: R$(pk), amo: R$(ak), B: R$(Bk) };
       r.neg[ym] = { tot: R$(np), pagas };
       B = Bj; Bc = Bk;
-      const s = s0 + parc + amo + pk + ak + np;
-      r.g['div|' + ym] = (r.g['div|' + ym] || 0) + parc + amo + pk + ak + np;
+      const s = s0 + parc + amo + pk + ak + pe + amoOutros + np;
+      r.g['div|' + ym] = (r.g['div|' + ym] || 0) + parc + amo + pk + ak + pe + amoOutros + np;
       r.ent[ym] = R$(e); r.sai[ym] = R$(s); r.saldo[ym] = R$(e - s); ac += e - s; r.acum[ym] = R$(ac);
     }
     for (const key in r.g) r.g[key] = R$(r.g[key]);
     if (B0 === 0) r.quit = r.quit || M[0];
     if (Bc0 === 0) r.quitCons = r.quitCons || M[0];
+    for (const x of EX) if (!(C(x.e.saldo) > 0)) r.quitEmp[x.e.id] = M[0];
     r.Bfim = R$(B); r.Bcfim = R$(Bc); r.negAbertas = filaP.slice(pi).concat(fila.slice(qi));
     return r;
   }
@@ -103,6 +132,7 @@
     switch (l.car) {
       case 'parcela': return R.car[ym].parc; case 'amort': return R.car[ym].amo;
       case 'cons': return CF.fixo(R.cons[ym].parc + R.cons[ym].amo); case 'neg': return R.neg[ym].tot;
+      case 'emp': { const x = R.emp[l.emp] && R.emp[l.emp][ym]; return x ? CF.fixo(x.parc + x.amo) : 0; }
       default: return valorLinha(l, ym);
     }
   }
@@ -154,12 +184,13 @@
   }
   /* Indicadores de saúde financeira de um mês */
   function indicadores(st, R, ym) {
-    const ent = R.ent[ym], cr = R.car[ym], co = R.cons[ym], ng = R.neg[ym];
-    const fixasDivida = cr.parc + co.parc, extras = cr.amo + co.amo + ng.tot;
+    const ent = R.ent[ym], cr = R.car[ym], co = R.cons[ym], ng = R.neg[ym], ex = Object.values(R.emp || {}).map(x => x[ym]).filter(Boolean);
+    const fixasDivida = cr.parc + co.parc + ex.reduce((a, x) => a + x.parc, 0), extras = cr.amo + co.amo + ex.reduce((a, x) => a + x.amo, 0) + ng.tot;
     const gastos = CF.fixo(R.sai[ym] - fixasDivida - extras);
     const sobraAntes = CF.fixo(ent - gastos - fixasDivida);
     const negAbertas = st.dividas.filter(d => d.st !== 'quitada' && !(R.pagaEm[d.id] && R.pagaEm[d.id] <= ym)).reduce((a, d) => a + (+d.oferta || 0), 0);
-    const dividas = CF.fixo(cr.B + co.B + negAbertas), carro = valorCarro(st, ym, R), guardado = R.acum[ym];
+    const bens = (st.emps || []).reduce((a, e) => a + (e.tipo === 'fin' ? +e.valorBem || 0 : 0), 0);
+    const dividas = CF.fixo(cr.B + co.B + ex.reduce((a, x) => a + x.B, 0) + negAbertas), carro = CF.fixo(valorCarro(st, ym, R) + bens), guardado = R.acum[ym];
     const custoMes = gastos + fixasDivida;
     return {
       ent, gastos, fixasDivida, extras, sobraAntes, dividas, carro, guardado,
@@ -187,7 +218,7 @@
   function resumoCenario(st) {
     const R = calc(st), M = st.months, fim = M[M.length - 1];
     const minAc = Math.min(...M.map(ym => R.acum[ym])), mesMin = M.find(ym => R.acum[ym] === minAc);
-    const juros = CF.fixo(M.reduce((a, ym) => a + R.car[ym].juros + R.cons[ym].juros, 0));
+    const juros = CF.fixo(M.reduce((a, ym) => a + R.car[ym].juros + R.cons[ym].juros + Object.values(R.emp).reduce((b, x) => b + (x[ym] ? x[ym].juros : 0), 0), 0));
     return { R, juros, quit: R.quit, quitCons: R.quitCons, fimNeg: R.fimNeg, guardadoFim: R.acum[fim], patrimonioFim: indicadores(st, R, fim).patrimonio, minAc, mesMin, reserva: M.find(ym => R.acum[ym] >= st.reserva) || null, venda: R.venda };
   }
   /* ---------- PLANEJADOR DE COMPRA GRANDE (imóvel, terreno, carro) ----------
@@ -275,5 +306,5 @@
     return { metas: out.map(m => ({ id: m.id, n: m.n, alvo: m.alvo, porMes: m.porMes, conclui: m.conclui, estimado: m.estimado })), invest: inv, media: CF.fixo(media), somaLimites: CF.fixo(somaLimites) };
   }
   Object.assign(CF, { planoSobra, taxaImplicita, saldoPorParcelas, parcelasRestantes, faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
-  Object.assign(CF, { AUTO, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
+  Object.assign(CF, { AUTO, TIPOS_EMP, empsAtivos, ordemEmps, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
 })(window.CF);

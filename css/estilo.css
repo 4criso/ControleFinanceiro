@@ -1407,3 +1407,17 @@ html,body{overscroll-behavior-x:none}
 .mud .form label.chk{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:10px;text-align:left;color:var(--ink)}
 .mud .form label.chk input{flex:none;width:22px;height:22px;margin:0}
 .mud .form label.chk span{flex:1;min-width:0}
+/* v79: lista de empréstimos e financiamentos */
+.emps .emp-t td{vertical-align:top}
+.emps .emp-t input[type=text]{max-width:150px}
+.emps .emp-t select{max-width:210px;margin-top:4px;font-size:14px}
+.emps .dv-ord{white-space:nowrap}
+.emps .dv-ord .em-mv{padding:2px 6px;min-width:0}
+.emps .dv-ord b{margin:0 4px}
+.emps .emp-t td,.emps .emp-t th{text-align:left}
+.emps .emp-t input[type=text]{max-width:120px}
+.emps .emp-t td[data-l="Nome"] input[type=text]{max-width:190px}
+.emps .emp-t .dv-ate{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:6px}
+.emps .dv-ordi{display:flex;align-items:center;gap:2px}
+.emps .dv-ord .em-mv{width:32px;height:32px;padding:0;flex:none}
+@media (max-width:760px){.emps .emp-t .dv-ordi .em-mv{width:40px;height:36px}}
