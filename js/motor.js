@@ -35,7 +35,9 @@
     const ic = (+c.taxa || 0) / 100, ik = (+k.taxa || 0) / 100, pct = Math.max(0, Math.min(100, +c.pct || 0));
     let ac = C(st.saldoInicial), B = C(c.saldoBanco || c.saldoBase), Bc = C(k.saldo), fundo = 0;
     const am = findLine(st, 'amort'), guard = st.reservaPrimeiro ? C(st.reserva) : 0;
-    const fila = st.dividas.filter(d => d.st !== 'quitada'); let qi = 0;
+    // ⚡ oportunidades (desconto bom com prazo): vocês escolhem pagar antes do carro e do consignado, até com o guardado
+    const filaP = st.dividas.filter(d => d.st !== 'quitada' && d.prio), fila = st.dividas.filter(d => d.st !== 'quitada' && !d.prio); let qi = 0, pi = 0;
+    r.prioEm = {};
     const B0 = B, Bc0 = Bc;
     const venda = c.venda && c.venda.ym ? c.venda : null; let vendido = false; r.venda = null;
     for (const ym of M) {
@@ -54,6 +56,14 @@
       const antes = e - s0 - parc - pk;
       // quanto da sobra pode ir para a fila: % escolhido, sem deixar o guardado abaixo da reserva (se marcada)
       let livre = Math.max(0, Math.min(Math.floor(antes * pct / 100), ac + antes - guard));
+      let np = 0; const pagas = [];
+      // acordos já pagos de verdade (vindos do extrato): a saída entra no mês em que foi paga
+      for (const d of st.dividas) if (d.st === 'quitada' && d.pago && d.pago.ym === ym) { const v = C(d.pago.v); np += v; pagas.push(d); r.pagaEm[d.id] = ym; }
+      // oportunidades primeiro: pagas assim que o dinheiro em conta (guardado + sobra do mês) cobre, sem passar da reserva
+      while (pi < filaP.length && C(filaP[pi].oferta) <= ac + antes - np - guard) { const d = filaP[pi], v = C(d.oferta); np += v; pagas.push(d); r.pagaEm[d.id] = ym; r.prioEm[d.id] = ym; pi++; }
+      livre = Math.max(0, Math.min(livre, ac + antes - np - guard));
+      // oportunidade ainda não coberta: a sobra fica guardada juntando para ela (o carro e o consignado só pagam a parcela)
+      const segura = pi < filaP.length; if (segura) livre = 0;
       // 1) carro: automático pela sobra ou valor digitado (modo manual vale só para o carro)
       let amo = 0;
       if (Bj > 0) amo = c.auto ? Math.min(livre, Bj) : Math.min(Bj, C(am ? am.v[ym] : 0));
@@ -62,16 +72,15 @@
       // 2) consignado: só depois do carro quitado
       let ak = 0; if (Bk > 0 && Bj === 0) ak = Math.min(livre, Bk); livre -= ak; Bk -= ak;
       // 3) negativados: à vista, juntando o que sobra (o "fundo") até dar o próximo acordo
-      let np = 0; const pagas = [];
       if (Bj === 0 && Bk === 0) {
         if (qi < fila.length) fundo += livre;
         const caixa = () => Math.min(fundo, ac + antes - amo - ak - np - guard);
         while (qi < fila.length && C(fila[qi].oferta) <= caixa()) {
           const d = fila[qi], v = C(d.oferta); fundo -= v; np += v; pagas.push(d); r.pagaEm[d.id] = ym; qi++;
         }
-        if (qi >= fila.length) { fundo = 0; if (!r.fimNeg) r.fimNeg = ym; }   // fila acabou: o que sobrou do fundo fica livre
+        if (qi >= fila.length && pi >= filaP.length) { fundo = 0; if (!r.fimNeg) r.fimNeg = ym; }   // fila acabou: o que sobrou do fundo fica livre
       }
-      r.fundo[ym] = R$(fundo);   // dinheiro do guardado que está juntando para o próximo acordo
+      r.fundo[ym] = R$(segura && pi < filaP.length ? Math.max(0, ac + antes - amo - ak - np) : fundo);   // dinheiro do guardado que está juntando para o próximo acordo
       if (B > 0 && Bj === 0 && !r.quit) r.quit = ym;
       if (Bc > 0 && Bk === 0 && !r.quitCons) r.quitCons = ym;
       r.car[ym] = { juros: R$(jc), parc: R$(parc), amo: R$(amo), B: R$(Bj) };
@@ -85,7 +94,7 @@
     for (const key in r.g) r.g[key] = R$(r.g[key]);
     if (B0 === 0) r.quit = r.quit || M[0];
     if (Bc0 === 0) r.quitCons = r.quitCons || M[0];
-    r.Bfim = R$(B); r.Bcfim = R$(Bc); r.negAbertas = fila.slice(qi);
+    r.Bfim = R$(B); r.Bcfim = R$(Bc); r.negAbertas = filaP.slice(pi).concat(fila.slice(qi));
     return r;
   }
 
@@ -168,6 +177,7 @@
       if (m.tipo === 'corte') rec.lines.push({ id: 'sim' + Math.random(), n: m.n || 'Corte de gastos', v: {}, rec: { valor: +m.valor, ini: m.de, cada: 1, fim: m.ate || null } });
       if (m.tipo === 'gasto') out.lines.push({ id: 'sim' + Math.random(), n: m.n || 'Gasto único', v: { [m.de]: +m.valor }, cat: 'outros' });
       if (m.tipo === 'venda') { s.car.venda = { ym: m.de, valor: +m.valor }; if (+m.uber > 0) out.lines.push({ id: 'sim' + Math.random(), n: 'Transporte sem carro', v: {}, cat: 'carro', rec: { valor: +m.uber, ini: CF.nextYm(m.de), cada: 1, fim: null } }); }
+      if (m.tipo === 'prio') { const d = s.dividas.find(x => x.id === m.divida); if (d && d.st !== 'quitada') { d.prio = m.liga !== false; if (+m.valor > 0) d.oferta = +m.valor; } }
       if (m.tipo === 'reneg') { const d = s.dividas.find(x => x.id === m.divida); if (d) d.oferta = +m.valor; }
       if (m.tipo === 'regra') { if (m.pct != null) s.car.pct = +m.pct; if (m.reserva != null) s.reservaPrimeiro = !!m.reserva; }
       if (m.tipo === 'salario') { const l = rec.lines.find(x => x.id === m.linha); if (l) { let ym = m.de; for (let i = 0; i < 60 && (!m.ate || ym <= m.ate); i++) { if (s.months.includes(ym)) l.v[ym] = +m.valor; else if (ym > s.months[s.months.length - 1]) break; ym = CF.nextYm(ym); } } }
@@ -177,7 +187,8 @@
   function resumoCenario(st) {
     const R = calc(st), M = st.months, fim = M[M.length - 1];
     const minAc = Math.min(...M.map(ym => R.acum[ym])), mesMin = M.find(ym => R.acum[ym] === minAc);
-    return { R, quit: R.quit, quitCons: R.quitCons, fimNeg: R.fimNeg, guardadoFim: R.acum[fim], patrimonioFim: indicadores(st, R, fim).patrimonio, minAc, mesMin, reserva: M.find(ym => R.acum[ym] >= st.reserva) || null, venda: R.venda };
+    const juros = CF.fixo(M.reduce((a, ym) => a + R.car[ym].juros + R.cons[ym].juros, 0));
+    return { R, juros, quit: R.quit, quitCons: R.quitCons, fimNeg: R.fimNeg, guardadoFim: R.acum[fim], patrimonioFim: indicadores(st, R, fim).patrimonio, minAc, mesMin, reserva: M.find(ym => R.acum[ym] >= st.reserva) || null, venda: R.venda };
   }
   /* ---------- PLANEJADOR DE COMPRA GRANDE (imóvel, terreno, carro) ----------
      c = { preco, guardado, aporte, rend (% a.a. líquido), valoriza (% a.a.), entrada (%), juros (% a.a.), prazo (meses), sistema ('price'|'sac'), aluguel (R$/mês, opcional) }

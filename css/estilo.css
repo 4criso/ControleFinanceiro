@@ -1388,3 +1388,22 @@ html,body{overscroll-behavior-x:none}
 .tg td.pg-ok .pcx,#v-meses .mlg-l .pg-ok .pcx,#v-meses .pg-ok .pcx{background:light-dark(#edf8f1,#17382a)!important;border-color:light-dark(#b5e0c4,#2b6a42)!important;color:light-dark(#166534,#a7e3b9)!important}
 .tg td.pg-ok .pcx .xn,#v-meses .pg-ok .pcx .xn{background:light-dark(#d3eedc,#21543a)!important;color:light-dark(#166534,#bdf0cc)!important}
 :root[data-theme=contraste] .tg td.pg-ok .pcx{background:#0a0!important;color:#fff!important}
+/* v78: resumo com detalhe das dívidas; extrato com acordos e transferências; plano de dívidas */
+.tg tr.tot th{white-space:normal;line-height:1.2}
+.tg tr.t-sub td,.tg tr.t-sub th{border-top:1px dashed var(--line);font-weight:500;font-size:13px;color:var(--mute);padding-top:3px;padding-bottom:3px}
+.tg tr.t-sub th{padding-left:22px}
+.tg tr.t-sub td small{display:block;font-size:11px;font-weight:500;white-space:normal;line-height:1.15}
+#v-meses .ml-res li.t-sub{min-height:28px;font-size:14px;color:var(--mute);padding-left:14px}
+#v-meses .ml-res li.t-sub>span{overflow-wrap:anywhere}
+.ext-l li.ext-q{background:color-mix(in srgb,var(--c-div) 9%,transparent)}
+.dv-pr .chk{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.dv-pr .dv-ate{display:flex;gap:4px;align-items:center;margin-top:4px;color:var(--mute)}
+.dv-pr .dv-ate input{font-size:13px;padding:2px 4px;max-width:140px}
+.dv-plano .dv-passos{margin:0 0 6px;padding-left:22px;display:grid;gap:6px}
+.dv-plano .dv-sug{border:2px solid color-mix(in srgb,var(--c-div) 45%,var(--line));border-radius:12px;padding:10px 12px;margin-top:10px}
+.dv-plano .dv-sug ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
+.dv-plano .dv-sug li{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.dv-plano .dv-sug li>span{flex:1;min-width:220px}
+.mud .form label.chk{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:10px;text-align:left;color:var(--ink)}
+.mud .form label.chk input{flex:none;width:22px;height:22px;margin:0}
+.mud .form label.chk span{flex:1;min-width:0}
