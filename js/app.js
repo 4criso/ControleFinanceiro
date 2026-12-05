@@ -821,8 +821,6 @@
       inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const all = $$('.tg input.in'); const me = all.indexOf(inp), col = inp.dataset.m; const n = all.slice(me + 1).find(x => x.dataset.m === col); if (n) n.focus(); else inp.blur(); } };
     });
     $$('[data-gtg]').forEach(b => b.onclick = () => { const id = b.dataset.gtg, l = gruposFechados(), i = l.indexOf(id); if (i < 0) l.push(id); else l.splice(i, 1); salvarFechados(l); render(); setTimeout(() => { const n = $('[data-gtg="' + CSS.escape(id) + '"]'); if (n) n.focus(); }, 30); });
-    if ($('#gfa')) $('#gfa').onclick = () => { salvarFechados([]); render(); };
-    if ($('#gff')) $('#gff').onclick = () => { salvarFechados(S.groups.map(g => g.id)); render(); };
     $$('[data-add]').forEach(b => b.onclick = () => novaLinha(b.dataset.add));
     $$('[data-ed]').forEach(b => b.onclick = () => editLinha(b.dataset.ed));
     const mexer = (id, d) => commit(st => { for (const g of st.groups) { const k = g.lines.findIndex(x => x.id === id); if (k < 0) continue; let j = k + d; while (j >= 0 && j < g.lines.length && g.lines[j].car) j += d; if (j < 0 || j >= g.lines.length) return; const [x] = g.lines.splice(k, 1); g.lines.splice(j, 0, x); return; } });
