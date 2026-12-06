@@ -1471,3 +1471,82 @@ button.chip-pg,#v-meses .tg tbody td button.rl.chip-pg{min-height:0!important;he
 #v-meses .tg tbody td > button.rl.chip-pg{position:absolute;left:2px;bottom:1px;margin:0;border-radius:4px;max-width:calc(100% - 4px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #v-meses .tg tbody td > button.rl.chip-pg:not(.ok){background:#fff5dc;border:1px solid #f0c24b;color:#7a4b00}
 :root[data-theme=escuro] #v-meses .tg tbody td > button.rl.chip-pg:not(.ok){background:#3d2f10;border-color:#7a5b10;color:#ffd27a}
+/* v83: pagamento diferente do previsto = ícone no canto (o valor pago aparece ao passar o mouse) */
+#v-meses td:has(> .pg-ic),#v-meses .mv-in:has(> .pg-ic){position:relative}
+.pg-ic{position:absolute;left:3px;top:50%;transform:translateY(-50%);z-index:2;display:grid;place-items:center;width:17px;height:17px;min-height:0!important;min-width:0!important;padding:0!important;margin:0;border-radius:50%;border:1.5px solid #16a34a;background:#fff;color:#15803d;font:800 11px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.pg-ic.parc{border-color:#d97706;color:#b45309}
+.pg-ic:hover,.pg-ic:focus-visible{transform:translateY(-50%) scale(1.25);outline:2px solid currentColor;outline-offset:1px}
+:root[data-theme=escuro] .pg-ic{background:#10261a;color:#86efac;border-color:#22c55e}:root[data-theme=escuro] .pg-ic.parc{background:#2f230b;color:#fcd34d;border-color:#f59e0b}
+:root[data-theme=contraste] .pg-ic{background:#000;color:#ff0;border-color:#ff0}
+/* v83: mapa das dívidas e quadro de preenchimento padrão */
+.dvm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px}
+.dvm{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--shadow);border-top:5px solid var(--c-div,#c0264a)}
+.dvm header{display:flex;align-items:center;gap:10px}
+.dvm-ic{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;font-size:22px;background:var(--card2)}
+.dvm-t{display:flex;flex-direction:column;min-width:0;flex:1}.dvm-t b{font-size:17px;line-height:1.2}.dvm-t small{color:var(--mute);font-size:12.5px}
+.dvm-pos{flex:none;font-weight:800;font-size:13px;padding:3px 9px;border-radius:999px;background:var(--blue);color:#fff}
+.dvm-num{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--card2);border-radius:12px;padding:8px 10px}
+.dvm-num small{display:block;font-size:11.5px;color:var(--mute);font-weight:600}.dvm-num b{font-size:15px}
+.dvm-bar{height:10px;border-radius:999px;background:var(--line);overflow:hidden}.dvm-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#16a34a,#4ade80)}
+.dvm footer{display:flex;gap:14px;flex-wrap:wrap;margin-top:auto;padding-top:4px;border-top:1px dashed var(--line)}
+.dvm footer .lnk{font-weight:700;padding:4px 0;min-height:0}
+.dvm-neg{border-top-color:#64748b}
+.dvm-add{align-items:center;justify-content:center;text-align:center;border:2px dashed var(--line);border-top:2px dashed var(--line);background:transparent;box-shadow:none;cursor:pointer;color:var(--blue);min-height:150px}
+.dvm-add>span{font-size:30px;line-height:1}.dvm-add small{color:var(--mute)}
+.dvm-add:hover,.dvm-add:focus-visible{border-color:var(--blue);background:var(--blueBg)}
+.fd-tipos{border:0;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.fd-tipos legend{font-weight:700;margin-bottom:6px}
+.fd-tipo{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;background:var(--card)}
+.fd-tipo input{position:absolute;opacity:0;pointer-events:none}
+.fd-tipo:has(input:checked){border-color:var(--blue);background:var(--blueBg);box-shadow:0 0 0 2px var(--blue) inset}
+.fd-tipo:has(input:disabled):not(:has(input:checked)){display:none!important}
+.fd-tipo:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+.fd-ti{font-size:22px}.fd-tipo b{display:block;font-size:14px;line-height:1.2}.fd-tipo small{display:block;font-size:11.5px;color:var(--mute);font-weight:500}
+.fd .fd-w{grid-column:1/-1}
+.fd [hidden]{display:none!important}
+.fd-prev{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#v-quitacao td.nw{white-space:nowrap}
+.dvm-num small{white-space:nowrap}
+/* ===== v84: células da aba Meses num padrão só =====
+   toda célula de valor é a mesma caixa (mesma altura, borda, canto e alinhamento);
+   amarelinho = vocês digitam · azulzinho = o app calcula · verde = pago · vazia = caixa clara */
+#v-meses .tg tbody td{--cb:light-dark(#fffdf4,#1f1d16);--cbd:light-dark(#e9dfb9,#4a4226);--cin:var(--ink)}
+#v-meses .tg tbody td.auto{--cb:light-dark(#f2f5ff,#1b2240);--cbd:light-dark(#d5ddff,#2f3a66);--cin:light-dark(#1d3fd6,#aebdff)}
+#v-meses .tg tbody td :is(input.in,.cx,.pcx){box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;height:30px!important;min-height:30px!important;margin:0;padding:0 8px!important;border:1px solid var(--cbd)!important;border-radius:6px!important;background:var(--cb)!important;color:var(--cin)!important;font-size:14.5px!important;line-height:28px;text-align:right;font-variant-numeric:tabular-nums;box-shadow:none!important;font-style:normal}
+#v-meses .tg tbody td :is(.cx,.pcx){display:flex!important;align-items:center;justify-content:flex-end;gap:6px}
+#v-meses .tg tbody td input.in[value=""],#v-meses .tg tbody td .cx.vz{background:light-dark(#fcfcfd,#191b22)!important;border-color:light-dark(#e6e8ee,#2b2f3a)!important;color:var(--mute)!important}
+#v-meses .tg tbody td input.in:hover{border-color:var(--blue)!important}
+#v-meses .tg tbody td input.in:focus{border-color:var(--blue)!important;box-shadow:0 0 0 3px rgba(61,107,255,.22)!important;background:light-dark(#fff6c9,#332d14)!important;color:var(--ink)!important}
+#v-meses .tg tbody td input.in.sobre{border-style:solid!important;border-color:var(--blue)!important}
+#v-meses .tg tbody td.pg-ok :is(input.in,.cx,.pcx){background:light-dark(#e6f6ea,#143222)!important;border-color:light-dark(#9fd8b0,#2b6a42)!important;color:light-dark(#166534,#a7e3b9)!important}
+#v-meses .tg tbody td .pcx .xn{margin:0;font-size:11px;padding:0 5px;border-radius:5px;line-height:16px}
+#v-meses .tg tbody td.cur :is(input.in,.cx,.pcx){border-width:1.5px!important}
+:root[data-theme=contraste] #v-meses .tg tbody td :is(input.in,.cx,.pcx){background:#000!important;color:#fff!important;border-color:#fff!important}
+:root[data-theme=contraste] #v-meses .tg tbody td.pg-ok :is(input.in,.cx,.pcx){background:#0a0!important}
+/* Mapa das dívidas: cabeçalho com a regra da sobra e a ordem */
+.dvm-cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dvm-regra{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:light-dark(#f4f7ff,#1a2036);border:1px solid light-dark(#dbe3ff,#2c3760)}
+.dvm-regra .dvm-rt{font-weight:700;margin-right:4px}
+.dvm-regra .pri{margin-left:auto}
+.fin-chip.warn{background:var(--warnBg)}
+.dvm-ord{display:inline-flex;align-items:center;gap:2px}
+.dvm-mv{min-height:0!important;width:26px;height:26px;padding:0!important;border-radius:6px;font-size:12px;line-height:1;background:transparent;border:1px solid var(--line);color:var(--mute)}
+.dvm-mv:hover:not(:disabled){border-color:var(--blue);color:var(--blue)}
+.dvm-mv:disabled{opacity:.3}
+.rg-opc{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.rg-opc label{display:inline-flex;align-items:center;cursor:pointer}
+.rg-opc input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
+.rg-opc span{display:inline-block;padding:8px 14px;border-radius:999px;border:1px solid var(--line);font-weight:600}
+.rg-opc input:checked+span{background:var(--blue);color:#fff;border-color:var(--blue)}
+.rg-opc input:focus-visible+span{outline:3px solid rgba(61,107,255,.4)}
+.rg-opc .rg-outro{gap:6px}.rg-opc .rg-outro .in{width:72px}
+.rg-pct,.rg-modo{border:0;padding:0;margin:0 0 12px}
+.rg-modo legend,.rg-pct legend{margin-bottom:4px}
+.rg-efeito{margin-top:12px;padding:10px 12px;border-radius:10px;background:light-dark(#eef8f1,#14301f);border:1px solid light-dark(#bfe5cb,#2b6a42);font-size:14.5px;line-height:1.5}
+.rg-efeito:empty{display:none}
+.dvm-grid{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.dvm-num{gap:4px 10px}.dvm-num b{font-size:14.5px;white-space:nowrap}
+.dvm header .dvm-ord{margin-left:auto;flex:none}
+.dvm-mv{width:22px;height:22px}
+@media(max-width:420px){.dvm-grid{grid-template-columns:1fr}}
+#v-meses .tg tbody td.auto{padding-right:6px!important}
