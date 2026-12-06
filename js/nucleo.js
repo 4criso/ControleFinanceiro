@@ -177,6 +177,7 @@ window.CF = window.CF || {};
     st.emps = st.emps.filter(e => !!e && typeof e === 'object' && !Array.isArray(e) && typeof e.id === 'string');
     for (const e of st.emps) { if (!['fin', 'cons', 'pes', 'acp'].includes(e.tipo)) e.tipo = 'pes'; e.n = String(e.n || 'Empréstimo'); num(e, 'saldo', 0, e.n); num(e, 'taxa', 0, e.n); num(e, 'parcela', 0, e.n); if (e.valorBem != null) num(e, 'valorBem', 0, e.n); if (e.ini && !/^\d{4}-\d{2}$/.test(e.ini)) delete e.ini; if (e.diaVenc != null && !(Number.isInteger(+e.diaVenc) && +e.diaVenc >= 1 && +e.diaVenc <= 31)) delete e.diaVenc; if (e.ultima != null && !/^\d{4}-\d{2}$/.test(e.ultima)) delete e.ultima; if (e.saldoBanco != null) num(e, 'saldoBanco', 0, e.n); }
     { const ids = new Set(st.emps.map(e => e.id)); for (const g of st.groups) g.lines = g.lines.filter(l => l.car !== 'emp' || ids.has(l.emp)); }
+    if (st.pausa != null) { if (typeof st.pausa !== 'object' || Array.isArray(st.pausa)) delete st.pausa; else for (const k in st.pausa) { const v = st.pausa[k]; if (!(v === true || (typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)))) delete st.pausa[k]; } }
     if (st.ordemDiv != null && !Array.isArray(st.ordemDiv)) delete st.ordemDiv; else if (st.ordemDiv) st.ordemDiv = st.ordemDiv.filter(x => typeof x === 'string');
     num(st, 'saldoInicial', 0, 'Dinheiro em conta'); num(st, 'reserva', 0, 'Reserva'); num(st, 'diaPgto', 5, 'Dia do pagamento'); num(st, 'virada', 20, 'Virada do mês');
     if (!Array.isArray(st.dividas)) st.dividas = [];
