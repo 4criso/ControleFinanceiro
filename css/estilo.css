@@ -191,8 +191,8 @@ details.card>summary{cursor:pointer;list-style:none;display:flex;align-items:cen
 button.big{min-height:48px;font-size:16px;padding:0 20px}
 button.sec2{background:var(--card);border-color:var(--line)}
 .warn{color:var(--warn);font-weight:600}
-.tg td small.rl{display:block;font-weight:700;color:var(--warn)}
-.tg td small.rl.ok{color:var(--pos)}
+.tg td :is(small,button).rl{display:block;font-weight:700;color:var(--warn)}
+.tg td :is(small,button).rl.ok{color:var(--pos)}
 .tg td .in.sobre{border-style:solid;border-color:var(--blue)}
 input[type=date].in{font-family:inherit}
 input[type=radio]{width:22px;height:22px;accent-color:var(--blue)}
@@ -590,7 +590,7 @@ details.sf[open]>summary.sf-s{border-bottom:1px solid var(--line);padding-bottom
 .tg td.rec .in{border-style:dashed}
 .tg td.auto{font-style:normal;color:var(--ink);padding-right:10px;white-space:nowrap}
 .tg td.auto .xn,.tg td .xn{display:inline-block;margin:0 0 0 6px;font-size:11px;padding:0 6px;vertical-align:1px}
-.tg td small.rl{font-size:11px;margin-top:1px}
+.tg td :is(small,button).rl{font-size:11px;margin-top:1px}
 .tg .ln{min-height:34px}
 .tg tr.gh .gtg{display:flex;align-items:center;gap:8px;flex:1;min-width:0;border:0;background:none;box-shadow:none;transform:none;padding:0;min-height:34px;color:inherit;font:inherit;font-weight:700;text-align:left}
 .tg tr.gh .gtg .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -723,7 +723,7 @@ fieldset.opc label.chk input{margin:0;flex:none}
 #v-meses .mv-in .in{width:100%;height:40px;min-height:40px;font-size:16px;text-align:right;border-radius:8px;background:light-dark(#fffbe6,#2a2614);border:1px solid light-dark(#efdc94,#5a4e22)}
 #v-meses .mv-in.rec .in{border-style:dashed}
 #v-meses .mv-in .in:placeholder-shown{background:light-dark(#fffdf3,#1f1d14);border-color:light-dark(#f3e7b8,#3d3720)}
-#v-meses .mv-in small.rl{margin-top:2px;font-size:12px}
+#v-meses .mv-in :is(small,button).rl{margin-top:2px;font-size:12px}
 #v-meses .mlg-l .pcx{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;width:128px;height:40px;padding:0 10px;border-radius:8px;background:light-dark(#eef1ff,#1c2340);border:1px solid light-dark(#d3dbff,#2f3a66);color:light-dark(#2a3a8f,#c5d0ff);font-variant-numeric:tabular-nums}
 #v-meses .mv-auto{font-weight:700;color:var(--mute);text-align:right}
 #v-meses .ml-mv{display:flex;flex-direction:column;gap:2px}
@@ -783,7 +783,7 @@ fieldset.opc label.chk input{margin:0;flex:none}
 /* v44: ✓ Marcar pagos (PC e celular) */
 .tg td.pg-ok{background:light-dark(#e3f4e8,#143222)!important}
 .tg td.pg-ok .in{background:transparent;color:light-dark(#166534,#a7e3b9)}
-.tg td.auto small.rl{display:block}
+.tg td.auto :is(small,button).rl{display:block}
 #v-meses .pg-ok .in{background:light-dark(#e3f4e8,#143222)!important;border-color:light-dark(#9fd8b0,#2b6a42)!important;color:light-dark(#166534,#a7e3b9)}
 #v-meses .mv-pc{flex:none;display:flex;flex-direction:column;align-items:flex-end}
 #v-meses.marcando [data-pg],#v-meses.marcando [data-gpg]{cursor:pointer;outline:2px dashed light-dark(#86c99a,#2f7a4b);outline-offset:-3px;border-radius:8px}
@@ -1252,8 +1252,8 @@ nav.tabs .mais-m a.on::after{display:none}
 #v-meses .tg tbody th{padding-top:3px;padding-bottom:3px}
 /* "✓ pago" vira um selinho no canto da célula: a linha não cresce */
 #v-meses .tg tbody td.pg-ok{position:relative}
-#v-meses .tg tbody td.pg-ok small.rl.ok{position:absolute;left:4px;bottom:1px;margin:0;font-size:9.5px;line-height:1;padding:1px 4px;border-radius:5px;background:#dff3e6;border:1px solid #9fd8b0;color:#1d8a4e;pointer-events:none}
-:root[data-theme=escuro] #v-meses .tg tbody td.pg-ok small.rl.ok{background:#1f3a2a;border-color:#2b6a42;color:#8fe0ad}
+#v-meses .tg tbody td.pg-ok :is(small,button).rl.ok{position:absolute;left:4px;bottom:1px;margin:0;font-size:9.5px;line-height:1;padding:1px 4px;border-radius:5px;background:#dff3e6;border:1px solid #9fd8b0;color:#1d8a4e;pointer-events:none}
+:root[data-theme=escuro] #v-meses .tg tbody td.pg-ok :is(small,button).rl.ok{background:#1f3a2a;border-color:#2b6a42;color:#8fe0ad}
 /* ===== v70: linhas ainda mais baixas ===== */
 #v-meses .tg .ic3{grid-template-columns:17px 17px;grid-template-rows:17px 17px;gap:2px}
 #v-meses .tg .ic3>*,#v-meses .tg .pgb.pgf{width:17px!important;height:17px!important;font-size:10px!important;border-radius:4px!important}
@@ -1413,3 +1413,36 @@ html,body{overscroll-behavior-x:none}
 :root[data-theme=escuro] .aj-comece{background:#1c2a55;border-color:#3b4f9a}:root[data-theme=escuro] .aj-comece .aj-ic{background:#22305e}
 :root[data-theme=contraste] .aj-comece{background:#000!important;border:2px solid #ff0!important;color:#fff!important}
 @media(max-width:700px){.aj-card{flex-direction:row;align-items:center}}
+/* v81: financiamento igual ao banco */
+.fin-info{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--card2);border:1px solid var(--line);display:grid;gap:4px}
+.fin-info p{margin:0;line-height:1.5}
+button.chip-pg{font:inherit;cursor:pointer;border:0;background:none;padding:0 4px;margin:0}
+button.rl.chip-pg{font-size:10.5px;font-weight:700}
+button.chip-pg:hover,button.chip-pg:focus-visible{text-decoration:underline;outline:2px solid currentColor;outline-offset:1px;border-radius:4px}
+.lst-pg{margin:0 0 10px;padding-left:20px}
+/* v81: colunas dos meses iguais (largura da maior quantia), 1ª coluna um pouco mais larga, detalhes no passar o mouse */
+.tg.cols-iguais{table-layout:fixed}
+.tg.cols-iguais th:not(:first-child),.tg.cols-iguais td:not(:first-child){width:var(--colw);min-width:var(--colw);max-width:var(--colw)}
+.tg.cols-iguais td:not(:first-child) small:not(.rl),.tg.cols-iguais td:not(:first-child) :is(small,button).rl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tg.cols-iguais td:not(:first-child) small:not(.rl){display:block}
+.tg.cols-iguais thead th:not(:first-child) small{white-space:normal;display:block;line-height:1.2}
+.tg.cols-iguais td input.in{width:100%;max-width:100%;box-sizing:border-box}
+.tg th:first-child,.tg td:first-child{min-width:240px;width:258px;max-width:258px}
+.tg.cols-iguais th:first-child,.tg.cols-iguais td:first-child{width:258px}
+.tg .ln .ln-m{font-size:11.5px;color:var(--mute);font-weight:600;white-space:nowrap}
+/* 1ª coluna: os ícones (✓ ▲ ▼ lixeira) só ocupam espaço quando o mouse passa na linha — o nome ganha o espaço todo */
+@media (hover:hover){
+  #v-meses .tg tbody th .lcell{position:relative}
+  #v-meses .tg tbody th .ic3{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:3;pointer-events:none}
+  #v-meses .tg tbody tr:hover th .ic3,#v-meses .tg tbody th .ic3:focus-within{pointer-events:auto}
+  #v-meses .tg tbody th .lcell>.ln{transition:padding-left .15s}
+  #v-meses .tg tbody tr:hover th .lcell>.ln,#v-meses .tg tbody th .lcell:focus-within>.ln{padding-left:50px}
+}
+@media (hover:hover){#v-meses .tg tbody th .ic3{gap:0 2px}#v-meses .tg tbody th .ic3>*{height:17px!important;width:17px!important}#v-meses .tg tbody th .ic3 svg{width:13px;height:13px}}
+/* valores calculados: a mesma "caixinha" e a mesma altura das linhas digitáveis */
+#v-meses .tg td.auto .cx{display:block;height:28px;line-height:26px;padding:0 8px;border:1px solid transparent;border-radius:6px;text-align:right;box-sizing:border-box}
+#v-meses .tg td.auto.pg-ok .cx{background:light-dark(#e3f4e8,#143222);border-color:light-dark(#9fd8b0,#2b6a42);color:light-dark(#166534,#a7e3b9)}
+#v-meses .tg td.auto.pg-ok{background:inherit!important}
+#v-meses .tg tbody td.pg-ok button.rl.ok{pointer-events:auto;cursor:pointer}
+:root[data-theme=contraste] #v-meses .tg td.auto.pg-ok .cx{background:#0a0!important;color:#fff!important;border-color:#fff!important}
+#v-meses .tg td.auto .cx{color:var(--inInk,#1d3fd6)}
