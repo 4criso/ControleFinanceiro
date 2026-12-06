@@ -51,18 +51,28 @@
   /* Financiamento "como o banco": cada parcela tem vencimento (dia + mês da última). Adiantar = antecipar parcelas
      DO FIM, cada uma com desconto pelos juros do contrato, proporcional aos dias (parcela ÷ (1 + juros)^(dias/30)).
      É o mesmo cálculo da planilha de amortização do banco (função VP). Sem esses dados, vale o cálculo antigo pelo saldo. */
-  function parcelasDoFin(st) {
-    const c = st.car, M = st.months;
-    if (!c || c.tem === false || !/^\d{4}-\d{2}$/.test(c.ultima || '') || !(+c.diaVenc >= 1) || !(+c.parcela > 0)) return null;
+  // vale para qualquer financiamento/empréstimo "o" com parcela, juros, dia do vencimento e mês da última parcela
+  const temParcelas = o => !!o && /^\d{4}-\d{2}$/.test(o.ultima || '') && +o.diaVenc >= 1 && +o.diaVenc <= 31 && +o.parcela > 0;
+  function parcelasDe(st, o, desde) {
+    if (!temParcelas(o)) return null; const M = st.months, ini = desde || M[0];
     const vir = +st.virada || 20, comp = iso => +iso.slice(8) >= vir ? iso.slice(0, 7) : CF.prevYm(iso.slice(0, 7));
-    const dia = ym => { const [y, m] = ym.split('-').map(Number), ult = new Date(y, m, 0).getDate(); return ym + '-' + String(Math.min(+c.diaVenc, ult)).padStart(2, '0'); };
-    const L = []; let ym = CF.prevYm(CF.prevYm(M[0]));
-    for (let k = 0; k < 600 && ym <= c.ultima; k++, ym = CF.nextYm(ym)) { const d = dia(ym); if (comp(d) >= M[0]) L.push({ venc: d, comp: comp(d) }); }
+    const dia = ym => { const [y, m] = ym.split('-').map(Number), ult = new Date(y, m, 0).getDate(); return ym + '-' + String(Math.min(+o.diaVenc, ult)).padStart(2, '0'); };
+    const L = []; let ym = CF.prevYm(CF.prevYm(ini));
+    for (let k = 0; k < 900 && ym <= o.ultima; k++, ym = CF.nextYm(ym)) { const d = dia(ym); if (comp(d) >= ini) L.push({ venc: d, comp: comp(d) }); }
     return L;
   }
+  const parcelasDoFin = st => st.car && st.car.tem !== false ? parcelasDe(st, st.car) : null;
   const diaPagto = (st, ym) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, (+st.virada || 20) + 11); };   // ~ quando o dinheiro do mês está na conta
   const vpParcela = (P, i, venc, quando) => { const [y, m, d] = venc.split('-').map(Number), dias = Math.max(0, (new Date(y, m - 1, d) - quando) / 864e5); return P / Math.pow(1 + i, dias / 30); };
-  function saldoFin(st, L, ym) { const c = st.car, i = (+c.taxa || 0) / 100, q = diaPagto(st, ym); return L.reduce((t, x) => t + vpParcela(C(c.parcela), i, x.venc, q), 0); }
+  const saldoDe = (o, L, quando) => L.reduce((t, x) => t + vpParcela(C(o.parcela), (+o.taxa || 0) / 100, x.venc, quando), 0);
+  function saldoFin(st, L, ym, o) { return saldoDe(o || st.car, L, diaPagto(st, ym)); }
+  /* Para quitar HOJE (o número que o banco informa): parcelas ainda não pagas, trazidas a valor presente até hoje.
+     A parcela do mês atual só entra se ainda não foi marcada como paga. */
+  function quitarHoje(st, o, pagoAtual, hoje) {
+    const A = CF.hoje(st.virada).ativa, L = parcelasDe(st, o, A); if (!L) return null;
+    const resto = L.filter(x => x.comp > A || !pagoAtual); const d = hoje ? new Date(hoje + 'T12:00:00') : new Date();
+    return { n: resto.length, proxima: resto[0] ? resto[0].venc : null, valor: R$(Math.round(saldoDe(o, resto, d))), soma: R$(resto.length * C(o.parcela)) };
+  }
 
   function calc(st) {
     const r = { ent: {}, sai: {}, saldo: {}, acum: {}, g: {}, car: {}, cons: {}, emp: {}, quitEmp: {}, neg: {}, fundo: {}, quit: null, quitCons: null, pagaEm: {}, fimNeg: null };
@@ -77,7 +87,7 @@
     r.prioEm = {};
     const B0 = B, Bc0 = Bc;
     // os outros empréstimos (st.emps) e a ordem de todos na fila da sobra
-    const ORD = ordemEmps(st).map(x => x.id), EX = (st.emps || []).map(e => ({ e, i: (+e.taxa || 0) / 100, B: C(e.saldo) }));
+    const ORD = ordemEmps(st).map(x => x.id), EX = (st.emps || []).map(e => { const L = parcelasDe(st, e); return { e, i: (+e.taxa || 0) / 100, L, fundo: 0, B: L ? Math.round(saldoFin(st, L, M[0], e)) : C(e.saldo) }; });
     r.ordem = ORD.slice(); for (const x of EX) r.emp[x.e.id] = {};
     const venda = c.venda && c.venda.ym ? c.venda : null; let vendido = false; r.venda = null;
     for (const ym of M) {
@@ -100,7 +110,9 @@
       const jk = Bc > 0 ? Math.round(Bc * ik) : 0; let Bk = Bc + jk; const pk = Bc > 0 ? Math.min(C(k.parcela), Bk) : 0; Bk -= pk;
       // outros empréstimos: juros e parcela do mês (o acordo parcelado começa no mês da 1ª parcela)
       let pe = 0; const ME = {};
-      for (const x of EX) { const ini = x.e.ini && ym < x.e.ini; const j = x.B > 0 && !ini ? Math.round(x.B * x.i) : 0, Bj2 = x.B + j, p = x.B > 0 && !ini ? Math.min(C(x.e.parcela), Bj2) : 0; ME[x.e.id] = { x, j, p, Bx: Bj2 - p, a: 0 }; pe += p; }
+      for (const x of EX) {
+        if (x.L) { const dev = x.L.filter(z => z.comp <= ym); x.L = x.L.filter(z => z.comp > ym); const p = dev.length * C(x.e.parcela); ME[x.e.id] = { x, j: 0, p, Bx: x.L.length ? Math.round(saldoFin(st, x.L, ym, x.e)) : 0, a: 0 }; pe += p; continue; }
+        const ini = x.e.ini && ym < x.e.ini; const j = x.B > 0 && !ini ? Math.round(x.B * x.i) : 0, Bj2 = x.B + j, p = x.B > 0 && !ini ? Math.min(C(x.e.parcela), Bj2) : 0; ME[x.e.id] = { x, j, p, Bx: Bj2 - p, a: 0 }; pe += p; }
       const antes = e - s0 - parc - pk - pe;
       // quanto da sobra pode ir para a fila: % escolhido, sem deixar o guardado abaixo da reserva (se marcada)
       let livre = Math.max(0, Math.min(Math.floor(antes * pct / 100), ac + antes - guard));
@@ -132,7 +144,16 @@
         }
         else if (id === 'car') { if (Bj > 0) amo = c.auto ? (livresAte ? Math.min(livre, Bj) : 0) : Math.min(Bj, C(am ? am.v[ym] : 0)); if (c.auto) livre -= amo; else livre = Math.max(0, livre - amo); Bj -= amo; if (Bj > 0) livresAte = false; }
         else if (id === 'cons') { if (Bk > 0 && livresAte) ak = Math.min(livre, Bk); livre -= ak; Bk -= ak; if (Bk > 0) livresAte = false; }
-        else { const m = ME[id]; if (!m || m.Bx <= 0) continue; if (m.x.e.adiantar === false) continue; if (livresAte) { m.a = Math.min(livre, m.Bx); livre -= m.a; m.Bx -= m.a; ae += m.a; } if (m.Bx > 0) livresAte = false; }
+        else { const m = ME[id]; if (!m || m.Bx <= 0) continue; if (m.x.e.adiantar === false) continue;
+          if (m.x.L) {   // como o banco: parcelas inteiras do fim, com desconto
+            const x = m.x; if (livresAte) { x.fundo += livre; livre = 0; }
+            const q = diaPagto(st, ym), custo = z => Math.round(vpParcela(C(x.e.parcela), x.i, z.venc, q)), teto = Math.min(x.fundo, ac + antes - np - amo - ak - ae - guard), fora = [];
+            while (x.L.length && custo(x.L[x.L.length - 1]) <= teto - m.a) { const z = x.L.pop(); m.a += custo(z); fora.push(z.venc); }
+            x.fundo -= m.a; ae += m.a; m.Bx = x.L.length ? Math.round(saldoFin(st, x.L, ym, x.e)) : 0;
+            if (fora.length) m.antec = { n: fora.length, de: fora[fora.length - 1], ate: fora[0], face: R$(fora.length * C(x.e.parcela)), custo: R$(m.a) };
+            if (m.Bx > 0) livresAte = false; else if (x.fundo > 0) { livre += x.fundo; x.fundo = 0; }
+            continue; }
+          if (livresAte) { m.a = Math.min(livre, m.Bx); livre -= m.a; m.Bx -= m.a; ae += m.a; } if (m.Bx > 0) livresAte = false; }
       }
       const amoOutros = ae;
       // 2) negativados: à vista, juntando o que sobra (o "fundo") até dar o próximo acordo (depois de todos os empréstimos que recebem sobra)
@@ -145,7 +166,7 @@
         if (qi >= fila.length && pi >= filaP.length) { fundo = 0; if (!r.fimNeg) r.fimNeg = ym; }   // fila acabou: o que sobrou do fundo fica livre
       }
       r.fundo[ym] = R$(segura && pi < filaP.length ? Math.max(0, ac + antes - amo - ak - amoOutros - np) : fundo);
-      for (const x of EX) { const m = ME[x.e.id]; r.emp[x.e.id][ym] = { juros: R$(m.j), parc: R$(m.p), amo: R$(m.a), B: R$(m.Bx) }; if (x.B > 0 && m.Bx === 0 && !r.quitEmp[x.e.id]) r.quitEmp[x.e.id] = ym; x.B = m.Bx; }   // dinheiro do guardado que está juntando para o próximo acordo
+      for (const x of EX) { const m = ME[x.e.id]; if (x.L) m.j = Math.max(0, m.Bx + m.p + m.a - x.B); r.emp[x.e.id][ym] = { juros: R$(m.j), parc: R$(m.p), amo: R$(m.a), B: R$(m.Bx) }; if (m.antec) r.emp[x.e.id][ym].antec = m.antec; if (x.L) { r.emp[x.e.id][ym].faltam = x.L.length; if (x.fundo > 0) r.emp[x.e.id][ym].juntando = R$(x.fundo); } if (x.B > 0 && m.Bx === 0 && !r.quitEmp[x.e.id]) r.quitEmp[x.e.id] = ym; x.B = m.Bx; }   // dinheiro do guardado que está juntando para o próximo acordo
       if (B > 0 && Bj === 0 && !r.quit) r.quit = ym;
       if (Bc > 0 && Bk === 0 && !r.quitCons) r.quitCons = ym;
       if (PL) jc = Math.max(0, Bj + parc + amo - B);   // juros do mês = quanto a dívida cresceu com o tempo
@@ -345,5 +366,5 @@
     return { metas: out.map(m => ({ id: m.id, n: m.n, alvo: m.alvo, porMes: m.porMes, conclui: m.conclui, estimado: m.estimado })), invest: inv, media: CF.fixo(media), somaLimites: CF.fixo(somaLimites) };
   }
   Object.assign(CF, { planoSobra, taxaImplicita, saldoPorParcelas, parcelasRestantes, faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
-  Object.assign(CF, { AUTO, TIPOS_EMP, empsAtivos, ordemEmps, parcelasDoFin, saldoParaQuitar: (st, ym) => { const L = parcelasDoFin(st); return L ? R$(Math.round(saldoFin(st, L, ym || st.months[0]))) : null; }, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
+  Object.assign(CF, { AUTO, TIPOS_EMP, empsAtivos, ordemEmps, parcelasDoFin, parcelasDe, temParcelas, quitarHoje, saldoParaQuitar: (st, ym) => { const L = parcelasDoFin(st); return L ? R$(Math.round(saldoFin(st, L, ym || st.months[0]))) : null; }, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
 })(window.CF);

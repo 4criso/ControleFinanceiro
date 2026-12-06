@@ -175,7 +175,7 @@ window.CF = window.CF || {};
     // outros empréstimos e financiamentos (lista livre) e a ordem da fila da sobra
     if (!Array.isArray(st.emps)) st.emps = [];
     st.emps = st.emps.filter(e => !!e && typeof e === 'object' && !Array.isArray(e) && typeof e.id === 'string');
-    for (const e of st.emps) { if (!['fin', 'cons', 'pes', 'acp'].includes(e.tipo)) e.tipo = 'pes'; e.n = String(e.n || 'Empréstimo'); num(e, 'saldo', 0, e.n); num(e, 'taxa', 0, e.n); num(e, 'parcela', 0, e.n); if (e.valorBem != null) num(e, 'valorBem', 0, e.n); if (e.ini && !/^\d{4}-\d{2}$/.test(e.ini)) delete e.ini; }
+    for (const e of st.emps) { if (!['fin', 'cons', 'pes', 'acp'].includes(e.tipo)) e.tipo = 'pes'; e.n = String(e.n || 'Empréstimo'); num(e, 'saldo', 0, e.n); num(e, 'taxa', 0, e.n); num(e, 'parcela', 0, e.n); if (e.valorBem != null) num(e, 'valorBem', 0, e.n); if (e.ini && !/^\d{4}-\d{2}$/.test(e.ini)) delete e.ini; if (e.diaVenc != null && !(Number.isInteger(+e.diaVenc) && +e.diaVenc >= 1 && +e.diaVenc <= 31)) delete e.diaVenc; if (e.ultima != null && !/^\d{4}-\d{2}$/.test(e.ultima)) delete e.ultima; if (e.saldoBanco != null) num(e, 'saldoBanco', 0, e.n); }
     { const ids = new Set(st.emps.map(e => e.id)); for (const g of st.groups) g.lines = g.lines.filter(l => l.car !== 'emp' || ids.has(l.emp)); }
     if (st.ordemDiv != null && !Array.isArray(st.ordemDiv)) delete st.ordemDiv; else if (st.ordemDiv) st.ordemDiv = st.ordemDiv.filter(x => typeof x === 'string');
     num(st, 'saldoInicial', 0, 'Dinheiro em conta'); num(st, 'reserva', 0, 'Reserva'); num(st, 'diaPgto', 5, 'Dia do pagamento'); num(st, 'virada', 20, 'Virada do mês');
