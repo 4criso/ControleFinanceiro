@@ -45,6 +45,10 @@
   window.addEventListener('resize', () => { if (estreito() !== eraEstreito) { eraEstreito = estreito(); if (S) render(); } });
 
   /* ---------- estado ---------- */
+  // linha calculada pelo app (parcela, consignado, acordos, empréstimos; amortização quando automática): não se digita nela
+  const isAuto = l => l.car === 'parcela' || l.car === 'cons' || l.car === 'neg' || l.car === 'emp' || (l.car === 'amort' && S.car.auto);
+  // redesenha sem perder o lugar na página (listas longas de importação)
+  const redesenhar = () => { const y = window.scrollY; render(); window.scrollTo({ top: y, behavior: 'instant' }); };
   function commit(fn, msg) {
     if (D.soLeitura()) { toast('Esta janela está só para leitura (o app está aberto em outra janela).'); render(); return; }
     D.antesDeMudar(S); fn(S); S.groups.forEach(g => { if (g.cartao) CF.ordenarCartao(g, S.months); });   // cartões sempre em ordem: parceladas, recorrentes, à vista
@@ -335,7 +339,6 @@
     });
     $$('[data-des]').forEach(b => b.onclick = () => { const x = achar(b.dataset.des); commit(s => { delete s.real[sel + '|' + x.key]; }, '"' + x.n + '" voltou para em aberto'); });
     if ($('#em-ics')) $('#em-ics').onclick = () => exportarICS(sel);
-    if ($('#em-conf')) $('#em-conf').onclick = () => conferirBanco(it);
     if ($('#em-conf2')) $('#em-conf2').onclick = () => conferirBanco(it);
   }
   /* primeiros passos: aparece para quem está começando e some quando tudo estiver feito (ou quando esconderem) */
@@ -763,7 +766,6 @@
     if (estreito()) return rMesesLista();
     const M = S.months, A = H.ativa, dp = S.diaPgto; const tw0 = $('.tw'); if (entrouMeses) { scrollX = null; scrollY = 0; entrouMeses = false; } else if (tw0) { scrollX = tw0.scrollLeft; scrollY = tw0.scrollTop; }
     const ARQ = verArq ? S.arquivo.map(a => a.ym).filter(ym => !M.includes(ym)) : [];
-    const isAuto = l => l.car === 'parcela' || l.car === 'cons' || l.car === 'neg' || l.car === 'emp' || (l.car === 'amort' && S.car.auto);
     const cell = (l, ym) => {
       const cur = ym === A ? ' cur' : '';
       if (isAuto(l)) { const v = CF.valor(R, l, ym), tt = l.car === 'neg' && R.neg[ym].pagas.length ? 'Pagos: ' + R.neg[ym].pagas.map(d => d.n).join(', ') : 'Calculado sozinho (aba Dívidas)', pg = l.car !== 'neg' && v > 0.005 && CF.situacao(S, l, ym, v).estado === 'pago'; return `<td class="auto${cur}${pg ? ' pg-ok' : ''}" data-t="cv|${esc(l.id)}|${ym}"${l.car !== 'neg' && v > 0.005 ? ` data-pg="${esc(l.id)}|${ym}"` : ''} title="${esc(tt)}">${v > 0.005 ? NUM.format(v) : '—'}${pg ? '' : ''}</td>`; }
@@ -884,7 +886,6 @@
   }
   function rMesesLista() {
     const M = S.months; if (!M.includes(sel)) sel = M.includes(H.ativa) ? H.ativa : M[0]; const k = M.indexOf(sel), A = H.ativa, fech = gruposFechados();
-    const isAuto = l => l.car === 'parcela' || l.car === 'cons' || l.car === 'neg' || l.car === 'emp' || (l.car === 'amort' && S.car.auto);
     const valorCel = l => {
       if (isAuto(l)) { const v = CF.valorEfetivo(S, R, l, sel), pv = valorDoMes(l, sel), pg = l.car !== 'neg' && pv > 0.005 && CF.situacao(S, l, sel, pv).estado === 'pago'; return `<span class="mv-auto${pg ? ' pg-ok' : ''}"${l.car !== 'neg' && pv > 0.005 ? ` data-pg="${esc(l.id)}|${sel}"` : ''} title="Calculado sozinho (aba Dívidas)">${v > 0.005 ? f(v) : '—'}${pg ? '' : ''}</span>`; }
       if (l.pc) { const v = CF.valorLinha(l, sel), pg = v > 0.005 && CF.situacao(S, l, sel, v).estado === 'pago'; return v ? `<span class="mv-pc${pg ? ' pg-ok' : ''}" data-pg="${esc(l.id)}|${sel}"><span class="pcx">${NUM.format(v)}<small class="xn">${CF.parcelaDe(l, sel)}</small></span>${pg ? '' : ''}</span>` : '<span class="mv-auto">—</span>'; }
@@ -918,7 +919,6 @@
     const raiz = $('#v-meses');
     if (mlDesliza) { raiz.classList.remove('ml-ent-d', 'ml-ent-e'); void raiz.offsetWidth; raiz.classList.add(mlDesliza > 0 ? 'ml-ent-d' : 'ml-ent-e'); mlDesliza = 0; }
     ligarDeslizeMeses(raiz); ligarMesesExtra(); $('.ml-ext').addEventListener('toggle', e => { mlExtAberto = e.target.open; });
-    if ($('#ml-a')) $('#ml-a').onclick = () => { sel = A; render(); };
     $('#ml-org').onclick = () => { organizar = !organizar; render(); };
 
     $$('#v-meses [data-gtg]').forEach(b => b.onclick = () => { const id = b.dataset.gtg, l = gruposFechados(), i = l.indexOf(id); if (i < 0) l.push(id); else l.splice(i, 1); salvarFechados(l); render(); });
@@ -1165,7 +1165,7 @@
   }
   const nomeCat = id => (S.cats.find(c => c.id === id) || { n: 'Outros' }).n;
   const somaYm = (ym, n) => { let x = ym; for (let k = 0; k < Math.abs(n); k++) x = n > 0 ? nextYm(x) : CF.prevYm(x); return x; };
-  const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return CF.hojeISO(d); };
   const dm = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
   function cartaoDoBanco(banco) {
     const b = CF.semAcento(banco || ''), mapa = [[/c&a|cea pay/, 'c&a'], [/c&a|cea pay/, 'cea'], [/amazon/, 'amazon'], [/nu pagamentos|nubank/, 'nubank'], [/itau/, 'itau'], [/bradesco|bradescard/, 'bradesco'], [/mercado ?pago?\b|mercado ?livre/, 'mercado'], [/\binter\b/, 'inter'], [/\bc6\b/, 'c6'], [/santander/, 'santander'], [/caixa/, 'caixa'], [/banco do brasil|\bbb\b/, 'brasil'], [/neon/, 'neon'], [/picpay/, 'picpay'], [/porto/, 'porto'], [/renner|realize/, 'renner'], [/riachuelo|midway/, 'riachuelo'], [/luiza|magalu/, 'luiza']];
@@ -1248,7 +1248,7 @@
   /* ================= EXTRATO DA CONTA CORRENTE =================
      cada movimento vira uma sugestão: conta paga, fatura paga, entrada recebida, despesa do dia a dia (bloco "Despesas (débito e Pix)"),
      entrada extra — ou fica de fora (transferência entre as contas de vocês, Pix no Crédito, depósito do próprio dinheiro). Vocês conferem e lançam. */
-  const isoDe = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const isoDe = d => CF.hojeISO(d);
   const entreDias = (a, b) => Math.round((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 864e5);
   const diaEm = (ym, dia) => { const [a, m] = ym.split('-').map(Number), ult = new Date(a, m, 0).getDate(); return ym + '-' + String(Math.min(+dia, ult)).padStart(2, '0'); };
   const compDaData = iso => +iso.slice(8) >= (S.virada || 20) ? iso.slice(0, 7) : CF.prevYm(iso.slice(0, 7));   // o mesmo "virar do mês" do app (Configurações → Dia em que o mês vira)
@@ -1438,6 +1438,10 @@
     const r = ext.r, ls = ext.linhas, sel = ls.filter(x => x.on && x.dest !== 'p');
     const ent = r.mov.filter(m => m.valor > 0).reduce((a, m) => a + m.valor, 0), sai = r.mov.filter(m => m.valor < 0).reduce((a, m) => a - m.valor, 0);
     const conta = t => sel.filter(x => x.dest[0] === t), soma = a => a.reduce((s_, x) => s_ + Math.abs(x.m.valor), 0);
+    const linhaExt = (x, i_, a_) => { const k = ls.indexOf(x); return `${i_ === 0 || a_[i_ - 1].ord !== x.ord ? `<li class="fat-sec">${SEC[x.ord]}</li>` : ''}<li class="${x.on || x.dest === 'p' || x.dest === 't' ? '' : 'off'}${x.dest === 'p' || x.dest === 'pd' || x.dest === 't' ? ' ext-pas' : ''}${x.dest[0] === 'q' ? ' ext-q' : ''}">${(x.dest === 'p' || x.dest === 't') && x.st !== 'dup' && x.st !== 'fora' ? `<span class="ext-p" title="${x.dest === 't' ? 'Transferência entre vocês' : 'Dinheiro de passagem'}: fica de fora" aria-label="fica de fora">${x.dest === 't' ? '⇄' : '↔'}</span>` : `<input type="checkbox" data-exk="${k}" ${x.on ? 'checked' : ''} ${x.st === 'fora' ? 'disabled' : ''} ${x.st === 'dup' ? 'title="Marque só se o lançamento foi apagado e você quer lançar de novo"' : ''} aria-label="Lançar ${esc(x.nome)}">`}<span class="fd">${dm(x.m.data)}</span>
+          <span class="fn"><b>${esc(x.nome)}</b><small class="mute"><span class="fd-m">${dm(x.m.data)} · </span>${esc(tipoBonito(x.m.tipo, x.m.valor) || x.m.desc.slice(0, 40))}</small>${x.nota ? `<small class="${/^confira|^O que é|já estava|previa/.test(x.nota) ? 'neg' : /^parece dinheiro de passagem/.test(x.nota) ? 'pas' : /^parece/.test(x.nota) ? 'neg' : 'mute'}">${esc(x.nota)}</small>` : ''}</span>
+          ${x.st === 'fora' || (x.st === 'dup' && !x.on) ? '<span></span>' : `<select data-exd="${k}" aria-label="Onde entra">${opcoesDestino(x)}</select>`}
+          <b class="fv ${x.m.valor > 0 ? 'pos' : ''}">${x.m.valor > 0 ? '+' : '−'}${f(Math.abs(x.m.valor))}</b></li>`; };
     const SEC = ['Acordos de dívidas negativadas (marcam a dívida como quitada)', 'Faturas de cartão pagas', 'Contas do mês pagas', 'Entradas previstas que caíram', 'Despesas do dia a dia (vão para o bloco "Despesas (débito e Pix)")', 'Outras entradas', 'Dinheiro de passagem — não é de vocês, fica de fora (confira)', 'Transferências entre as contas de vocês — não entram', 'Ficaram de fora na importação anterior (marque se quiser lançar agora)', 'Ficam de fora (marque se quiser lançar)', 'Já lançados antes', 'Fora do período do controle (antes de ' + ml(S.months[0]) + ' ou depois de ' + ml(S.months[S.months.length - 1]) + ')'];
     const fora = ls.filter(x => x.st === 'fora').length, dups = ls.filter(x => x.st === 'dup').length;
     $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar extrato da conta</h1><p class="small" style="margin:2px 0 0">${comoF('extrato')}</p>
@@ -1445,16 +1449,10 @@
         ${r.check === false ? '<p class="aviso-l" style="margin:6px 0 0;display:block">⚠ A soma dos movimentos não bateu com os totais do extrato — algum pode ter sido lido errado. Confira a lista ou use o arquivo <b>OFX ou CSV</b> do banco.</p>' : ''}</div></div>
       <section class="card sec"><p style="margin:0">${[['q', 'dívida(s) marcada(s) como quitada(s)'], ['f', 'fatura(s) marcada(s) como paga(s)'], ['c', 'conta(s) marcada(s) como paga(s)'], ['r', 'entrada(s) marcada(s) como recebida(s)'], ['d', 'despesa(s) no bloco Despesas'], ['b', '13º/férias/PLR'], ['x', 'entrada(s) extra(s)'], ['e', 'devolução(ões)']].filter(([t]) => conta(t).length).map(([t, n]) => `<b>${conta(t).length}</b> ${n} <span class="mute">(${f(soma(conta(t)))})</span>`).join(' · ') || 'Nada marcado para lançar.'}${sel.some(x => x.dest === 'pd') ? ` · <b>${sel.filter(x => x.dest === 'pd').length}</b> diferença(s) de passagem que ficam com vocês (${f(sel.filter(x => x.dest === 'pd').reduce((a, x) => a + (x.dif || 0), 0))})` : ''}${ls.some(x => x.dest === 'p' && x.st === 'novo') ? ` · <b>${ls.filter(x => x.dest === 'p' && x.st === 'novo').length}</b> de passagem (ficam de fora)` : ''}${fora || dups ? `<br><span class="small mute">${fora ? fora + ' movimento(s) de meses fora do controle' : ''}${fora && dups ? ' · ' : ''}${dups ? dups + ' já lançado(s) antes' : ''} — ficam de fora.</span>` : ''}</p>
         <p class="small mute" style="margin:6px 0 0">Confira cada linha: a caixinha diz se entra, e a lista ao lado diz <b>onde</b> entra. Transferências entre as contas de vocês e o Pix no Crédito já vêm desmarcados.</p></section>
-      <section class="card sec"><ul class="fat-l ext-l">${ls.some(x => x.ord < 10) ? '' : '<li class="fat-sec">Nada novo neste extrato: tudo já foi importado antes ou é de meses fora do controle.</li>'}${ls.filter(x => x.ord < 11).map((x, i_, a_) => { const k = ls.indexOf(x); return `${i_ === 0 || a_[i_ - 1].ord !== x.ord ? `<li class="fat-sec">${SEC[x.ord]}</li>` : ''}<li class="${x.on || x.dest === 'p' || x.dest === 't' ? '' : 'off'}${x.dest === 'p' || x.dest === 'pd' || x.dest === 't' ? ' ext-pas' : ''}${x.dest[0] === 'q' ? ' ext-q' : ''}">${(x.dest === 'p' || x.dest === 't') && x.st !== 'dup' && x.st !== 'fora' ? `<span class="ext-p" title="${x.dest === 't' ? 'Transferência entre vocês' : 'Dinheiro de passagem'}: fica de fora" aria-label="fica de fora">${x.dest === 't' ? '⇄' : '↔'}</span>` : `<input type="checkbox" data-exk="${k}" ${x.on ? 'checked' : ''} ${x.st === 'fora' ? 'disabled' : ''} ${x.st === 'dup' ? 'title="Marque só se o lançamento foi apagado e você quer lançar de novo"' : ''} aria-label="Lançar ${esc(x.nome)}">`}<span class="fd">${dm(x.m.data)}</span>
-          <span class="fn"><b>${esc(x.nome)}</b><small class="mute"><span class="fd-m">${dm(x.m.data)} · </span>${esc(tipoBonito(x.m.tipo, x.m.valor) || x.m.desc.slice(0, 40))}</small>${x.nota ? `<small class="${/^confira|^O que é|já estava|previa/.test(x.nota) ? 'neg' : /^parece dinheiro de passagem/.test(x.nota) ? 'pas' : /^parece/.test(x.nota) ? 'neg' : 'mute'}">${esc(x.nota)}</small>` : ''}</span>
-          ${x.st === 'fora' || (x.st === 'dup' && !x.on) ? '<span></span>' : `<select data-exd="${k}" aria-label="Onde entra">${opcoesDestino(x)}</select>`}
-          <b class="fv ${x.m.valor > 0 ? 'pos' : ''}">${x.m.valor > 0 ? '+' : '−'}${f(Math.abs(x.m.valor))}</b></li>`; }).join('')}</ul>
-        ${ls.some(x => x.ord >= 11) ? `<details class="ext-fora"><summary class="small">${fora} movimento(s) de meses fora do controle (toque para ver)</summary><ul class="fat-l ext-l">${ls.filter(x => x.ord >= 11).map((x, i_, a_) => { const k = ls.indexOf(x); return `${i_ === 0 || a_[i_ - 1].ord !== x.ord ? `<li class="fat-sec">${SEC[x.ord]}</li>` : ''}<li class="${x.on || x.dest === 'p' || x.dest === 't' ? '' : 'off'}${x.dest === 'p' || x.dest === 'pd' || x.dest === 't' ? ' ext-pas' : ''}${x.dest[0] === 'q' ? ' ext-q' : ''}">${(x.dest === 'p' || x.dest === 't') && x.st !== 'dup' && x.st !== 'fora' ? `<span class="ext-p" title="${x.dest === 't' ? 'Transferência entre vocês' : 'Dinheiro de passagem'}: fica de fora" aria-label="fica de fora">${x.dest === 't' ? '⇄' : '↔'}</span>` : `<input type="checkbox" data-exk="${k}" ${x.on ? 'checked' : ''} ${x.st === 'fora' ? 'disabled' : ''} ${x.st === 'dup' ? 'title="Marque só se o lançamento foi apagado e você quer lançar de novo"' : ''} aria-label="Lançar ${esc(x.nome)}">`}<span class="fd">${dm(x.m.data)}</span>
-          <span class="fn"><b>${esc(x.nome)}</b><small class="mute"><span class="fd-m">${dm(x.m.data)} · </span>${esc(tipoBonito(x.m.tipo, x.m.valor) || x.m.desc.slice(0, 40))}</small>${x.nota ? `<small class="${/^confira|^O que é|já estava|previa/.test(x.nota) ? 'neg' : /^parece dinheiro de passagem/.test(x.nota) ? 'pas' : /^parece/.test(x.nota) ? 'neg' : 'mute'}">${esc(x.nota)}</small>` : ''}</span>
-          ${x.st === 'fora' || (x.st === 'dup' && !x.on) ? '<span></span>' : `<select data-exd="${k}" aria-label="Onde entra">${opcoesDestino(x)}</select>`}
-          <b class="fv ${x.m.valor > 0 ? 'pos' : ''}">${x.m.valor > 0 ? '+' : '−'}${f(Math.abs(x.m.valor))}</b></li>`; }).join('')}</ul></details>` : ''}
+      <section class="card sec"><ul class="fat-l ext-l">${ls.some(x => x.ord < 10) ? '' : '<li class="fat-sec">Nada novo neste extrato: tudo já foi importado antes ou é de meses fora do controle.</li>'}${ls.filter(x => x.ord < 11).map(linhaExt).join('')}</ul>
+        ${ls.some(x => x.ord >= 11) ? `<details class="ext-fora"><summary class="small">${fora} movimento(s) de meses fora do controle (toque para ver)</summary><ul class="fat-l ext-l">${ls.filter(x => x.ord >= 11).map(linhaExt).join('')}</ul></details>` : ''}
         <div class="row" style="margin-top:14px">${(() => { const np = ls.filter(x => (x.dest === 'p' || x.dest === 't') && x.st === 'novo').length; return `<button class="pri big" id="ex-ok" ${sel.length || np ? '' : 'disabled'}>${sel.length ? `Lançar ${sel.length} movimento(s)` : np ? `Confirmar (${np} de passagem ou transferência, ficam de fora)` : 'Nada para lançar'}</button>`; })()}<button id="ex-cancel">Cancelar</button></div></section>`;
-    const re = () => { const y = window.scrollY; render(); window.scrollTo({ top: y, behavior: "instant" }); };
+    const re = redesenhar;
     $$('[data-exk]').forEach(c => c.onchange = () => { const x = ls[+c.dataset.exk]; x.on = c.checked;
       if (x.st === 'dup' && x.on) { if (x.dest === 't') x.dest = x.m.valor > 0 ? 'x' : 'd|outros'; x.relanca = true; x.nota = 'vai ser lançado DE NOVO — confira onde entra (só faça isso se o lançamento anterior foi apagado)'; }
       re(); });
@@ -1542,7 +1540,7 @@
         ${antigas.length && ls.some(x => x.st === 'dup') ? `<div class="aviso-l"><b>Esta fatura já foi importada no formato antigo</b> (linhas por categoria: ${antigas.map(l => esc(l.n)).join(', ')}). <button id="if-refazer">Refazer com o nome de cada loja</button></div>` : ''}
         ${pag.length ? `<p class="small mute">Ignorado: ${pag.map(t => esc(t.nome) + ' ' + f(t.valor)).join(', ')} (é o pagamento da fatura anterior).</p>` : ''}
         <div class="row" style="margin-top:14px"><button class="pri big" id="imp-ok" ${sel.length || nAj ? '' : 'disabled'}>${sel.length ? `Lançar ${sel.length} no ${esc(g.n)} (${f(tot)})` : nAj ? `Atualizar ${nAj} parcelamento(s)` : 'Nada novo nesta fatura'}</button><button id="imp-cancel">Cancelar</button></div></section>`;
-    const re = () => { const y = window.scrollY; render(); window.scrollTo({ top: y, behavior: "instant" }); };
+    const re = redesenhar;
     $('#if-c').onchange = e => { imp.gid = e.target.value; impCartao = imp.gid; imp.linhas = null; analisarFatura(); re(); };
     $('#if-m').onchange = e => { imp.comp = e.target.value; imp.compFixa = true; analisarFatura(); re(); };
     if ($('#if-zerar')) $('#if-zerar').onchange = e => { imp.zerar = e.target.checked; };
@@ -1818,7 +1816,7 @@
     return `<details class="card sec atalho" data-curto="${curto ? 1 : 0}" ${curto ? '' : 'open'}><summary class="sf-s"><span class="sf-t"><b>📌 Ícone ${cel ? 'na tela inicial' : 'na área de trabalho'}</b><small>${curto ? 'ainda dá tempo: crie o atalho para abrir com um clique' : 'opcional, leva 1 minuto'}</small></span><i class="chev" aria-hidden="true"></i></summary>${corpo}</details>`;
   }
   function ligarAtalho() {
-    if (S) $$('[id="at-edge"]').forEach(ed => ed.onclick = async ev => { ev.preventDefault(); const destino = ed.getAttribute('href'); setTimeout(() => { location.href = destino; }, 900); try { const u = URL.createObjectURL(new Blob([await D.conteudoArquivo(S)], { type: 'application/octet-stream' })), x = document.createElement('a'); x.href = u; x.download = 'controle-financeiro-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); D.lsSet('cf_backup', String(Date.now())); toast('Backup salvo em Downloads. Abrindo o Edge…'); } catch (e) { } }); $$('[id="at-inst"], .atalho [data-inst], .md [data-inst]').forEach(b => b.onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice.catch(() => null); if (r && r.outcome === 'accepted') D.lsSet('cfcm:instalado', '1'); pedidoInstalar = null; }); }
+    if (S) $$('[id="at-edge"]').forEach(ed => ed.onclick = async ev => { ev.preventDefault(); const destino = ed.getAttribute('href'); setTimeout(() => { location.href = destino; }, 900); try { const u = URL.createObjectURL(new Blob([await D.conteudoArquivo(S)], { type: 'application/octet-stream' })), x = document.createElement('a'); x.href = u; x.download = 'controle-financeiro-backup-' + CF.hojeISO() + '.json'; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); D.lsSet('cf_backup', String(Date.now())); toast('Backup salvo em Downloads. Abrindo o Edge…'); } catch (e) { } }); $$('[id="at-inst"], .atalho [data-inst], .md [data-inst]').forEach(b => b.onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice.catch(() => null); if (r && r.outcome === 'accepted') D.lsSet('cfcm:instalado', '1'); pedidoInstalar = null; }); }
   CF.atalho = () => modal('Ícone na área de trabalho', (htmlAtalho(false, true) || '<p>O controle já está aberto como aplicativo. ✓</p>').replace('<details', '<div').replace('</details>', '</div>').replace(/<summary[\s\S]*?<\/summary>/, ''), [{ t: 'Fechar', c: 'pri' }], () => ligarAtalho());
 
   /* ---------- ASSISTENTE: começar do zero ---------- */
@@ -2533,7 +2531,7 @@
       passos.push(`${ic} <b>${esc(n)}</b> — quita ${q ? 'em <b>' + ml(q) + '</b>' : '<span class="mute">depois do período</span>'}`); });
     const resto = abertas.filter(d => !d.prio); if (resto.length) passos.push(`📋 <b>Negativados</b> (${resto.length}) — ${resto.map(d => esc(d.n) + ' ' + (R.pagaEm[d.id] ? ml(R.pagaEm[d.id]) : '—')).join(' · ')}`);
     // sugestão: desconto ≥ 60% e o guardado (sem mexer na reserva) já paga; ou prazo chegando
-    const sug = abertas.filter(d => !d.prio && +d.oferta > 0 && ((desc(d) >= 60 && guard - reserva >= +d.oferta) || (d.ate && d.ate >= new Date().toISOString().slice(0, 10) && (!R.pagaEm[d.id] || R.pagaEm[d.id] > compDaData(d.ate))))).sort((a, b) => desc(b) - desc(a));
+    const sug = abertas.filter(d => !d.prio && +d.oferta > 0 && ((desc(d) >= 60 && guard - reserva >= +d.oferta) || (d.ate && d.ate >= CF.hojeISO() && (!R.pagaEm[d.id] || R.pagaEm[d.id] > compDaData(d.ate))))).sort((a, b) => desc(b) - desc(a));
     if (!passos.length && !sug.length) return '';
     return `<div class="card sec dv-plano"><h2>Para onde vai a sobra</h2><p class="small mute" style="margin:2px 0 10px">A ordem do plano, mês a mês. Para pular a fila, marque ⚡ <b>Oportunidade</b> numa dívida: ela é paga antes do carro e do consignado assim que o dinheiro em conta cobrir${reserva ? ' (sem passar da reserva de ' + f(reserva) + ')' : ''}.</p>
       <ol class="dv-passos">${passos.map(p => `<li>${p}</li>`).join('')}</ol>
@@ -2557,7 +2555,7 @@
     const bindNum = (a, fn) => $$('[' + a + ']').forEach(e => e.onchange = () => { const v = lerCampo(e); if (v === null) return render(); commit(s => fn(s.dividas[+e.getAttribute(a)], v)); });
     bindTxt('data-dn', (d, v) => d.n = v); bindNum('data-dv', (d, v) => d.devido = v); $$('[data-do]').forEach(e => e.onchange = () => { const v = lerCampo(e); if (v === null) return render(); const d = S.dividas[+e.dataset.do]; commit(s => { s.dividas[+e.dataset.do].oferta = v; }, d.n + ': valor à vista mudou de ' + f(d.oferta) + ' para ' + f(v)); }); $$('[data-ds]').forEach(e => e.onchange = () => { const d0 = S.dividas[+e.dataset.ds], A = S.months.includes(H.ativa) ? H.ativa : S.months[0];
       commit(s => { const d = s.dividas[+e.dataset.ds]; d.st = e.value;
-        if (e.value === 'quitada' && !d.pago && +d.oferta) { const t = new Date(); d.pago = { v: +d.oferta, d: t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'), ym: A, manual: true }; d.prio = false; }
+        if (e.value === 'quitada' && !d.pago && +d.oferta) { d.pago = { v: +d.oferta, d: CF.hojeISO(), ym: A, manual: true }; d.prio = false; }
         if (e.value !== 'quitada') delete d.pago; },
         d0.n + ': situação mudou para ' + e.options[e.selectedIndex].text + (e.value === 'quitada' && !d0.pago && +d0.oferta ? ' — a saída de ' + f(+d0.oferta) + ' entra no resumo de ' + ml(A) + ' (ao importar o extrato, o valor e a data certos substituem)' : '')); });
     $$('[data-dp]').forEach(e => e.onchange = () => commit(s => { s.dividas[+e.dataset.dp].prio = e.checked; }, S.dividas[+e.dataset.dp].n + (e.checked ? ': ⚡ oportunidade — paga antes do carro e do consignado' : ': volta para a fila normal')));
@@ -2809,7 +2807,7 @@
     const ler = j => { const m = j.chart.result[0].meta, p = m.regularMarketPrice, a = m.chartPreviousClose || m.previousClose; return { v: p, var: a ? (p / a - 1) * 100 : null, em: new Date(m.regularMarketTime * 1000).toISOString() }; };
     try { return ler(await buscarJSON(u)); } catch (e) { return ler(await buscarJSON('https://api.allorigins.win/raw?url=' + encodeURIComponent(u))); }
   }
-  async function primeira(...fs) { let erro; for (const fn of fs) { try { const r = await fn(); if (r && r.v !== '' && r.v !== null && isFinite(+r.v)) { const vr = r.var == null || r.var === '' || !isFinite(+r.var) ? null : +r.var, em = typeof r.em === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r.em) ? r.em.slice(0, 24) : null; return { v: +r.v, var: vr, em }; } } catch (e) { erro = e; } } throw erro || new Error('sem dados'); }
+  async function primeira(...fs) { let erro; for (const fn of fs) { try { const r = await fn(); if (r && r.v !== '' && r.v !== null && isFinite(+r.v)) { const vr = r.var == null || r.var === '' || !isFinite(+r.var) ? null : +r.var, em = typeof r.em === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(r.em) ? r.em : null; return { v: +r.v, var: vr, em }; } } catch (e) { erro = e; } } throw erro || new Error('sem dados'); }
   async function sgs2(n) { const j = await buscarJSON('https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + n + '/dados/ultimos/2?formato=json'), num = x => parseFloat(String(x.valor).replace(',', '.')), a = j[j.length - 1], b = j[j.length - 2]; return { v: num(a), var: b ? (num(a) / num(b) - 1) * 100 : null, em: a.data.split('/').reverse().join('-') }; }
   let awCache = null; const aw = async () => awCache || (awCache = buscarJSON('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-USD'));
   const awPar = c => async () => { const j = await aw(); return { v: +j[c].bid, var: +j[c].pctChange, em: new Date(+j[c].timestamp * 1000).toISOString() }; };
@@ -3071,8 +3069,8 @@
       o.addEventListener('click', e => { if (e.target.closest('[data-man],[data-bloco]')) fechar(); });
       o.querySelector('#cfg-nb').onclick = () => { fechar(); setTimeout(novoBloco, 0); };
       ligarAtalho(); ligarReceber(o); ligarPasta(o); setTimeout(() => { const m = o.querySelector('.md'); if (m) m.scrollTop = 0; const h = o.querySelector('.md h3'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }, 60);
-      o.querySelector('#bj').onclick = async () => dl('controle-financeiro-' + new Date().toISOString().slice(0, 10) + (prot ? '-protegido' : '') + '.json', await D.conteudoArquivo(S));
-      if (o.querySelector('#bjs')) o.querySelector('#bjs').onclick = () => confirma('Baixar sem senha?', 'Quem tiver esse arquivo poderá ver todos os seus dados. Prefira o backup protegido.', 'Baixar sem senha', async () => dl('controle-financeiro-' + new Date().toISOString().slice(0, 10) + '-SEM-SENHA.json', await D.conteudoArquivo(S, true)));
+      o.querySelector('#bj').onclick = async () => dl('controle-financeiro-' + CF.hojeISO() + (prot ? '-protegido' : '') + '.json', await D.conteudoArquivo(S));
+      if (o.querySelector('#bjs')) o.querySelector('#bjs').onclick = () => confirma('Baixar sem senha?', 'Quem tiver esse arquivo poderá ver todos os seus dados. Prefira o backup protegido.', 'Baixar sem senha', async () => dl('controle-financeiro-' + CF.hojeISO() + '-SEM-SENHA.json', await D.conteudoArquivo(S, true)));
       if (o.querySelector('#sg-ativa')) o.querySelector('#sg-ativa').onclick = () => { fechar(); configurarProtecao(); };
       if (o.querySelector('#sg-bloq')) o.querySelector('#sg-bloq').onclick = () => { fechar(); bloquearAgora(); };
       if (o.querySelector('#sg-troca')) o.querySelector('#sg-troca').onclick = () => { fechar(); trocarSegredo(); };
@@ -3221,7 +3219,7 @@
         if (o.querySelector('#z-conf').value.trim().toUpperCase() !== 'APAGAR') { toast('Escreva APAGAR para confirmar.'); return false; }
         (async () => { await D.apagarTudo(); ['cf_backup', 'cfcm:erros', 'cfcm:bloqueio', 'cfcm:tkparado', 'cfcm:mfech', 'cfcm:driveLink'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
         D.lsSet('cfcm:zerado', '1'); history.replaceState(null, '', location.pathname); location.reload(); })(); } }],
-      o => { o.querySelector('#z-bk').onclick = async () => { baixar('controle-financeiro-antes-de-apagar-' + new Date().toISOString().slice(0, 10) + '.json', await D.conteudoArquivo(S), 'application/json'); }; o.querySelector('#z-conf').focus(); });
+      o => { o.querySelector('#z-bk').onclick = async () => { baixar('controle-financeiro-antes-de-apagar-' + CF.hojeISO() + '.json', await D.conteudoArquivo(S), 'application/json'); }; o.querySelector('#z-conf').focus(); });
   }
   function pedirTexto(titulo, texto) { return new Promise(res => { modal(titulo, '<p>' + texto + '</p><div class="form"><label>PIN, senha ou código<input type="password" id="pt-v"></label></div>', [{ t: 'Cancelar', fn: () => { res(null); } }, { t: 'Abrir', c: 'pri', fn: o => { res(o.querySelector('#pt-v').value); } }]); }); }
   async function escolherArquivo() {
