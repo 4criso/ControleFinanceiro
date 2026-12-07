@@ -978,7 +978,7 @@
     R = CF.calc(S);
     $$('[data-t]').forEach(td => {
       const p = td.dataset.t.split('|'); let v;
-      if (p[0] === 'cv') { const [, l] = linha(p[1]); const x = l ? CF.valor(R, l, p[2]) : 0; td.textContent = x > 0.005 ? NUM.format(x) : '—'; return; }
+      if (p[0] === 'cv') { const [, l] = linha(p[1]); const x = l ? CF.sugerido(R, l, p[2]) : 0, sg = l && x - CF.valor(R, l, p[2]) > 0.005; td.classList.toggle('sug', !!sg); td.innerHTML = x > 0.005 ? '<span class="cx">' + (sg ? '<i class="sug-ic" aria-hidden="true">💡</i>' : '') + NUM.format(x) + '</span>' : '<span class="cx vz">—</span>'; return; }
       if (p[0] === 'g') v = R.g[p[1] + '|' + p[2]]; else if (p[0] === 'carB') v = R.car[p[1]].B; else if (p[0] === 'consB') v = R.cons[p[1]].B; else v = R[p[0]][p[1]];
       const sinal = p[0] === 'saldo' || p[0] === 'acum'; td.textContent = sinal ? fs(v) : f(v);
       if (sinal) td.className = cls(v) + (td.className.includes('cur') ? ' cur' : '');
@@ -2761,7 +2761,7 @@
       const fal = B => `<td class="mq-f"><span class="mq-v">${B > 0.005 ? f(B) : '<span class="pos">✓ quitado</span>'}</span><span class="mq-s">&nbsp;</span></td>`;
       const sugDe = (ym, sv, pago) => R.sugFalta && R.sug.ym === ym && sv - pago > 0.005 ? `<span class="sugn" title="Sugestão do app; só conta quando for marcado como pago">💡 a pagar: ${f(sv)}</span>` : '';
       if (tCar) { pg.push({ h: NF(), s: 'parcela + adiantamento', c: ym => { const a = R.car[ym]; return cel(a.parc, a.amo, sugDe(ym, R.sug ? R.sug.car : 0, a.amo) || (a.antec ? `${a.antec.n} parcela${a.antec.n > 1 ? 's' : ''} do fim · economia ${f(a.antec.face - a.antec.custo)}` : ''), textoAntec(ym)); } }); fl.push({ h: nf(), c: ym => fal(R.car[ym].B) }); }
-      if (tCons) { pg.push({ h: 'Consignado', s: 'folha + adiantamento', c: ym => cel(R.cons[ym].parc, R.cons[ym].amo, sugDe(ym, R.sug ? R.sug.cons : 0, R.cons[ym].amo)) }); fl.push({ h: 'consignado', c: ym => fal(R.cons[ym].B) }); }
+      if (tCons) { pg.push({ h: 'Consignado', s: 'folha + adiantamento', c: ym => { const k = R.cons[ym]; return cel(k.parc, k.amo, sugDe(ym, R.sug ? R.sug.cons : 0, k.amo) || (k.antec ? `${k.antec.n} parcela${k.antec.n > 1 ? 's' : ''} do fim · economia ${f(k.antec.face - k.antec.custo)}` : '')); } }); fl.push({ h: 'consignado', c: ym => fal(R.cons[ym].B) }); }
       EMPS.forEach(e => { pg.push({ h: e.n, s: 'parcela + adiantamento', c: ym => { const x = R.emp[e.id][ym]; return cel(x.parc, x.amo, x.antec ? `${x.antec.n} parcela${x.antec.n > 1 ? 's' : ''} do fim` : ''); } }); fl.push({ h: e.n, c: ym => fal(R.emp[e.id][ym].B) }); });
       if (S.dividas.length) pg.push({ h: 'Negativados', s: 'acordos à vista', c: ym => { const n = R.neg[ym], nm = n.pagas.map(d => d.n).join(', '), sn = R.sugFalta && R.sug.ym === ym && R.plano && R.plano.neg[ym].tot - n.tot > 0.005 ? `<span class="sugn" title="Sugestão do app; só conta quando cada acordo for marcado como pago">💡 a pagar: ${f(R.plano.neg[ym].tot)}</span>` : ''; return cel(n.tot, 0, sn || esc(nm), nm); } });
       const cols = pg.length + fl.length;
