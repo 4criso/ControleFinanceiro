@@ -89,7 +89,8 @@
   }
   const parcelasDoFin = st => st.car && st.car.tem !== false ? parcelasDe(st, st.car) : null;
   const diaPagto = (st, ym) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, (+st.virada || 20) + 11); };   // ~ quando o dinheiro do mês está na conta
-  const vpParcela = (P, i, venc, quando) => { const [y, m, d] = venc.split('-').map(Number), dias = Math.max(0, (new Date(y, m - 1, d) - quando) / 864e5); return P / Math.pow(1 + i, dias / 30); };
+  /* valor presente de uma parcela na data "quando", como o banco: dias corridos inteiros (de data a data, sem a hora do dia) e (1 + taxa)^(dias/30) */
+  const vpParcela = (P, i, venc, quando) => { const [y, m, d] = venc.split('-').map(Number), dias = Math.max(0, Math.round((Date.UTC(y, m - 1, d) - Date.UTC(quando.getFullYear(), quando.getMonth(), quando.getDate())) / 864e5)); return P / Math.pow(1 + i, dias / 30); };
   const saldoDe = (o, L, quando) => L.reduce((t, x) => t + vpParcela(x.v, (+o.taxa || 0) / 100, x.venc, quando), 0);
   const somaV = L => L.reduce((t, x) => t + x.v, 0);
   function saldoFin(st, L, ym, o) { return saldoDe(o || st.car, L, diaPagto(st, ym)); }
@@ -129,7 +130,9 @@
     const c = st.car, k = st.cons, M = st.months;
     const ic = (+c.taxa || 0) / 100, ik = (+k.taxa || 0) / 100, pct = Math.max(0, Math.min(100, +c.pct || 0));
     const PL = parcelasDoFin(st);   // financiamento por parcelas (null = cálculo pelo saldo)
-    let ac = C(st.saldoInicial), B = c.tem === false ? 0 : PL ? Math.round(saldoFin(st, PL, M[0])) : C(c.saldoBanco || c.saldoBase), Bc = k.tem === false ? 0 : C(k.saldo), fundo = 0, fundoCar = 0;
+    let ac = C(st.saldoInicial), B = c.tem === false ? 0 : PL ? Math.round(saldoFin(st, PL, M[0])) : C(c.saldoBanco || c.saldoBase), Bc = k.tem === false ? 0 : C(k.saldo), fundo = 0, fundoCar = 0, fundoK = 0;
+    // consignado com dia e parcelas: parcela por parcela, como o banco (valor presente de cada uma até a data dela)
+    let KL = k.tem !== false && temParcelas(k) ? parcelasDe(st, k) : null; if (KL) Bc = Math.round(saldoFin(st, KL, M[0], k));
     r.porParcelas = !!PL; if (PL) r.parcelasIni = PL.length;
     const am = findLine(st, 'amort'), guard = st.reservaPrimeiro ? C(st.reserva) : 0;
     // ⚡ oportunidades (desconto bom com prazo): vocês escolhem pagar antes do carro e do consignado, até com o guardado
@@ -158,7 +161,9 @@
       if (venda && ym === venda.ym) {   // venda: entra o valor, quita o que falta do financiamento (sem a parcela do mês)
         if (PL) PL.splice(0); Bj += parc; parc = 0; const quita = Bj; e += C(venda.valor); s0 += quita; r.venda = { ym, valor: venda.valor, quitou: R$(quita), liquido: R$(C(venda.valor) - quita) }; Bj = 0;
       }
-      const jk = Bc > 0 ? Math.round(Bc * ik) : 0; let Bk = Bc + jk; const pk = Bc > 0 ? Math.min(C(k.parcela), Bk) : 0; Bk -= pk;
+      let jk, Bk, pk, antecK = null;
+      if (KL) { const dev = KL.filter(z => z.comp <= ym); KL = KL.filter(z => z.comp > ym); pk = somaV(dev); Bk = KL.length ? Math.round(saldoFin(st, KL, ym, k)) : 0; jk = 0; }
+      else { jk = Bc > 0 ? Math.round(Bc * ik) : 0; Bk = Bc + jk; pk = Bc > 0 ? Math.min(C(k.parcela), Bk) : 0; Bk -= pk; }
       // outros empréstimos: juros e parcela do mês (o acordo parcelado começa no mês da 1ª parcela)
       let pe = 0; const ME = {};
       for (const x of EX) {
@@ -207,6 +212,14 @@
           if (Bj > 0) livresAte = false; else if (fundoCar > 0) { livre += c.auto ? fundoCar : 0; fundoCar = 0; }
         }
         else if (id === 'car') { if (Bj > 0) amo = co ? Math.min(Bj, co.car) : c.auto ? (livresAte ? Math.min(livre, Bj) : 0) : Math.min(Bj, C(am ? am.v[ym] : 0)); if (c.auto && !co) livre -= amo; else livre = Math.max(0, livre - amo); Bj -= amo; { const xt = Math.min(EXT['car|' + ym] || 0, Bj); amo += xt; Bj -= xt; } if (Bj > 0) livresAte = false; }
+        else if (id === 'cons' && KL) {   // como o banco: parcelas inteiras do fim, pelo valor presente
+          if (Bk <= 0) continue; const xt = EXT['cons|' + ym] || 0; if (livresAte && !co) { fundoK += livre; livre = 0; }
+          const q = diaPagto(st, ym), custo = z => Math.round(vpParcela(z.v, ik, z.venc, q)), teto = (co ? co.cons : Math.min(fundoK, ac + antes - np - amo - ae - guard)) + xt, fora = []; let face = 0;
+          while (KL.length && custo(KL[KL.length - 1]) <= teto - ak) { const z = KL.pop(); ak += custo(z); face += z.v; fora.push(z.venc); }
+          if (!co) fundoK = Math.max(0, fundoK - Math.max(0, ak - xt)); Bk = KL.length ? Math.round(saldoFin(st, KL, ym, k)) : 0;
+          if (fora.length) antecK = { n: fora.length, de: fora[fora.length - 1], ate: fora[0], face: R$(face), custo: R$(ak) };
+          if (Bk > 0) livresAte = false; else if (fundoK > 0) { livre += fundoK; fundoK = 0; }
+        }
         else if (id === 'cons') { if (co) ak = Math.min(Bk, co.cons); else if (Bk > 0 && livresAte) ak = Math.min(livre, Bk); livre = Math.max(0, livre - ak); Bk -= ak; { const xt = Math.min(EXT['cons|' + ym] || 0, Bk); ak += xt; Bk -= xt; } if (Bk > 0) livresAte = false; }
         else { const m = ME[id]; if (!m || m.Bx <= 0) continue; const xt = EXT[id + '|' + ym] || 0; if (m.x.e.adiantar === false && !xt) continue;
           if (m.x.L) {   // como o banco: parcelas inteiras do fim, com desconto
@@ -229,7 +242,8 @@
       if (Bc > 0 && Bk === 0 && !r.quitCons) r.quitCons = ym;
       if (PL) jc = Math.max(0, Bj + parc + amo - B);   // juros do mês = quanto a dívida cresceu com o tempo
       r.car[ym] = { juros: R$(jc), parc: R$(parc), amo: R$(amo), B: R$(Bj) }; if (antec) r.car[ym].antec = antec; if (PL) { r.car[ym].faltam = PL.length; if (fundoCar > 0) r.car[ym].juntando = R$(fundoCar); }
-      r.cons[ym] = { juros: R$(jk), parc: R$(pk), amo: R$(ak), B: R$(Bk) };
+      if (KL || antecK) jk = Math.max(0, Bk + pk + ak - Bc);   // juros do mês = quanto a dívida cresceu com o tempo
+      r.cons[ym] = { juros: R$(jk), parc: R$(pk), amo: R$(ak), B: R$(Bk) }; if (antecK) r.cons[ym].antec = antecK; if (KL) { r.cons[ym].faltam = KL.length; if (fundoK > 0) r.cons[ym].juntando = R$(fundoK); }
       r.neg[ym] = { tot: R$(np), pagas };
       B = Bj; Bc = Bk;
       const s = s0 + parc + amo + pk + ak + pe + amoOutros + np;

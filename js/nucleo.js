@@ -172,7 +172,7 @@ window.CF = window.CF || {};
     num(c, 'saldoBase', 0, 'Carro'); if (c.diaVenc != null && !(Number.isInteger(+c.diaVenc) && +c.diaVenc >= 1 && +c.diaVenc <= 31)) delete c.diaVenc; if (c.ultima != null && !/^\d{4}-\d{2}$/.test(c.ultima)) delete c.ultima; if (c.saldoBanco !== null) num(c, 'saldoBanco', null, 'Carro'); num(c, 'taxa', 0, 'Carro'); num(c, 'parcela', 0, 'Carro');
     num(c, 'pct', 100, 'Carro'); num(c, 'vendaHoje', 0, 'Carro'); num(c, 'deprec', 0, 'Carro'); c.auto = c.auto !== false;
     c.pct = Math.max(0, Math.min(100, c.pct));
-    st.cons = st.cons || { saldo: 0, taxa: 0, parcela: 0 }; num(st.cons, 'saldo', 0, 'Consignado'); num(st.cons, 'taxa', 0, 'Consignado'); num(st.cons, 'parcela', 0, 'Consignado');
+    st.cons = st.cons || { saldo: 0, taxa: 0, parcela: 0 }; num(st.cons, 'saldo', 0, 'Consignado'); num(st.cons, 'taxa', 0, 'Consignado'); num(st.cons, 'parcela', 0, 'Consignado'); { const k = st.cons; if (k.diaVenc != null && !(Number.isInteger(+k.diaVenc) && +k.diaVenc >= 1 && +k.diaVenc <= 31)) delete k.diaVenc; if (k.ultima != null && !/^\d{4}-\d{2}$/.test(k.ultima)) delete k.ultima; if (k.sist && !['price', 'sac', 'zero'].includes(k.sist)) delete k.sist; if (k.total != null && !(+k.total > 0)) delete k.total; }
     // outros empréstimos e financiamentos (lista livre) e a ordem da fila da sobra
     if (!Array.isArray(st.emps)) st.emps = [];
     st.emps = st.emps.filter(e => !!e && typeof e === 'object' && !Array.isArray(e) && typeof e.id === 'string');

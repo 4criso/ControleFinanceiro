@@ -1561,3 +1561,4 @@ body.teclado #v-meses .tg tbody tr:focus-within th .lcell>.ln{padding-left:50px}
 .ca-i .ca-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.ca-i .ca-h b{font-size:17px}.ca-i .ca-h .lnk:last-child{margin-left:auto}
 .ca-i .ca-n{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 8px;padding:8px 10px;border-radius:10px;background:var(--card2)}
 .ca-i .ca-n small{display:block;font-size:12px;color:var(--mute)}.ca-i .ca-n b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dvm-aprox{display:block;font-size:12.5px;line-height:1.35;padding:6px 10px;border-radius:8px;background:light-dark(#fff4e5,#2e2412);color:light-dark(#7a4b00,#f3c98a)}

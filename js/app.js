@@ -2340,8 +2340,9 @@
         </tbody></table>
         <p>Enquanto preenche, o quadro já mostra <b>quitar hoje</b>, a soma das parcelas e quanto de juros sai se quitar agora.</p>
         <p>Serve para qualquer quantidade de dívidas: 🚗 <b>financiamento</b> (carro, moto, imóvel — com o valor do bem e a desvalorização por mês), 🏦 <b>consignado</b>, 💳 <b>empréstimo pessoal / cartão parcelado / cheque especial</b> e 🤝 <b>acordo parcelado</b>. Cada um ganha sua linha na aba Meses, calculada sozinha. No ✏️ de uma dívida também dá para <b>Excluir</b>.</p>
-        <h3>🚗 Financiamentos e empréstimos iguais ao banco</h3>
-        <p>Todos usam os mesmos campos: <b>parcela</b>, <b>juros ao mês</b>, <b>dia do vencimento</b> e <b>parcelas que faltam</b> (as ainda não pagas, contando a próxima). Aí o app calcula como o banco: o adiantamento vira <b>parcelas inteiras antecipadas do fim</b> (a última, depois a penúltima…), cada uma com o desconto dos juros proporcional aos dias. O que não completa uma parcela fica guardado para o mês seguinte. Passe o mouse no adiantamento, na aba Meses, para ver quais parcelas saíram e quanto economizou.</p>
+        <h3>🚗 Financiamentos, empréstimos e consignado iguais ao banco</h3>
+        <p>Todos, <b>inclusive o consignado</b>, usam os mesmos campos: <b>parcela</b>, <b>juros ao mês</b>, <b>dia do vencimento</b> e <b>parcelas que faltam</b> (as ainda não pagas, contando a próxima). Aí o app calcula como o banco: o adiantamento vira <b>parcelas inteiras antecipadas do fim</b> (a última, depois a penúltima…), cada uma com o desconto dos juros proporcional aos dias. O que não completa uma parcela fica guardado para o mês seguinte. Passe o mouse no adiantamento, na aba Meses, para ver quais parcelas saíram e quanto economizou.</p>
+        <p><b>Quitar hoje</b> é a conta do banco (art. 52 do Código de Defesa do Consumidor): cada parcela que falta é trazida para hoje, descontando os juros pelos dias corridos até o vencimento dela — parcela ÷ (1 + juros)<sup>dias ÷ 30</sup> — e somadas. Exemplo: 32 parcelas de R$ 191,44 a 2,79% ao mês, dia 22, em 07/12/2026 = <b>R$ 4.051,64</b>. Sem o dia e as parcelas que faltam, o cartão mostra <b>⚠️ Valor aproximado</b> (calculado só pelo saldo e pelos juros do mês).</p>
         ${DQ('<b>Saldo para quitar, informado pelo banco</b> = o valor de <b>quitação</b> ou <b>liquidação antecipada</b> (no app do banco). Não é a soma das parcelas: é menor, porque os juros das parcelas futuras saem. Informe-o para conferir: aparece <b>✓ confere com o banco</b>. Não sabe a taxa? Deixe <b>Juros</b> vazio e informe esse saldo: o app acha os juros que fazem bater.')}
         <h3>A fila da sobra</h3>
         <p>A sobra do mês vai para o <b>1º cartão do mapa</b> até quitar, depois para o 2º, e assim por diante. Os <b>negativados</b> também têm o seu lugar na fila (começam em último): com ▲▼ dá para pagá-los antes de um empréstimo. Eles são pagos à vista, um acordo de cada vez, juntando a sobra até dar o próximo. O que mais economiza é pagar primeiro o de <b>maior juros</b> (botão <b>↕ Ordenar: maior juros primeiro</b>, no alto do mapa), mas a ordem é de vocês: use <b>▲▼</b> no cartão. Para uma dívida só pagar as parcelas, abra o ✏️ e desmarque <b>adiantar</b>.</p>
@@ -2787,8 +2788,8 @@
 
   /* ---------- FINANCIAMENTO PADRÃO (o mesmo para o financiamento principal e qualquer empréstimo) ----------
      Parcela + juros + dia do vencimento + parcelas que faltam → o app calcula como o banco (parcelas do fim, a valor presente). */
-  const objFin = id => id === 'car' ? S.car : (S.emps || []).find(e => e.id === id);
-  const linhaFin = id => S.groups.flatMap(g => g.lines).find(l => id === 'car' ? l.car === 'parcela' : l.car === 'emp' && l.emp === id);
+  const objFin = id => id === 'car' ? S.car : id === 'cons' ? S.cons : (S.emps || []).find(e => e.id === id);
+  const linhaFin = id => S.groups.flatMap(g => g.lines).find(l => id === 'car' ? l.car === 'parcela' : id === 'cons' ? l.car === 'cons' : l.car === 'emp' && l.emp === id);
   const pagoAtualFin = id => { const A = CF.hoje(S.virada).ativa, l = linhaFin(id), r = l && S.real[A + '|' + l.id]; return !!(r && r.pg.length); };
   const qhFin = id => { const o = objFin(id); return o && CF.temParcelas(o) ? CF.quitarHoje(S, o, pagoAtualFin(id)) : null; };
   /* ---------- QUADRO DE PREENCHIMENTO PADRÃO (qualquer dívida) e MAPA DAS DÍVIDAS ----------
@@ -2801,7 +2802,7 @@
   function jurosPeloSaldo(o, n, pago, alvo) { let lo = 0, hi = 15; for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2, t = Object.assign({}, o, { taxa: mid }); if (t.sist === 'sac') t.amort = amortSac(o.parcela, n, mid); if (CF.quitarHoje(S, t, pago).valor > alvo) lo = mid; else hi = mid; } return Math.round((lo + hi) / 2 * 10000) / 10000; }
   function formDivida(id, tipo0) {
     const ehCar = id === 'car', ehCons = id === 'cons', e = ehCar ? S.car : ehCons ? S.cons : id ? (S.emps || []).find(x => x.id === id) : null;
-    const tipo = ehCar ? 'fin' : ehCons ? 'cons' : e ? e.tipo : tipo0 || 'pes', q = id && !ehCons ? qhFin(id) : null, M = S.months;
+    const tipo = ehCar ? 'fin' : ehCons ? 'cons' : e ? e.tipo : tipo0 || 'pes', q = id ? qhFin(id) : null, M = S.months;
     const v = x => x == null || x === '' ? '' : NUM.format(x), pct = x => x == null || x === '' ? '' : String(x).replace('.', ',');
     const nome = ehCar ? (S.car.nome || '') : ehCons ? (S.cons.nome || 'Consignado') : e ? e.n : '';
     const tipos = Object.entries(TIPO_DV).filter(([k]) => !id || k === tipo || (!ehCar && !ehCons && k !== 'neg'));
@@ -2811,7 +2812,7 @@
         <label class="fd-w">Nome / credor<input type="text" id="fd-n" value="${esc(nome)}" placeholder="ex.: Financiamento do carro (Banco X)"></label>
         <label data-fd="juros">Sistema de amortização<select id="fd-s">${Object.entries(SIST).map(([k, t]) => `<option value="${k}" ${(e && (e.sist || (+e.taxa === 0 && e.parcela ? 'zero' : 'price'))) === k ? 'selected' : ''}>${t}</option>`).join('')}</select>${DICA('Price: parcelas fixas (carro, empréstimo, CDC). SAC: parcelas que diminuem (imóvel). Sem juros: parcelado da loja.')}</label>
         <label data-fd="parc"><span id="fd-pl">Parcela (R$)</span><input type="text" class="in" id="fd-p" inputmode="decimal" value="${v(e && (q && q.parcela || e.parcela))}" placeholder="ex.: 1.620,00"></label>
-        <label data-fd="juros taxa">Juros (% ao mês)<input type="text" class="in" id="fd-j" inputmode="decimal" value="${pct(e && e.taxa)}" placeholder="não sabe? deixe vazio">${DICA('No contrato: "taxa de juros mensal" (ou o CET). Vazio: o app descobre pelo saldo do banco.')}</label>
+        <label data-fd="juros taxa">Juros (% ao mês)<input type="text" class="in" id="fd-j" inputmode="decimal" value="${pct(e && e.taxa)}" placeholder="não sabe? deixe vazio">${DICA('No contrato: a "taxa de juros mensal" — não o CET (o CET inclui IOF e tarifas e não serve para descontar parcelas). Vazio: o app descobre pelo saldo do banco. Taxa pós-fixada (TR, IPCA, CDI), cartão ou consórcio: o valor oficial é o do banco; informe o saldo dele.')}</label>
         <label data-fd="parc">Dia do vencimento<input type="text" class="in" id="fd-d" inputmode="numeric" value="${e && e.diaVenc || ''}" placeholder="ex.: 15"></label>
         <label data-fd="parc">Parcelas que faltam<input type="text" class="in" id="fd-f" inputmode="numeric" value="${q ? q.n : ''}" placeholder="ex.: 21">${DICA('As que ainda não foram pagas, contando a próxima.')}</label>
         <label data-fd="parc">Total de parcelas do contrato<input type="text" class="in" id="fd-t" inputmode="numeric" value="${e && e.total || ''}" placeholder="opcional, ex.: 48">${DICA('Para mostrar o progresso: "28 de 48 pagas".')}</label>
@@ -2827,7 +2828,7 @@
       [...(id ? [{ t: 'Excluir', c: 'danger', fn: () => { excluirDivida(id); } }] : []), { t: 'Cancelar' }, { t: id ? 'Salvar' : 'Adicionar', c: 'pri', fn: o => salvarDivida(o, id) }], o => {
         const g = sel => o.querySelector(sel), tp = () => (o.querySelector('[name=fd-t]:checked') || {}).value || tipo;
         const ver = () => { const t = tp(), sist = g('#fd-s').value; o.querySelectorAll('[data-fd]').forEach(el => { const k = el.dataset.fd.split(' ');
-            el.hidden = t === 'neg' ? !k.includes('neg') : k.includes('neg') || (k.includes('bem') && t !== 'fin') || (k.includes('ini') && t !== 'acp') || (k.includes('taxa') && sist === 'zero') || (k.includes('adi') && ehCons) || (ehCons && (el.querySelector('#fd-d,#fd-t,#fd-s'))); });
+            el.hidden = t === 'neg' ? !k.includes('neg') : k.includes('neg') || (k.includes('bem') && t !== 'fin') || (k.includes('ini') && t !== 'acp') || (k.includes('taxa') && sist === 'zero') || (k.includes('adi') && ehCons); });
           g('#fd-pl').textContent = t === 'cons' ? 'Desconto em folha (R$/mês)' : sist === 'sac' ? 'Próxima parcela (R$)' : 'Parcela (R$)';
           const o2 = lerFormDivida(o, id); g('#fd-prev').innerHTML = o2 && o2.prev ? o2.prev : ''; };
         o.querySelectorAll('input,select').forEach(el => { el.addEventListener('input', ver); el.addEventListener('change', ver); }); ver();
@@ -2838,7 +2839,7 @@
     const g = sel => o.querySelector(sel), t = (o.querySelector('[name=fd-t]:checked') || {}).value || (id === 'car' ? 'fin' : id === 'cons' ? 'cons' : 'pes');
     const num = sel => { const x = g(sel).value.trim(); if (!x) return null; const r = CF.lerNumero(x); return r.ok && r.valor >= 0 ? r.valor : NaN; }, int = sel => { const x = g(sel).value.trim(); if (!x) return null; const n = parseInt(x, 10); return n > 0 && String(n) === x.replace(/^0+/, '') ? n : NaN; };
     const r = { t, n: g('#fd-n').value.trim(), sist: g('#fd-s').value, parcela: num('#fd-p'), taxa: g('#fd-s').value === 'zero' ? 0 : num('#fd-j'), dia: int('#fd-d'), faltam: int('#fd-f'), total: int('#fd-t'), banco: num('#fd-b'), bem: num('#fd-v'), ini: g('#fd-i').value, adiantar: g('#fd-a').checked, devido: num('#fd-nd'), oferta: num('#fd-no') };
-    if (t === 'neg' || t === 'cons') return r;
+    if (t === 'neg') return r;
     if ([r.parcela, r.taxa, r.dia, r.faltam, r.banco].some(Number.isNaN) || (r.dia && r.dia > 31)) return r;
     if (r.parcela > 0 && r.dia && r.faltam) {
       const pago = id ? pagoAtualFin(id) : false, ob = { parcela: r.parcela, diaVenc: r.dia, sist: r.sist, taxa: r.taxa || 0 };
@@ -2858,8 +2859,13 @@
     if (r.dia && r.dia > 31) return erro('O dia do vencimento vai de 1 a 31.');
     if (!(r.parcela > 0)) return erro(r.t === 'cons' ? 'Informe o desconto em folha.' : 'Informe o valor da parcela.');
     if (!id && r.t === 'cons' && S.cons.tem === false) id = 'cons';   // volta a usar a vaga do consignado
-    if (id === 'cons') { if (!(r.banco > 0)) return erro('Informe o saldo para quitar.'); let tx = r.taxa; if (tx == null && r.faltam) tx = CF.taxaImplicita(r.banco, r.parcela, r.faltam);
-      return commit(s => { Object.assign(s.cons, { nome: r.n || s.cons.nome, parcela: r.parcela, saldo: r.banco, taxa: tx || 0, tem: true }); }, 'Consignado atualizado'); }
+    if (id === 'cons') {
+      if (r.obj && r.obj.ultima) {   // dia + parcelas que faltam: parcela por parcela, igual ao banco
+        const ob = r.obj, qh = CF.quitarHoje(S, ob, pagoAtualFin('cons'));
+        return commit(s => { const k = s.cons; Object.assign(k, { nome: r.n || k.nome, parcela: r.parcela, taxa: ob.taxa || 0, sist: r.sist, diaVenc: r.dia, ultima: ob.ultima, saldo: qh ? qh.valor : r.banco || k.saldo, tem: true }); if (ob.amort) k.amort = ob.amort; else delete k.amort; if (r.total) k.total = r.total; else delete k.total; }, 'Consignado atualizado: ' + r.faltam + ' parcelas, quitar hoje ' + (qh ? f(qh.valor) : '—'));
+      }
+      if (!(r.banco > 0)) return erro('Informe o dia do vencimento e as parcelas que faltam (ou, pelo menos, o saldo para quitar).'); let tx = r.taxa; if (tx == null && r.faltam) tx = CF.taxaImplicita(r.banco, r.parcela, r.faltam);
+      return commit(s => { const k = s.cons; Object.assign(k, { nome: r.n || k.nome, parcela: r.parcela, saldo: r.banco, taxa: tx || 0, tem: true }); delete k.diaVenc; delete k.ultima; }, 'Consignado atualizado'); }
     const pf = !!r.obj;   // parcelas: cálculo igual ao banco
     if (!pf && !(r.banco > 0)) return erro('Informe o dia do vencimento e as parcelas que faltam — ou, pelo menos, o saldo para quitar.');
     if (pf && !r.obj.ultima) return erro('Não consegui achar a última parcela. Confira o dia e as parcelas que faltam.');
@@ -2898,13 +2904,13 @@
     R.ordem.forEach((id, i) => {
       if (id === 'neg') return cards.push(negCard(i));
       const fx = id === 'car' || id === 'cons', e = id === 'car' ? S.car : id === 'cons' ? S.cons : S.emps.find(x => x.id === id); if (!e) return;
-      const tp = id === 'car' ? 'fin' : id === 'cons' ? 'cons' : e.tipo, [ic, tn] = TIPO_DV[tp], q = id === 'cons' ? null : qhFin(id);
+      const tp = id === 'car' ? 'fin' : id === 'cons' ? 'cons' : e.tipo, [ic, tn] = TIPO_DV[tp], q = qhFin(id);
       const r = id === 'car' ? R.car[A] : id === 'cons' ? R.cons[A] : R.emp[id][A], quit = id === 'car' ? R.quit : id === 'cons' ? R.quitCons : R.quitEmp[id];
       const nome = id === 'car' ? NF() : id === 'cons' ? 'Consignado' : e.n, sist = e.sist === 'sac' ? 'SAC' : +e.taxa === 0 ? 'sem juros' : 'Price';
       const pagas = q && e.total ? Math.max(0, e.total - q.n) : null, pc = pagas != null ? Math.round(pagas / e.total * 100) : null;
       cards.push(`<article class="dvm${pausaDe(id) ? ' dvm-off' : ''}" data-dvm="${esc(id)}"><header><span class="dvm-ic" aria-hidden="true">${ic}</span><div class="dvm-t"><b>${esc(nome)}</b><small>${tn} · ${sist}${+e.taxa ? ' · ' + String(e.taxa).replace('.', ',') + '% a.m.' : ''}</small></div>${ordBt(i, nome)}</header>
         <div class="dvm-num"><div><small>${tp === 'cons' ? 'Desconto' : 'Parcela'}</small><b>${f(q ? q.parcela : e.parcela)}</b></div><div><small>Quitar hoje</small><b>${f(q ? q.valor : r ? r.B + r.parc + r.amo : e.saldo || 0)}</b></div><div><small>Quita em</small><b class="${quit ? 'pos' : ''}">${quit ? ml(quit) : 'depois'}</b></div></div>
-        ${pc != null ? `<div class="dvm-bar" role="img" aria-label="${pagas} de ${e.total} parcelas pagas"><i style="width:${pc}%"></i></div><small class="mute">${pagas} de ${e.total} parcelas pagas · faltam ${q.n}</small>` : q ? `<small class="mute">faltam ${q.n} parcelas (última ${ml(e.ultima)})</small>` : tp === 'cons' ? '<small class="mute">descontado direto do salário</small>' : '<small class="mute">toque em ✏️ e informe dia e parcelas que faltam para calcular igual ao banco</small>'}
+        ${pc != null ? `<div class="dvm-bar" role="img" aria-label="${pagas} de ${e.total} parcelas pagas"><i style="width:${pc}%"></i></div><small class="mute">${pagas} de ${e.total} parcelas pagas · faltam ${q.n}</small>` : q ? `<small class="mute">faltam ${q.n} parcelas (última ${ml(e.ultima)})</small>` : `<small class="dvm-aprox" title="Sem as datas das parcelas, o app calcula pelo saldo e pelos juros do mês — o banco usa os dias até cada parcela">⚠️ <b>Valor aproximado.</b> Para ficar igual ao banco, toque em ✏️ e informe o <b>dia do vencimento</b> e <b>quantas parcelas faltam</b>.</small>`}
         ${pzTag(id)}${(() => { if (!R.sugFalta) return ''; const sv = id === 'car' ? R.sug.car : id === 'cons' ? R.sug.cons : R.sug.emp[id] || 0, pg = r ? r.amo : 0; return sv - pg > 0.005 ? `<small class="sugn">💡 <b>${ml(R.sug.ym)}:</b> o app sugere adiantar <b>${f(sv)}</b>${id === 'car' && R.sug.carAntec ? ' (' + R.sug.carAntec.n + ' parcela' + (R.sug.carAntec.n > 1 ? 's' : '') + ' do fim)' : ''}. Só conta quando marcar como pago na aba Meses — pode ser outro valor, o app recalcula.</small>` : ''; })()}${r && r.antec ? `<small class="pos">⚡ ${ml(A)}: antecipa ${r.antec.n} parcela${r.antec.n > 1 ? 's' : ''}, economia ${f(r.antec.face - r.antec.custo)}</small>` : r && r.juntando ? `<small class="mute">juntando ${f(r.juntando)} para antecipar</small>` : ''}
         <footer><button class="lnk" data-dvm-ed="${esc(id)}">✏️ Editar</button><button class="lnk" data-dvm-se="${esc(id)}">🔮 E se antecipar?</button>${pzBt(id)}</footer></article>`);
     });
