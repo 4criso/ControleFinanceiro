@@ -2379,7 +2379,7 @@
 
       { id: 'metas', g: 'plano', ic: '🐷', t: 'Metas e compras grandes', sub: 'Reserva, contas do ano, metas e o melhor caminho para comprar', tela: 'metas', h: `
         <h3>Plano da sobra</h3>
-        <p>Diz para onde vai o que sobra no mês (depois das contas e das dívidas): <b>1º reserva de emergência → as metas</b>, na ordem da lista (▲▼) → <b>investimentos de longo prazo</b>. As contas do ano saem antes. Em cada meta, <b>No máximo por mês</b> limita quanto ela recebe. Quando separarem o dinheiro de verdade, use <b>Separar o de [mês]</b>.</p>
+        <p>Diz para onde vai o que sobra no mês (depois das contas e das dívidas): <b>1º reserva de emergência → as metas</b>, na ordem da lista (▲▼) → <b>investimentos de longo prazo</b>. As contas do ano saem antes. Em cada meta, <b>No máximo por mês</b> limita quanto ela recebe. Quando separarem o dinheiro de verdade, use <b>Separar o dinheiro de [mês]</b>.</p>
         <h3>Contas do ano (12 avos)</h3>
         <p>IPVA, IPTU, seguro, manutenção, Microsoft 365, streaming anual… Em <b>+ Conta do ano</b>, informe o valor total, o mês em que vence e como separar (partes iguais ou valores que vocês escolhem). O valor de cada mês entra nas contas da aba Meses (bloco "Contas do ano") e fica <b>guardado</b> para essa finalidade:</p>
         <ul><li><b>Guardei</b>: tirou o dinheiro da conta e guardou (já vem com o valor do mês).</li><li><b>Paguei / retirar</b>: pagou a conta com o guardado.</li><li>O cartão mostra quanto já está guardado, quanto falta e em que mês paga.</li></ul>
@@ -2881,7 +2881,7 @@
     confirma('Excluir "' + nm + '"?', id === 'car' || id === 'cons' ? 'Sai da fila das dívidas e das contas dos meses (dá para incluir de novo em "Adicionar uma dívida").' : 'Sai da lista de dívidas e a linha dela some da aba Meses (o que já foi marcado como pago nela também).', 'Excluir', () => commit(s => {
       if (id === 'car' || id === 'cons') s[id].tem = false;
       else { s.emps = s.emps.filter(e => e.id !== id); s.groups.forEach(g => { g.lines = g.lines.filter(l => !(l.car === 'emp' && l.emp === id)); }); }
-      if (s.ordemDiv) s.ordemDiv = s.ordemDiv.filter(x => x !== id); }, nm + ' excluído'));
+      if (s.ordemDiv) s.ordemDiv = s.ordemDiv.filter(x => x !== id); if (s.pausa) { delete s.pausa[id]; if (!Object.keys(s.pausa).length) delete s.pausa; } }, nm + ' excluído'));
   }
   // mapa: um cartão por dívida, na ordem da sobra, com progresso e os números que importam
   function mapaDividas() {

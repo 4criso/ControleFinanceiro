@@ -49,7 +49,7 @@
   function proxVenc(a, ym) { let d = CF.nextYm(ym), n = 0; while (+d.slice(5) !== +a.mes && n++ < 13) d = CF.nextYm(d); return d; }
   function anoValor(a, ym) {
     if ((a.ini && ym < a.ini) || (a.fim && ym > a.fim)) return 0;
-    const D = proxVenc(a, ym), ini = a.ini || ym, D1 = proxVenc(a, ini);
+    const D = proxVenc(a, ym), ini = a.ini || '0000-01', D1 = a.ini ? proxVenc(a, a.ini) : '0000-01';   // sem início: sempre 12 avos
     if (a.modo === 'livre' && ym < D1) return 0;
     let s0 = D; for (let i = 0; i < 12; i++) s0 = CF.prevYm(s0); if (ini > s0) s0 = ini;
     return Math.round(+a.total / Math.max(1, CF.entreMeses(s0, D)) * 100) / 100;
@@ -441,5 +441,5 @@
     return { metas: out.map(m => ({ id: m.id, n: m.n, alvo: m.alvo, porMes: m.porMes, conclui: m.conclui, estimado: m.estimado })), invest: inv, media: CF.fixo(media), somaLimites: CF.fixo(somaLimites) };
   }
   Object.assign(CF, { planoSobra, taxaImplicita, saldoPorParcelas, parcelasRestantes, faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
-  Object.assign(CF, { AUTO, TIPOS_EMP, empsAtivos, ordemEmps, ordemFila, pausada, sugerido, anoJanela, proxVenc, parcelasDoFin, parcelasDe, temParcelas, quitarHoje, saldoParaQuitar: (st, ym) => { const L = parcelasDoFin(st); return L ? R$(Math.round(saldoFin(st, L, ym || st.months[0]))) : null; }, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
+  Object.assign(CF, { AUTO, TIPOS_EMP, empsAtivos, ordemEmps, ordemFila, pausada, sugerido, anoJanela, proxVenc, parcelasDoFin, parcelasDe, temParcelas, quitarHoje, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
 })(window.CF);
