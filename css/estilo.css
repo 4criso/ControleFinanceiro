@@ -1599,3 +1599,16 @@ button.chip-pg,#v-meses .tg tbody td button.rl.chip-pg{min-height:0!important;he
 .avq-cont{flex-wrap:wrap;row-gap:4px}
 #v-mes .em-sec>summary .avq-cont{flex-wrap:wrap!important;min-width:0;flex:1 1 0;justify-content:flex-end}#v-mes .em-sec>summary{min-width:0}
 #v-mes .em-dir .avq-cont{flex:1 1 100%;max-width:100%}
+body.teclado #v-meses .tg tbody tr:focus-within th .lcell>.ln{padding-left:50px}
+/* v87: próximas faturas — todas as barras começam no mesmo ponto */
+.faturas li{grid-template-columns:150px minmax(0,1fr) 120px}
+.faturas li>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:420px){.faturas li{grid-template-columns:112px minmax(0,1fr) 104px}}
+#v-meses .tg tr.t-sub td small.qt{font-size:10.5px;padding:0 4px}
+.a-livre{margin-top:6px}
+.a-livre[hidden]{display:none}
+.ca-sec{margin-top:18px}
+.ca-t{width:100%}.ca-t th small{display:block;font-weight:400}
+.ca-t td,.ca-t th{padding:8px 10px;vertical-align:middle}
+.ca-t .bar.fina{display:block;width:140px;max-width:100%;margin-bottom:3px}
+.ca-t tfoot th,.ca-t tfoot td{border-top:2px solid var(--line)}

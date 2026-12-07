@@ -164,7 +164,7 @@ window.CF = window.CF || {};
         }
         l.d = diaValido(l.d);
         if (l.pc) { const p = l.pc; if (!okYm(p.ini) || !(p.n >= 1) || !(+p.valor >= 0)) { delete l.pc; avisos.push(l.n + ': parcelamento inválido removido'); } }
-        if (l.ano) { const p = l.ano; if (typeof p !== 'object' || !(+p.total >= 0) || !(+p.mes >= 1 && +p.mes <= 12) || (p.ini && !okYm(p.ini)) || (p.fim && !okYm(p.fim))) { delete l.ano; avisos.push(l.n + ': conta do ano inválida removida'); } else { p.total = +p.total; p.mes = +p.mes; } }
+        if (l.ano) { const p = l.ano; if (typeof p !== 'object' || !(+p.total >= 0) || !(+p.mes >= 1 && +p.mes <= 12) || (p.ini && !okYm(p.ini)) || (p.fim && !okYm(p.fim))) { delete l.ano; avisos.push(l.n + ': conta do ano inválida removida'); } else { p.total = +p.total; p.mes = +p.mes; if (p.modo !== 'livre') p.modo = 'igual'; } }
         if (l.rec) { const p = l.rec; if (!okYm(p.ini) || ![1, 2, 3, 4, 6, 12].includes(+p.cada) || !(+p.valor >= 0) || (p.fim && !okYm(p.fim))) { delete l.rec; avisos.push(l.n + ': repetição inválida removida'); } else { p.cada = +p.cada; p.valor = fixo(p.valor); if (!p.fim) p.fim = null; } }
       }
     }

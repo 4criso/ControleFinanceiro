@@ -39,10 +39,23 @@
   function valorLinha(l, ym) {
     if (l.pc) { const k = CF.entreMeses(l.pc.ini, ym); return k >= 0 && k < l.pc.n ? +l.pc.valor : 0; }
     if (l.v[ym] !== undefined) return +l.v[ym] || 0;
-    if (l.ano) { if ((l.ano.ini && ym < l.ano.ini) || (l.ano.fim && ym > l.ano.fim)) return 0; return Math.round(+l.ano.total / 12 * 100) / 100; }   // 12 avos: separa 1/12 da conta do ano todo mês
+    if (l.ano) return anoValor(l.ano, ym);
     if (l.rec) { const k = CF.entreMeses(l.rec.ini, ym); return k >= 0 && k % l.rec.cada === 0 && (!l.rec.fim || ym <= l.rec.fim) ? +l.rec.valor : 0; }
     return 0;
   }
+  /* CONTA DO ANO: a conta vence uma vez por ano (mês a.mes) e é paga com o que foi separado nos meses ANTES do vencimento.
+     modo 'igual': divide em partes iguais nos meses que faltam até o vencimento (na 1ª vez pode ser menos de 12; depois, 12 avos).
+     modo 'livre': na 1ª vez vocês digitam quanto separar em cada mês; dali em diante, 12 avos. */
+  function proxVenc(a, ym) { let d = CF.nextYm(ym), n = 0; while (+d.slice(5) !== +a.mes && n++ < 13) d = CF.nextYm(d); return d; }
+  function anoValor(a, ym) {
+    if ((a.ini && ym < a.ini) || (a.fim && ym > a.fim)) return 0;
+    const D = proxVenc(a, ym), ini = a.ini || ym, D1 = proxVenc(a, ini);
+    if (a.modo === 'livre' && ym < D1) return 0;
+    let s0 = D; for (let i = 0; i < 12; i++) s0 = CF.prevYm(s0); if (ini > s0) s0 = ini;
+    return Math.round(+a.total / Math.max(1, CF.entreMeses(s0, D)) * 100) / 100;
+  }
+  /* 1ª vez de uma conta do ano: os meses em que se separa (do início até o mês antes do vencimento) */
+  function anoJanela(a) { const ini = a.ini, D1 = proxVenc(a, ini), L = []; for (let y = ini; y < D1; y = CF.nextYm(y)) L.push(y); return { meses: L, venc: D1 }; }
   /* REALIZADO: soma dos pagamentos (v:null = pagou exatamente o previsto) */
   function situacao(st, l, ym, prev) {
     if (prev === undefined) prev = valorLinha(l, ym);
@@ -428,5 +441,5 @@
     return { metas: out.map(m => ({ id: m.id, n: m.n, alvo: m.alvo, porMes: m.porMes, conclui: m.conclui, estimado: m.estimado })), invest: inv, media: CF.fixo(media), somaLimites: CF.fixo(somaLimites) };
   }
   Object.assign(CF, { planoSobra, taxaImplicita, saldoPorParcelas, parcelasRestantes, faturaDe, resumoCartao, porCategoria, valorCarro, indicadores, aplicarCenario, resumoCenario, financiar, planejarCompra, mensal, contaDoAno });
-  Object.assign(CF, { AUTO, TIPOS_EMP, empsAtivos, ordemEmps, ordemFila, pausada, sugerido, parcelasDoFin, parcelasDe, temParcelas, quitarHoje, saldoParaQuitar: (st, ym) => { const L = parcelasDoFin(st); return L ? R$(Math.round(saldoFin(st, L, ym || st.months[0]))) : null; }, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
+  Object.assign(CF, { AUTO, TIPOS_EMP, empsAtivos, ordemEmps, ordemFila, pausada, sugerido, anoJanela, proxVenc, parcelasDoFin, parcelasDe, temParcelas, quitarHoje, saldoParaQuitar: (st, ym) => { const L = parcelasDoFin(st); return L ? R$(Math.round(saldoFin(st, L, ym || st.months[0]))) : null; }, calc, valor, valorLinha, valorEfetivo, situacao, efetivo, parcelaDe, findLine, jurosSoParcelas });
 })(window.CF);

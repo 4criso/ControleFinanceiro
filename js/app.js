@@ -806,7 +806,7 @@
     const cell = (l, ym) => {
       const cur = ym === A ? ' cur' : '';
       if (isAuto(l)) { const v = CF.sugerido(R, l, ym), conta = CF.valor(R, l, ym), sug = v - conta > 0.005, negS = l.car === 'neg' && sug ? R.plano.neg[ym].pagas.filter(d => !R.neg[ym].pagas.includes(d)) : [];
-        const tt = sug ? `💡 Sugestão do app para ${ml(ym)}: ${f(v)}. Ainda ${conta > 0.005 ? 'só ' + f(conta) + ' foi pago' : 'não foi pago'}, por isso ${conta > 0.005 ? 'só isso entra' : 'não entra'} no resumo. ` + (l.car === 'neg' ? 'Quando pagar um acordo, marque-o como pago na lista de negativados (aba Dívidas): ' + negS.map(d => d.n).join(', ') + '.' : 'Quando pagar, marque como pago (pode ser outro valor: o app recalcula).') + (l.car === 'amort' && R.sug.carAntec ? ' Antecipa ' + R.sug.carAntec.n + ' parcela' + (R.sug.carAntec.n > 1 ? 's' : '') + ' do fim (economia de ' + f(R.sug.carAntec.face - R.sug.carAntec.custo) + ').' : '') : l.car === 'neg' && R.neg[ym].pagas.length ? 'Pagos: ' + R.neg[ym].pagas.map(d => d.n).join(', ') : l.car === 'amort' ? textoAntec(ym) : 'Calculado sozinho (aba Dívidas)', pg = l.car !== 'neg' && v > 0.005 && CF.situacao(S, l, ym, v).estado === 'pago';
+        const tt = l.car === 'neg' && negPago(ym) ? 'Pagos (extrato ou marcados na lista): ' + R.neg[ym].pagas.map(d => d.n).join(', ') : sug ? `💡 Sugestão do app para ${ml(ym)}: ${f(v)}. Ainda ${conta > 0.005 ? 'só ' + f(conta) + ' foi pago' : 'não foi pago'}, por isso ${conta > 0.005 ? 'só isso entra' : 'não entra'} no resumo. ` + (l.car === 'neg' ? 'Quando pagar um acordo, marque-o como pago na lista de negativados (aba Dívidas): ' + negS.map(d => d.n).join(', ') + '.' : 'Quando pagar, marque como pago (pode ser outro valor: o app recalcula).') + (l.car === 'amort' && R.sug.carAntec ? ' Antecipa ' + R.sug.carAntec.n + ' parcela' + (R.sug.carAntec.n > 1 ? 's' : '') + ' do fim (economia de ' + f(R.sug.carAntec.face - R.sug.carAntec.custo) + ').' : '') : l.car === 'neg' && R.neg[ym].pagas.length ? 'Pagos: ' + R.neg[ym].pagas.map(d => d.n).join(', ') : l.car === 'amort' ? textoAntec(ym) : 'Calculado sozinho (aba Dívidas)', pg = l.car === 'neg' ? negPago(ym) : v > 0.005 && CF.situacao(S, l, ym, v).estado === 'pago';
         return `<td class="auto${cur}${pg ? ' pg-ok' : ''}${sug ? ' sug' : ''}" data-t="cv|${esc(l.id)}|${ym}"${l.car !== 'neg' && v > 0.005 ? ` data-pg="${esc(l.id)}|${ym}"` : ''} title="${esc(tt)}"${sug ? ' aria-label="' + esc('Sugestão, ainda não paga: ' + NUM.format(v)) + '"' : ''}>${v > 0.005 ? '<span class="cx">' + (sug ? '<i class="sug-ic" aria-hidden="true">💡</i>' : '') + NUM.format(v) + '</span>' : '<span class="cx vz">—</span>'}</td>`; }
       if (l.pc) { const v = CF.valorLinha(l, ym), p = CF.parcelaDe(l, ym), pg = v > 0.005 && CF.situacao(S, l, ym, v).estado === 'pago'; return `<td class="auto${cur}${pg ? ' pg-ok' : ''}"${v ? ` data-pg="${esc(l.id)}|${ym}"` : ''}>${v ? '<span class="pcx">' + NUM.format(v) + '<small class="xn">' + p + '</small></span>' : '<span class="cx vz">—</span>'}</td>`; }
       const v = CF.valorLinha(l, ym), sit = CF.situacao(S, l, ym, v), sobre = l.rec && l.v[ym] !== undefined;
@@ -825,7 +825,7 @@
       rows += `<tr class="gh g-${esc(g.id)}${fc ? ' fech' : ''}"><th scope="row"><div class="ghc"><button class="gtg" data-gtg="${esc(g.id)}" aria-expanded="${!fc}" title="${esc(dicaGrupo(g))}"><i class="chev" aria-hidden="true"></i><span class="gn">${esc(g.n)}</span></button>${botaoFatura(g, M.includes(A) ? A : M[0])}<button class="addb add2" data-add="${esc(g.id)}" data-dica="+ Adicionar em ${esc(g.n)}" aria-label="Adicionar em ${esc(g.n)}"><span aria-hidden="true">+</span></button></div></th>${ARQ.map(ym => `<td class="arq">${totArq(g, ym) ? f(totArq(g, ym)) : '—'}</td>`).join('')}${M.map(ym => `<td class="${ym === A ? 'cur' : ''}${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? ' zero' : ''}" data-t="g|${esc(g.id)}|${ym}"${g.cartao ? ` data-gpg="${esc(g.id)}|${ym}"` : ''}>${Math.abs(R.g[g.id + '|' + ym]) < 0.005 ? '—' : f(R.g[g.id + '|' + ym])}</td>`).join('')}</tr>`;
       if (fc) return;
       if (!g.lines.length) rows += `<tr class="g-${esc(g.id)} vazia"><th scope="row" colspan="1"><span class="mute small">${g.cartao ? 'Nenhuma compra ainda · use o <b>+</b> do cartão' : 'Nada aqui ainda.'}</span></th>${ARQ.map(() => '<td class="arq"></td>').join('')}${M.map(() => '<td></td>').join('')}</tr>`;
-      g.lines.forEach(l => { rows += `<tr class="g-${esc(g.id)}"><th scope="row"><div class="lcell"><span class="ic3">${botaoPago(l, M.includes(A) ? A : M[0])}<button class="mv" data-up="${esc(l.id)}" title="Subir" aria-label="Subir ${esc(l.n)}">▲</button>${l.car ? `<span class="ico-auto" title="Calculado sozinho">${ICON.auto}</span>` : `<button class="lixo" data-del="${esc(l.id)}" title="Excluir linha" aria-label="Excluir ${esc(l.n)}">${ICON.lixo}</button>`}<button class="mv" data-dn="${esc(l.id)}" title="Descer" aria-label="Descer ${esc(l.n)}">▼</button></span><button class="ln" data-ed="${esc(l.id)}" title="${esc(dicaLinha(g, l))}">${esc(l.n)}${l.d || l.pc || l.rec || l.ano || isAuto(l) ? ` <small class="ln-m">${[l.d ? 'dia ' + l.d : '', l.pc ? l.pc.n + 'x' : '', l.rec ? (l.rec.cada === 1 ? '↻' : '↻' + l.rec.cada + 'm') : '', l.ano ? '📅 ' + CF.MN[l.ano.mes - 1] + ' · ' + f0(l.ano.total) + '/ano' : '', isAuto(l) ? '⚙' : ''].filter(Boolean).join(' ')}</small>` : ''}</button></div></th>${ARQ.map(ym => cArq(l, ym)).join('')}${M.map(ym => cell(l, ym)).join('')}</tr>`; });
+      g.lines.forEach(l => { rows += `<tr class="g-${esc(g.id)}"><th scope="row"><div class="lcell"><span class="ic3">${botaoPago(l, M.includes(A) ? A : M[0])}<button class="mv" data-up="${esc(l.id)}" title="Subir" aria-label="Subir ${esc(l.n)}">▲</button>${l.car ? `<span class="ico-auto" title="Calculado sozinho">${ICON.auto}</span>` : `<button class="lixo" data-del="${esc(l.id)}" title="Excluir linha" aria-label="Excluir ${esc(l.n)}">${ICON.lixo}</button>`}<button class="mv" data-dn="${esc(l.id)}" title="Descer" aria-label="Descer ${esc(l.n)}">▼</button></span><button class="ln" data-ed="${esc(l.id)}" title="${esc(dicaLinha(g, l))}">${esc(l.n)}${l.d || l.pc || l.rec || l.ano || isAuto(l) ? ` <small class="ln-m">${[l.d ? 'dia ' + l.d : '', l.pc ? l.pc.n + 'x' : '', l.rec ? (l.rec.cada === 1 ? '↻' : '↻' + l.rec.cada + 'm') : '', l.ano ? '📅 ' + CF.MN[l.ano.mes - 1].toLowerCase() : '', isAuto(l) ? '⚙' : ''].filter(Boolean).join(' ')}</small>` : ''}</button></div></th>${ARQ.map(ym => cArq(l, ym)).join('')}${M.map(ym => cell(l, ym)).join('')}</tr>`; });
       histDe(g.id).forEach(h => { rows += linhaHist(h, 'g-' + esc(g.id)); });
     });
     { const fora = histDe('__fora'); if (fora.length) { rows += `<tr class="gh hist"><th scope="row"><div class="ghc"><span class="gn">Blocos já excluídos</span></div></th>${ARQ.map(ym => { const t = CF.fixo(fora.reduce((a, h) => a + (h.v[ym] || 0), 0)); return `<td class="arq">${t ? f(t) : '—'}</td>`; }).join('')}${M.map(() => '<td></td>').join('')}</tr>`; fora.forEach(h => { rows += linhaHist(h, ''); }); } }
@@ -834,7 +834,7 @@
     const contasMes = ym => R.sai[ym] - adiMes(ym);
     /* detalhe de "Para as dívidas": só as partes que existem em algum mês; nos acordos, o nome de quem foi pago */
     const subDiv = () => [['car', '· ' + NF() + ' (adiantar)', ym => R.car[ym] ? R.car[ym].amo : 0], ['cons', '· consignado (adiantar)', ym => R.cons[ym] ? R.cons[ym].amo : 0], ...(S.emps || []).map(e => ['e', '· ' + e.n + ' (adiantar)', ym => R.emp[e.id] && R.emp[e.id][ym] ? R.emp[e.id][ym].amo : 0]), ['neg', '· acordos negativados', ym => R.neg[ym] ? R.neg[ym].tot : 0]]
-      .filter(([, , fn]) => M.some(ym => fn(ym) > 0.005)).map(([k, lab, fn]) => `<tr class="tot t-sub"><th scope="row">${esc(lab)}</th>${ARQ.map(() => '<td class="arq"></td>').join('')}${M.map(ym => { const v = fn(ym), nm = k === 'neg' && R.neg[ym] ? R.neg[ym].pagas.map(d => d.n + (d.prio ? ' ⚡' : '')).join(', ') : ''; const qt = k === 'neg' && R.neg[ym] ? R.neg[ym].pagas.length : 0; return `<td class="${ym === A ? 'cur' : ''}"${nm ? ` title="Pagos: ${esc(nm)}"` : ''}>${v > 0.005 ? f(v) + (qt ? ` <small class="qt" aria-label="${qt} acordo${qt > 1 ? 's' : ''}: ${esc(nm)}">${qt}×</small>` : '') : '—'}</td>`; }).join('')}</tr>`).join('');
+      .filter(([, , fn]) => M.some(ym => fn(ym) > 0.005)).map(([k, lab, fn]) => `<tr class="tot t-sub"><th scope="row">${esc(lab)}</th>${ARQ.map(() => '<td class="arq"></td>').join('')}${M.map(ym => { const v = fn(ym), nm = k === 'neg' && R.neg[ym] ? R.neg[ym].pagas.map(d => d.n + (d.prio ? ' ⚡' : '')).join(', ') : ''; const qt = k === 'neg' && R.neg[ym] ? R.neg[ym].pagas.length : 0; return `<td class="${ym === A ? 'cur' : ''}"${nm ? ` title="Pagos: ${esc(nm)}"` : ''}>${v > 0.005 ? f(v) + (qt ? ` <small class="qt" aria-label="${qt} acordo${qt > 1 ? 's' : ''}: ${esc(nm)}">${qt} acordo${qt > 1 ? 's' : ''}</small>` : '') : '—'}</td>`; }).join('')}</tr>`).join('');
     const linhaR = (lab, key, fn, c2, colr, tit) => `<tr class="tot ${c2 || ''}"><th scope="row" title="${esc(tit || '')}">${lab}</th>${ARQ.map(() => '<td class="arq">—</td>').join('')}${M.map(ym => { const v = CF.fixo(fn(ym)); return `<td class="${colr ? (Math.abs(v) < 0.005 ? 'zero' : cls(v)) : ''}${ym === A ? ' cur' : ''}">${['adi', 'dog', 'fun'].includes(key) && v < 0.005 ? '—' : colr ? (Math.abs(v) < 0.005 ? 'R$ 0,00' : fs(v)) : f(v)}</td>`; }).join('')}</tr>`;
     const sumRow = (lab, key, colr, c2, arqKey) => `<tr class="tot ${c2 || ''}"><th scope="row">${lab}</th>${ARQ.map(ym => `<td class="arq">${a2(ym)[arqKey] != null ? f(a2(ym)[arqKey]) : '—'}</td>`).join('')}${M.map(ym => `<td data-t="${key}|${ym}" class="${colr ? cls(R[key][ym]) : ''}${ym === A ? ' cur' : ''}">${colr ? fs(R[key][ym]) : f(R[key][ym])}</td>`).join('')}</tr>`;
     const todosAb = !fech.length, todosFe = S.groups.every(g => fech.includes(g.id));
@@ -865,7 +865,7 @@
         if (D.soLeitura()) { volta(); return toast('Esta janela está só para leitura.'); }
         const vazio = !inp.value.trim(), v = vazio ? 0 : lerCampo(inp); if (v === null) return volta();
         D.antesDeMudar(S);
-        if (l.rec) { if (vazio) delete l.v[ym]; else l.v[ym] = v; }   // na linha que repete, 0 digitado = "neste mês não tem"
+        if (l.rec || l.ano) { if (vazio) delete l.v[ym]; else l.v[ym] = v; }   // na linha que repete, 0 digitado = "neste mês não tem"
         else if (v) l.v[ym] = v; else delete l.v[ym];
         volta(); inp.classList.toggle('sobre', !!(l.rec && l.v[ym] !== undefined)); salvar(); atualizarNumeros();
       };
@@ -926,7 +926,7 @@
   function rMesesLista() {
     const M = S.months; if (!M.includes(sel)) sel = M.includes(H.ativa) ? H.ativa : M[0]; const k = M.indexOf(sel), A = H.ativa, fech = gruposFechados();
     const valorCel = l => {
-      if (isAuto(l)) { const v = CF.sugerido(R, l, sel), pv = valorDoMes(l, sel), pg = l.car !== 'neg' && pv > 0.005 && CF.situacao(S, l, sel, pv).estado === 'pago'; return `<span class="mv-auto${pg ? ' pg-ok' : ''}"${l.car !== 'neg' && pv > 0.005 ? ` data-pg="${esc(l.id)}|${sel}"` : ''} title="Calculado sozinho (aba Dívidas)">${v > 0.005 ? f(v) : '—'}${pg ? '' : ''}</span>`; }
+      if (isAuto(l)) { const v = CF.sugerido(R, l, sel), pv = valorDoMes(l, sel), pg = l.car === 'neg' ? negPago(sel) : pv > 0.005 && CF.situacao(S, l, sel, pv).estado === 'pago'; return `<span class="mv-auto${pg ? ' pg-ok' : ''}"${l.car !== 'neg' && pv > 0.005 ? ` data-pg="${esc(l.id)}|${sel}"` : ''} title="Calculado sozinho (aba Dívidas)">${v > 0.005 ? f(v) : '—'}${pg ? '' : ''}</span>`; }
       if (l.pc) { const v = CF.valorLinha(l, sel), pg = v > 0.005 && CF.situacao(S, l, sel, v).estado === 'pago'; return v ? `<span class="mv-pc${pg ? ' pg-ok' : ''}" data-pg="${esc(l.id)}|${sel}"><span class="pcx">${NUM.format(v)}<small class="xn">${CF.parcelaDe(l, sel)}</small></span>${pg ? '' : ''}</span>` : '<span class="mv-auto">—</span>'; }
       const v = CF.valorLinha(l, sel), sit = CF.situacao(S, l, sel, v), sobre = l.rec && l.v[sel] !== undefined;
       const marca = sit.estado === 'pago' ? (Math.abs(sit.dif) > 0.005 || v < 0.005 ? chipPago(l, sel, sit, 'rl ok') : '') : sit.estado === 'parcial' ? chipPago(l, sel, sit, 'rl') : '';
@@ -964,7 +964,7 @@
     $$('#v-meses input.in[data-l]').forEach(inp => inp.onchange = () => {
       const [, l] = linha(inp.dataset.l); if (!l) return; const ym = inp.dataset.m;
       const vazio = !inp.value.trim(), v = vazio ? 0 : lerCampo(inp); if (v === null) return render();
-      commit(s => { const [, x] = (() => { for (const g of s.groups) for (const y of g.lines) if (y.id === l.id) return [g, y]; return []; })(); if (!x) return; if (x.rec) { if (vazio) delete x.v[ym]; else x.v[ym] = v; } else if (v) x.v[ym] = v; else delete x.v[ym]; });
+      commit(s => { const [, x] = (() => { for (const g of s.groups) for (const y of g.lines) if (y.id === l.id) return [g, y]; return []; })(); if (!x) return; if (x.rec || x.ano) { if (vazio) delete x.v[ym]; else x.v[ym] = v; } else if (v) x.v[ym] = v; else delete x.v[ym]; });
     });
     const mexer = (id, d) => commit(st => { for (const g of st.groups) { const kk = g.lines.findIndex(x => x.id === id); if (kk < 0) continue; let jj = kk + d; while (jj >= 0 && jj < g.lines.length && g.lines[jj].car) jj += d; if (jj < 0 || jj >= g.lines.length) return; const [x] = g.lines.splice(kk, 1); g.lines.splice(jj, 0, x); return; } });
     $$('#v-meses [data-up]').forEach(b => b.onclick = () => mexer(b.dataset.up, -1));
@@ -1070,21 +1070,47 @@
       liga(); setTimeout(() => { const e = o.querySelector('[data-rv]'); if (e) e.focus(); }, 50);
     });
   }
+  // acordos do mês: verde quando todos já foram pagos de verdade (importados do extrato ou marcados na lista)
+  const negPago = ym => { const p = R.neg[ym] && R.neg[ym].pagas; return !!(p && p.length && p.every(d => d.st === 'quitada' && d.pago && d.pago.ym === ym)); };
   const ehAvos = g => !!g && (g.id === 'avos' || !!g.avos);
   const SUG_ANO = ['IPVA', 'Licenciamento', 'Seguro do carro', 'Manutenção / revisão do carro', 'Pneus', 'IPTU', 'Seguro da casa', 'Microsoft 365 (anual)', 'Streaming (plano anual)', 'Antivírus (anual)', 'Anuidade do cartão', 'Material escolar', 'Presentes de fim de ano'];
   /* 12 avos: a conta chega uma vez por ano; o app separa 1/12 dela todo mês (e no mês em que vence, paga com o separado) */
-  function camposAno(l) { const a = l && l.ano || {}, M = S.months, A = H.ativa;
-    return `<div class="form"><label>Valor por ano (R$)<input type="text" class="in" id="ay" inputmode="decimal" value="${a.total ? NUM.format(a.total) : ''}" placeholder="ex.: 1.200,00">${DICA('O total que vocês pagam por ano. Se paga em parcelas no ano (ex.: IPVA em 3x), some tudo.')}</label>
-      <label>Vence em<select id="am">${MESES_LONGOS.map((n, i) => `<option value="${i + 1}" ${(a.mes || 1) === i + 1 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+  function camposAno(l) { const a = l && l.ano || {}, M = S.months, A = H.ativa, livre = a.modo === 'livre';
+    return `<div class="form"><label>Valor total da conta (R$)<input type="text" class="in" id="ay" inputmode="decimal" value="${a.total ? NUM.format(a.total) : ''}" placeholder="ex.: 2.900,00">${DICA('Quanto a conta custa no ano. Se o banco ou o governo divide (ex.: IPVA em 3x), some tudo.')}</label>
+      <label>Vence (paga) em<select id="am">${MESES_LONGOS.map((n, i) => `<option value="${i + 1}" ${(a.mes || 1) === i + 1 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label>Começa a separar em<select id="ai">${opts(M, a.ini && M.includes(a.ini) ? a.ini : M.includes(A) ? A : M[0])}</select></label></div>
+      <fieldset class="rg-modo"><legend><b>Como separar até o vencimento?</b></legend>
+        <label class="chk"><input type="radio" name="amo" value="igual" ${livre ? '' : 'checked'}><span><b>Partes iguais</b> em cada mês (12 avos)</span></label>
+        <label class="chk"><input type="radio" name="amo" value="livre" ${livre ? 'checked' : ''}><span><b>Eu digo quanto em cada mês</b> (ex.: um pouco agora e o resto no mês seguinte)</span></label></fieldset>
+      <div id="a-livre" class="form a-livre"></div>
       <p class="small mute" id="ap" style="margin:4px 0 0"></p>`; }
-  function lerAno(o) { const v = CF.lerNumero(o.querySelector('#ay').value || ''); if (!v.ok || !(v.valor > 0)) { toast('Informe o valor por ano.'); return null; } return { total: v.valor, mes: +o.querySelector('#am').value, ini: o.querySelector('#ai').value }; }
-  function ligarAno(o) { const ver = () => { const v = CF.lerNumero(o.querySelector('#ay').value || ''); o.querySelector('#ap').innerHTML = v.ok && v.valor > 0 ? `Separa <b>${f(v.valor / 12)}</b> por mês. Em <b>${MESES_LONGOS[+o.querySelector('#am').value - 1]}</b>, pague com o dinheiro separado (não entra de novo na conta do mês).` : ''; }; o.querySelector('#ay').addEventListener('input', ver); o.querySelector('#am').onchange = ver; ver(); }
+  function janelaAno(o) { return CF.anoJanela({ mes: +o.querySelector('#am').value, ini: o.querySelector('#ai').value }); }
+  function lerAno(o) {
+    const v = CF.lerNumero(o.querySelector('#ay').value || ''); if (!v.ok || !(v.valor > 0)) { toast('Informe o valor total da conta.'); return null; }
+    const modo = (o.querySelector('[name=amo]:checked') || {}).value === 'livre' ? 'livre' : 'igual', a = { total: v.valor, mes: +o.querySelector('#am').value, ini: o.querySelector('#ai').value, modo }, vals = {};
+    if (modo === 'livre') for (const e of o.querySelectorAll('[data-alv]')) { const x = CF.lerNumero(e.value || '0'); if (!x.ok || x.valor < 0) { toast('Confira o valor de ' + ml(e.dataset.alv) + '.'); return null; } if (x.valor > 0) vals[e.dataset.alv] = x.valor; }
+    a.vals = vals; return a;
+  }
+  /* grava a conta do ano na linha: no modo livre, os valores digitados da 1ª vez; no igual, o app calcula (tira o que estava digitado) */
+  function gravarAno(x, a) { const { vals } = a, J = CF.anoJanela(a); delete a.vals; x.ano = { total: a.total, mes: a.mes, ini: a.ini, modo: a.modo, fim: x.ano && x.ano.fim || undefined }; if (!x.ano.fim) delete x.ano.fim; delete x.rec;
+    Object.keys(x.v).forEach(ym => { if (ym >= a.ini) delete x.v[ym]; }); if (a.modo === 'livre') J.meses.forEach(ym => { if (vals[ym]) x.v[ym] = vals[ym]; }); }
+  function ligarAno(o, l) {
+    const desenhaLivre = () => { const box = o.querySelector('#a-livre'), livre = (o.querySelector('[name=amo]:checked') || {}).value === 'livre'; if (!livre) { box.innerHTML = ''; box.hidden = true; ver(); return; }
+      const J = janelaAno(o), ant = {}; box.querySelectorAll('[data-alv]').forEach(e => { ant[e.dataset.alv] = e.value; });
+      box.hidden = false; box.innerHTML = J.meses.map(ym => `<label>Separar em ${ml(ym)}<input type="text" class="in" data-alv="${ym}" inputmode="decimal" placeholder="0,00" value="${esc(ant[ym] != null ? ant[ym] : l && l.v[ym] ? NUM.format(l.v[ym]) : '')}"></label>`).join('') || '<p class="small">Vence logo no mês de início: não há meses antes para separar.</p>';
+      box.querySelectorAll('[data-alv]').forEach(e => e.addEventListener('input', ver)); ver(); };
+    const ver = () => { const v = CF.lerNumero(o.querySelector('#ay').value || ''), J = janelaAno(o), livre = (o.querySelector('[name=amo]:checked') || {}).value === 'livre', vm = MESES_LONGOS[+o.querySelector('#am').value - 1];
+      if (!(v.ok && v.valor > 0)) { o.querySelector('#ap').innerHTML = ''; return; }
+      if (livre) { const soma = [...o.querySelectorAll('[data-alv]')].reduce((t, e) => { const x = CF.lerNumero(e.value || '0'); return t + (x.ok ? x.valor : 0); }, 0), dif = CF.fixo(v.valor - soma);
+        o.querySelector('#ap').innerHTML = `Separado até ${ml(J.venc)}: <b>${f(soma)}</b> de ${f(v.valor)} ${Math.abs(dif) < 0.005 ? '<b class="pos">✓ fecha</b>' : dif > 0 ? `<b class="neg">faltam ${f(dif)}</b>` : `<b class="neg">passou ${f(-dif)}</b>`}. Depois de ${vm}, o app separa <b>${f(v.valor / 12)}</b> por mês para o ano seguinte.`; }
+      else o.querySelector('#ap').innerHTML = J.meses.length ? `Separa <b>${f(v.valor / J.meses.length)}</b> por mês em ${J.meses.length} ${J.meses.length > 1 ? 'meses' : 'mês'} (${ml(J.meses[0])} a ${ml(J.meses[J.meses.length - 1])}) e paga em <b>${ml(J.venc)}</b> com o separado. Depois, <b>${f(v.valor / 12)}</b> por mês (12 avos).` : `Vence no próprio mês de início: escolha começar antes ou lance o valor no mês.`; };
+    o.querySelector('#ay').addEventListener('input', ver); o.querySelector('#am').onchange = desenhaLivre; o.querySelector('#ai').onchange = desenhaLivre; o.querySelectorAll('[name=amo]').forEach(r => r.onchange = desenhaLivre); desenhaLivre(); ver();
+  }
   function novaAnual(gid) {
     modal('Nova conta do ano (12 avos)', `<div class="form"><label>Nome<input type="text" id="an-n" list="sug-ano" placeholder="ex.: IPVA, Microsoft 365"></label><label>Categoria<select id="an-c">${catOpts('outros')}</select></label></div>${camposAno(null)}<datalist id="sug-ano">${SUG_ANO.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`,
       [{ t: 'Cancelar' }, { t: 'Criar', c: 'pri', fn: o => { const n = o.querySelector('#an-n').value.trim(); if (!n) { toast('Digite um nome'); return false; } const a = lerAno(o); if (!a) return false;
-        commit(s => { s.groups.find(g => g.id === gid).lines.push({ id: uid(), n, v: {}, d: null, cat: o.querySelector('#an-c').value, ano: a }); }, n + ': separa ' + f(a.total / 12) + ' por mês'); } }],
-      o => { ligarAno(o); const cs = o.querySelector('#an-c'); o.querySelector('#an-n').addEventListener('input', e => { if (!cs.dataset.mexeu) cs.value = /ipva|licenc|seguro do carro|pneu|revis|manuten/i.test(e.target.value) ? 'carro' : CF.sugerirCategoria(e.target.value); }); cs.onchange = () => { cs.dataset.mexeu = 1; }; });
+        commit(s => { const l = { id: uid(), n, v: {}, d: null, cat: o.querySelector('#an-c').value }; gravarAno(l, a); s.groups.find(g => g.id === gid).lines.push(l); }, n + ': conta do ano criada'); } }],
+      o => { ligarAno(o, null); const cs = o.querySelector('#an-c'); o.querySelector('#an-n').addEventListener('input', e => { if (!cs.dataset.mexeu) cs.value = /ipva|licenc|seguro do carro|pneu|revis|manuten/i.test(e.target.value) ? 'carro' : CF.sugerirCategoria(e.target.value); }); cs.onchange = () => { cs.dataset.mexeu = 1; }; });
   }
   function novaLinha(gid, direto) {
     const G0 = S.groups.find(g => g.id === gid);
@@ -1125,7 +1151,7 @@
     const pc = l.pc;
     const gEd = S.groups.find(g => g.lines.includes(l)), outrosCartoes = gEd.cartao ? S.groups.filter(g => g.cartao && g !== gEd) : [];
     modal('Editar: ' + l.n, `<div class="form"><label>Nome<input type="text" id="en" value="${esc(l.n)}"></label>${gEd.tipo === 'in' ? htmlReceb(l.receb, 'e') + '<input type="hidden" id="ed" value="">' : `<label>Dia de vencimento (1 a 31)<input type="text" id="ed" inputmode="numeric" value="${l.d || ''}"></label>`}${gEd.tipo === 'out' ? `<label>Categoria<select id="ecat">${catOpts(l.cat)}</select></label>` : ''}${outrosCartoes.length ? `<label>Cartão<select id="ecart"><option value="">${esc(gEd.n)} (atual)</option>${outrosCartoes.map(g => `<option value="${esc(g.id)}">Mover para ${esc(g.n)}</option>`).join('')}</select></label>` : ''}</div>
-   ${l.ano || (ehAvos(gEd) && !pc && !l.rec) ? `<h4>📅 Conta do ano (12 avos)</h4>${l.ano ? '' : '<p class="small mute" style="margin:0 0 6px">Preencha para o app separar 1/12 por mês (os valores digitados nos meses daqui para frente são trocados por isso).</p>'}${camposAno(l)}` : ''}
+   ${l.ano || (ehAvos(gEd) && !pc && !l.rec) ? `<h4>📅 Conta do ano (12 avos)</h4>${l.ano ? '' : '<p class="small mute" style="margin:0 0 6px">Preencha para o app separar o dinheiro até o vencimento (os valores digitados nos meses daqui para frente são trocados por isso).</p>'}${camposAno(l)}` : ''}
    ${l.ano ? '' : pc ? `<h4>Parcelamento</h4><div class="form"><label>Valor da parcela<input type="text" class="in" id="pv" inputmode="decimal" value="${NUM.format(pc.valor)}"></label><label>Nº de parcelas<input type="text" class="in" id="pn" inputmode="numeric" value="${pc.n}"></label><label>1ª parcela em<select id="pi">${opts([...new Set([pc.ini, ...M])].sort(), pc.ini)}</select></label></div>`
         : l.rec ? `<h4>Repete sozinho</h4><div class="form"><label>Valor<input type="text" class="in" id="rv" inputmode="decimal" value="${NUM.format(l.rec.valor)}"></label><label>Frequência<select id="rc">${CADAS.map(([c, t]) => `<option value="${c}" ${c === l.rec.cada ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Desde<select id="ri">${opts([...new Set([l.rec.ini, ...M])].sort(), l.rec.ini)}</select></label></div><p class="small mute">Um valor digitado direto num mês da tabela vale só para aquele mês.</p>`
         : `<h4>Repetir um valor em vários meses</h4><div class="form"><label>Valor<input type="text" id="fv" inputmode="decimal" placeholder="0,00"></label><label>De<select id="fa">${opts(M, M[0])}</select></label><label>Até<select id="fb">${opts(M, M[M.length - 1])}</select></label></div>
@@ -1141,7 +1167,7 @@
           const ecart = o.querySelector('#ecart'); if (ecart && ecart.value) { const gd = S.groups.find(g => g.id === ecart.value); D.antesDeMudar(S); gEd.lines = gEd.lines.filter(x => x !== l); gd.lines.push(l); toast('Movido para ' + gd.n); }
           if (o.querySelector('#ay') && (l.ano || o.querySelector('#ay').value.trim())) {
             const a = lerAno(o); if (!a) return false;
-            commit(s => { const [, x] = linha(id); x.n = n; x.d = d; x.ano = Object.assign({}, x.ano, a); delete x.rec; Object.keys(x.v).forEach(ym => { if (ym >= a.ini) delete x.v[ym]; }); }, n + ': separa ' + f(a.total / 12) + ' por mês');
+            commit(s => { const [, x] = linha(id); x.n = n; x.d = d; gravarAno(x, a); }, n + ': conta do ano atualizada');
           } else if (pc) {
             const v = CF.lerNumero(o.querySelector('#pv').value), nn = parseInt(o.querySelector('#pn').value, 10);
             if (!v.ok || v.valor <= 0 || !(nn >= 1)) { toast('Confira o valor e o nº de parcelas.'); return false; }
@@ -1161,7 +1187,7 @@
           }
         }
       }], (o, fechar) => {
-        ligarReceb(o, 'e'); if (o.querySelector('#ay')) ligarAno(o);
+        ligarReceb(o, 'e'); if (o.querySelector('#ay')) ligarAno(o, l);
         o.querySelector('#zb').onclick = () => {
           const z = o.querySelector('#zz').value;
           commit(s => { const [, x] = linha(id); if (x.ano) x.ano.fim = CF.prevYm(z); if (x.pc) { x.pc.n = Math.max(0, Math.min(x.pc.n, CF.entreMeses(x.pc.ini, z))); if (!x.pc.n) delete x.pc; } if (x.rec) { x.rec.fim = CF.prevYm(z); if (x.rec.fim < x.rec.ini) delete x.rec; } Object.keys(x.v).forEach(ym => { if (ym >= z) delete x.v[ym]; }); x.naoRepetir = true; }, '"' + l.n + '" encerrado a partir de ' + ml(z));
@@ -1219,6 +1245,7 @@
     if (CF.AUTO.includes(l.car)) t.push('Calculado sozinho pelo app');
     else if (g.tipo === 'in') { t.push('Entrada'); if (l.d) t.push('cai dia ' + l.d); }
     else { t.push('Categoria: ' + nomeCat(l.cat || 'outros') + ((l.cat || 'outros') === 'outros' ? ' (clique para trocar)' : '')); if (l.d && !g.cartao) t.push('vence dia ' + l.d); }
+    if (l.ano) { const J = CF.anoJanela(l.ano), sep = J.meses.filter(y => S.months.includes(y)).reduce((x, y) => x + CF.valorLinha(l, y), 0); t.push('Conta do ano: ' + f(l.ano.total) + ', paga em ' + MESES_LONGOS[l.ano.mes - 1] + (l.ano.modo === 'livre' ? ' · 1ª vez: separado ' + f(sep) + ' até ' + ml(J.venc) : '') + ' · depois ' + f(l.ano.total / 12) + ' por mês'); }
     if (l.pc && +l.pc.n > 1) t.push('parcelado em ' + l.pc.n + 'x'); else if (l.rec && !l.car) t.push((l.rec.cada || 1) === 1 ? '↻ repete todo mês' : '↻ repete a cada ' + l.rec.cada + ' meses');
     if (!/clique para trocar/.test(t[0])) t.push('clique para editar');
     return t.join(' · ');
@@ -2245,13 +2272,13 @@
         <li><b>+ Adicionar</b> ao lado do nome de cada grupo acrescenta uma linha; nos cartões, pergunta se é compra (à vista ou parcelada) ou cobrança de todo mês.</li></ul>
         <h3>💡 Mês atual: sugestão × o que foi pago</h3>
         <p>No mês atual, o dinheiro <b>extra</b> para as dívidas (adiantar o carro, o consignado, um empréstimo, pagar acordos) aparece como <b>sugestão</b>: caixinha amarela tracejada com 💡. Ela <b>não entra</b> no resumo nem no Guardado enquanto não for paga — o resumo mostra a linha <b>💡 sugerido, ainda não pago</b>. As parcelas normais continuam contando como qualquer conta.</p>
-        <ul><li>Pagou o sugerido? Marque a caixinha como paga.</li><li>Pagou <b>outro valor</b> (antecipou mais parcelas, ou menos)? Marque como pago informando o valor: o app recalcula o saldo, quando quita e os meses seguintes.</li><li>Quer <b>quitar o consignado</b> (ou outra dívida) de uma vez? Marque o pagamento na linha dela com o valor que o banco deu para quitar. Antes, dá para testar no <b>E se… → Quitar de uma vez</b>.</li><li>Acordos de negativados: marque cada acordo como pago na lista (aba Dívidas).</li></ul>
+        <ul><li>Pagou o sugerido? Marque a caixinha como paga.</li><li>Pagou <b>outro valor</b> (antecipou mais parcelas, ou menos)? Marque como pago informando o valor: o app recalcula o saldo, quando quita e os meses seguintes.</li><li>Quer <b>quitar o consignado</b> (ou outra dívida) de uma vez? Marque o pagamento na linha dela com o valor que o banco deu para quitar. Antes, dá para testar no <b>E se… → Quitar de uma vez</b>.</li><li>Acordos de negativados: os que vieram do extrato já contam como pagos (a caixinha fica verde); os outros, marque como pagos na lista (aba Dívidas).</li></ul>
         <h3>Guardado no fim do mês</h3>
         <p>É quanto fica na conta no fim de cada mês. Começa com o que já estava em conta (<b>🏦 Em conta antes de…</b>, no alto da tabela) e soma a sobra de cada mês. Por isso, no 1º mês ele só é igual à sobra se esse campo estiver em zero. Passe o mouse no valor para ver a conta.</p>
         <h3>📅 Contas do ano (12 avos)</h3>
-        <p>IPVA, seguro, manutenção, IPTU, Microsoft 365, streaming no plano anual… Contas que chegam uma vez por ano. Crie o bloco em <b>⚙️ Configurações → Blocos e cartões → + Novo bloco ou cartão → 📅 Contas do ano</b> e use o <b>+</b> dele para cada conta: informe o <b>valor por ano</b> e o <b>mês em que vence</b>. O app separa <b>1/12</b> todo mês; no mês do vencimento, paga-se com o separado. Se vocês venderem o carro (E se… ou de verdade), as contas do carro saem sozinhas e as outras continuam. Uma linha antiga do bloco (com o valor só no mês de pagar) vira 12 avos pelo ✏️ dela.</p>
+        <p>IPVA, seguro, manutenção, IPTU, Microsoft 365, streaming no plano anual… Contas que chegam uma vez por ano. Crie pela aba <b>Cartões → + Conta do ano</b> (ou em ⚙️ Configurações → Blocos e cartões → + Novo bloco ou cartão → 📅 Contas do ano) e use o <b>+</b> do bloco para cada conta: informe o <b>valor total</b> e o <b>mês em que vence</b>. Escolham <b>como separar até o vencimento</b>: em <b>partes iguais</b> (o app divide pelos meses que faltam) ou <b>eu digo quanto em cada mês</b> (ex.: IPVA de janeiro: R$ 725 em novembro e R$ 2.175 em dezembro — o app mostra se a soma fecha). Depois do 1º vencimento, separa <b>1/12</b> por mês para o ano seguinte. No mês do vencimento, paga-se com o separado. Para mudar um mês, digite o novo valor na caixinha (0 = nada naquele mês; apagar volta ao valor do app). O quadro também aparece na aba <b>Cartões</b>, com quanto já foi separado de cada conta. Se vocês venderem o carro (E se… ou de verdade), as contas do carro saem sozinhas e as outras continuam. Uma linha antiga do bloco (com o valor só no mês de pagar) vira 12 avos pelo ✏️ dela.</p>
         <h3>O Resumo do mês (no fim da tabela)</h3>
-        <p><b>Entradas − Contas do mês = Sobra antes das dívidas − Para as dívidas = Sobra do mês.</b> Em "Para as dívidas" aparece o detalhe: o adiantamento de cada empréstimo e os acordos pagos (o número, como <b>3×</b>, é quantos acordos; passe o mouse para ver os nomes). A faixa do resumo repete o nome dos meses, para não se perder lá embaixo. Quando a sobra fica em zero, é porque toda ela foi para quitar dívidas mais cedo.</p>
+        <p><b>Entradas − Contas do mês = Sobra antes das dívidas − Para as dívidas = Sobra do mês.</b> Em "Para as dívidas" aparece o detalhe: o adiantamento de cada empréstimo e os acordos pagos (o selo, como <b>3 acordos</b>, diz quantos foram pagos; passe o mouse para ver os nomes). A faixa do resumo repete o nome dos meses, para não se perder lá embaixo. Quando a sobra fica em zero, é porque toda ela foi para quitar dívidas mais cedo.</p>
         ${DQ('Sobra do mês negativa por causa de um acordo à vista? A linha <b>↳ coberto pelo guardado</b> mostra que a diferença foi paga com o dinheiro guardado — não é dívida nova.')}
         <h3>Em conta antes de… e arquivar</h3>
         <p>O quadro azul no canto da tabela é <b>só o dinheiro que vocês tinham antes do primeiro mês</b>. Não coloque nele o que foi pago depois. <b>Arquivar</b> tira o primeiro mês da tabela sem perder nada: compras à vista e parcelas que terminaram saem junto e ficam no histórico (marque <b>Mostrar meses arquivados</b> para ver).</p>
@@ -2511,7 +2538,8 @@
     $('#v-cartoes').innerHTML = `<div class="hero"><div style="flex:1"><h1>Cartões de crédito</h1>
      <p style="margin:6px 0 0">${comoF('cartoes')}</p></div>
      <div class="col"><button class="pri" id="ct-novo">+ Novo cartão</button></div></div>
-    ${donos.map(d => { const cs = cards.filter(g => (g.cartao.dono || 'Sem dono') === d); return `<h2 class="dono">${esc(d)} <span class="cont">${cs.length} ${cs.length === 1 ? 'cartão' : 'cartões'}</span></h2>${cs.map(secao).join('') || `<p class="mute">Nenhum cartão de ${esc(d)}. <button class="lnk" data-ct-novo="${esc(d)}">+ Cadastrar</button></p>`}`; }).join('')}`;
+    ${donos.map(d => { const cs = cards.filter(g => (g.cartao.dono || 'Sem dono') === d); return `<h2 class="dono">${esc(d)} <span class="cont">${cs.length} ${cs.length === 1 ? 'cartão' : 'cartões'}</span></h2>${cs.map(secao).join('') || `<p class="mute">Nenhum cartão de ${esc(d)}. <button class="lnk" data-ct-novo="${esc(d)}">+ Cadastrar</button></p>`}`; }).join('')}
+    ${secContasAno()}`;
     sanfona('ct', null);
     $$('[data-ct-cfg]').forEach(b => b.onclick = () => dadosCartao(b.dataset.ctCfg));
     $$('[data-ct-imp]').forEach(b => b.onclick = () => { impCartao = b.dataset.ctImp; imp = null; janelaImportar(); });
@@ -2523,7 +2551,23 @@
     $$('[data-ct-compra]').forEach(b => b.onclick = () => compraCartao(b.dataset.ctCompra));
     $$('[data-mv]').forEach(e => e.onchange = () => { if (e.value) moverLinha(e.dataset.mv, e.value); });
     $('#ct-novo').onclick = () => dadosCartao(null);
+    $$('[data-ca-ed]').forEach(b => b.onclick = () => editLinha(b.dataset.caEd));
+    if ($('#ca-add')) $('#ca-add').onclick = () => { let g = S.groups.find(ehAvos); if (g) return novaAnual(g.id);
+      commit(s => { const i = s.groups.findIndex(x => x.id === 'div'); s.groups.splice(i < 0 ? s.groups.length : i + 1, 0, { id: 'avos', n: 'Contas do ano (12 avos)', tipo: 'out', avos: true, lines: [] }); }, 'Bloco criado: Contas do ano (12 avos)'); setTimeout(() => novaAnual('avos'), 0); };
     $$('[data-ct-novo]').forEach(b => b.onclick = () => dadosCartao(null, b.dataset.ctNovo));
+  }
+  /* 📅 Contas do ano na aba Cartões: o mesmo bloco da aba Meses, num quadro só (quanto separar, quando vence, quanto já foi separado) */
+  function secContasAno() {
+    const g = S.groups.find(ehAvos), A = S.months.includes(H.ativa) ? H.ativa : S.months[0], L = g ? g.lines.filter(l => !l.car) : [];
+    const linha = l => { if (!l.ano) { const prox = S.months.filter(y => y >= A && CF.valorLinha(l, y) > 0.005)[0]; return `<tr><th scope="row">${esc(l.n)}</th><td>${prox ? ml(prox) : '—'}</td><td class="num">${prox ? f(CF.valorLinha(l, prox)) : '—'}</td><td class="num">${CF.valorLinha(l, A) > 0.005 ? f(CF.valorLinha(l, A)) : '—'}</td><td class="mute small">valor digitado nos meses <button class="lnk" data-ca-ed="${esc(l.id)}">transformar em 12 avos</button></td><td><button class="lnk" data-ca-ed="${esc(l.id)}">✏️</button></td></tr>`; }
+      const a = l.ano, D = CF.proxVenc(a, CF.prevYm(A)); let s0 = D; for (let i = 0; i < 12; i++) s0 = CF.prevYm(s0); if (a.ini > s0) s0 = a.ini;
+      const sep = S.months.filter(y => y >= s0 && y < A).reduce((t, y) => t + CF.valorLinha(l, y), 0), mes = CF.valorLinha(l, A), pct = Math.min(100, (sep + mes) / a.total * 100);
+      return `<tr><th scope="row">${esc(l.n)}<small class="mute">${a.modo === 'livre' ? 'valores escolhidos na 1ª vez' : 'partes iguais'}</small></th><td>${ml(D)}</td><td class="num">${f(a.total)}</td><td class="num"><b>${f(mes)}</b></td><td><span class="bar fina" title="${esc(f(sep + mes) + ' de ' + f(a.total) + ' separados até ' + ml(A))}"><i style="width:${pct}%"></i></span><small class="mute">${f(sep + mes)} de ${f(a.total)}</small></td><td><button class="lnk" data-ca-ed="${esc(l.id)}" aria-label="Editar ${esc(l.n)}">✏️</button></td></tr>`; };
+    const tot = L.reduce((t, l) => t + CF.valorLinha(l, A), 0);
+    return `<section class="card sec ca-sec" aria-label="Contas do ano"><div class="dvm-cab"><h2>📅 Contas do ano (12 avos)</h2><button class="pri" id="ca-add">+ Conta do ano</button></div>
+      <p class="small mute" style="margin:4px 0 8px">IPVA, seguro, manutenção, assinaturas anuais (Microsoft 365, streaming)… O app separa um pouco por mês e, no mês do vencimento, paga-se com o separado. É o mesmo bloco da aba Meses.</p>
+      ${L.length ? `<div class="scroll"><table class="tbl ca-t"><thead><tr><th scope="col">Conta</th><th scope="col">Paga em</th><th scope="col" class="num">Valor</th><th scope="col" class="num">Separar em ${ml(A)}</th><th scope="col">Já separado (até ${ml(A)})</th><th scope="col" aria-label="Editar"></th></tr></thead><tbody>${L.map(linha).join('')}</tbody>
+      <tfoot><tr><th scope="row">Total do mês</th><td></td><td></td><td class="num"><b>${f(tot)}</b></td><td></td><td></td></tr></tfoot></table></div>` : '<p class="mute">Nenhuma conta do ano ainda. Clique em <b>+ Conta do ano</b>.</p>'}</section>`;
   }
   /* ✏️ editar um bloco: cartão → dados do cartão; outros → nome e excluir */
   const BLOCOS_FIXOS = ['rec', 'fix', 'div', 'avos'];
