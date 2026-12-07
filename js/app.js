@@ -2276,7 +2276,7 @@
         <h3>Guardado no fim do mês</h3>
         <p>É quanto fica na conta no fim de cada mês. Começa com o que já estava em conta (<b>🏦 Em conta antes de…</b>, no alto da tabela) e soma a sobra de cada mês. Por isso, no 1º mês ele só é igual à sobra se esse campo estiver em zero. Passe o mouse no valor para ver a conta.</p>
         <h3>📅 Contas do ano (12 avos)</h3>
-        <p>IPVA, seguro, manutenção, IPTU, Microsoft 365, streaming no plano anual… Contas que chegam uma vez por ano. Crie pela aba <b>Cartões → + Conta do ano</b> (ou em ⚙️ Configurações → Blocos e cartões → + Novo bloco ou cartão → 📅 Contas do ano) e use o <b>+</b> do bloco para cada conta: informe o <b>valor total</b> e o <b>mês em que vence</b>. Escolham <b>como separar até o vencimento</b>: em <b>partes iguais</b> (o app divide pelos meses que faltam) ou <b>eu digo quanto em cada mês</b> (ex.: IPVA de janeiro: R$ 725 em novembro e R$ 2.175 em dezembro — o app mostra se a soma fecha). Depois do 1º vencimento, separa <b>1/12</b> por mês para o ano seguinte. No mês do vencimento, paga-se com o separado. Para mudar um mês, digite o novo valor na caixinha (0 = nada naquele mês; apagar volta ao valor do app). O quadro também aparece na aba <b>Cartões</b>, com quanto já foi separado de cada conta. Se vocês venderem o carro (E se… ou de verdade), as contas do carro saem sozinhas e as outras continuam. Uma linha antiga do bloco (com o valor só no mês de pagar) vira 12 avos pelo ✏️ dela.</p>
+        <p>IPVA, seguro, manutenção, IPTU, Microsoft 365, streaming no plano anual… Contas que chegam uma vez por ano. Crie pela aba <b>Metas → + Conta do ano</b> (ou em ⚙️ Configurações → Blocos e cartões → + Novo bloco ou cartão → 📅 Contas do ano) e use o <b>+</b> do bloco para cada conta: informe o <b>valor total</b> e o <b>mês em que vence</b>. Escolham <b>como separar até o vencimento</b>: em <b>partes iguais</b> (o app divide pelos meses que faltam) ou <b>eu digo quanto em cada mês</b> (ex.: IPVA de janeiro: R$ 725 em novembro e R$ 2.175 em dezembro — o app mostra se a soma fecha). Depois do 1º vencimento, separa <b>1/12</b> por mês para o ano seguinte. No mês do vencimento, paga-se com o separado. Para mudar um mês, digite o novo valor na caixinha (0 = nada naquele mês; apagar volta ao valor do app). Na aba <b>Metas</b>, cada conta mostra quanto guardar no mês e quanto já está guardado: ao tirar o dinheiro da conta, toque em <b>Guardei</b>; quando pagar, <b>Paguei / retirar</b>. Contas do quadro antigo passam para o novo com <b>Passar para o novo quadro</b> (o dinheiro guardado vai junto). Se vocês venderem o carro (E se… ou de verdade), as contas do carro saem sozinhas e as outras continuam. Uma linha antiga do bloco (com o valor só no mês de pagar) vira 12 avos pelo ✏️ dela.</p>
         <h3>O Resumo do mês (no fim da tabela)</h3>
         <p><b>Entradas − Contas do mês = Sobra antes das dívidas − Para as dívidas = Sobra do mês.</b> Em "Para as dívidas" aparece o detalhe: o adiantamento de cada empréstimo e os acordos pagos (o selo, como <b>3 acordos</b>, diz quantos foram pagos; passe o mouse para ver os nomes). A faixa do resumo repete o nome dos meses, para não se perder lá embaixo. Quando a sobra fica em zero, é porque toda ela foi para quitar dívidas mais cedo.</p>
         ${DQ('Sobra do mês negativa por causa de um acordo à vista? A linha <b>↳ coberto pelo guardado</b> mostra que a diferença foi paga com o dinheiro guardado — não é dívida nova.')}
@@ -2381,7 +2381,9 @@
         <h3>Plano da sobra</h3>
         <p>Diz para onde vai o que sobra no mês (depois das contas e das dívidas): <b>1º reserva de emergência → as metas</b>, na ordem da lista (▲▼) → <b>investimentos de longo prazo</b>. As contas do ano saem antes. Em cada meta, <b>No máximo por mês</b> limita quanto ela recebe. Quando separarem o dinheiro de verdade, use <b>Separar o de [mês]</b>.</p>
         <h3>Contas do ano (12 avos)</h3>
-        <p>IPVA, IPTU, seguro, material escolar, presentes… Informe o mês em que vence e quanto pagou da última vez (mais o aumento esperado). O app mostra quanto separar por mês. <b>Separar</b> quando guardar; <b>Paguei / retirar</b> quando pagar; <b>Lançar</b> põe o valor estimado no mês certo da planilha.</p>
+        <p>IPVA, IPTU, seguro, manutenção, Microsoft 365, streaming anual… Em <b>+ Conta do ano</b>, informe o valor total, o mês em que vence e como separar (partes iguais ou valores que vocês escolhem). O valor de cada mês entra nas contas da aba Meses (bloco "Contas do ano") e fica <b>guardado</b> para essa finalidade:</p>
+        <ul><li><b>Guardei</b>: tirou o dinheiro da conta e guardou (já vem com o valor do mês).</li><li><b>Paguei / retirar</b>: pagou a conta com o guardado.</li><li>O cartão mostra quanto já está guardado, quanto falta e em que mês paga.</li></ul>
+        <p>Tinham contas no quadro antigo? O botão <b>Passar para o novo quadro</b> transforma cada uma em 12 avos e leva o dinheiro já guardado junto.</p>
         <h3>Metas com dinheiro separado</h3>
         <p>Cada meta tem o próprio saldo: <b>Guardar</b> quando separar de verdade (poupança, CDB, Tesouro, caixinha), <b>Retirar</b> quando usar, <b>Histórico</b> para ver e corrigir. Com <b>Guardo por mês</b> e <b>Rende</b> (já sem imposto), o app calcula quando a meta completa.</p>
         <h3>Compras grandes (imóvel, terreno, carro)</h3>
@@ -2539,7 +2541,7 @@
      <p style="margin:6px 0 0">${comoF('cartoes')}</p></div>
      <div class="col"><button class="pri" id="ct-novo">+ Novo cartão</button></div></div>
     ${donos.map(d => { const cs = cards.filter(g => (g.cartao.dono || 'Sem dono') === d); return `<h2 class="dono">${esc(d)} <span class="cont">${cs.length} ${cs.length === 1 ? 'cartão' : 'cartões'}</span></h2>${cs.map(secao).join('') || `<p class="mute">Nenhum cartão de ${esc(d)}. <button class="lnk" data-ct-novo="${esc(d)}">+ Cadastrar</button></p>`}`; }).join('')}
-    ${secContasAno()}`;
+`;
     sanfona('ct', null);
     $$('[data-ct-cfg]').forEach(b => b.onclick = () => dadosCartao(b.dataset.ctCfg));
     $$('[data-ct-imp]').forEach(b => b.onclick = () => { impCartao = b.dataset.ctImp; imp = null; janelaImportar(); });
@@ -2551,23 +2553,46 @@
     $$('[data-ct-compra]').forEach(b => b.onclick = () => compraCartao(b.dataset.ctCompra));
     $$('[data-mv]').forEach(e => e.onchange = () => { if (e.value) moverLinha(e.dataset.mv, e.value); });
     $('#ct-novo').onclick = () => dadosCartao(null);
-    $$('[data-ca-ed]').forEach(b => b.onclick = () => editLinha(b.dataset.caEd));
-    if ($('#ca-add')) $('#ca-add').onclick = () => { let g = S.groups.find(ehAvos); if (g) return novaAnual(g.id);
-      commit(s => { const i = s.groups.findIndex(x => x.id === 'div'); s.groups.splice(i < 0 ? s.groups.length : i + 1, 0, { id: 'avos', n: 'Contas do ano (12 avos)', tipo: 'out', avos: true, lines: [] }); }, 'Bloco criado: Contas do ano (12 avos)'); setTimeout(() => novaAnual('avos'), 0); };
     $$('[data-ct-novo]').forEach(b => b.onclick = () => dadosCartao(null, b.dataset.ctNovo));
   }
-  /* 📅 Contas do ano na aba Cartões: o mesmo bloco da aba Meses, num quadro só (quanto separar, quando vence, quanto já foi separado) */
+  /* 📅 Contas do ano (12 avos) na aba Metas: dinheiro que sai da conta todo mês e fica guardado para uma finalidade
+     (pagar a conta no mês do vencimento). Vem das linhas do bloco "Contas do ano" da aba Meses. */
+  const linhasAno = () => { const L = []; S.groups.forEach(g => g.lines.forEach(l => { if (!l.car && (ehAvos(g) || l.ano)) L.push(l); })); return L; };
   function secContasAno() {
-    const g = S.groups.find(ehAvos), A = S.months.includes(H.ativa) ? H.ativa : S.months[0], L = g ? g.lines.filter(l => !l.car) : [];
-    const linha = l => { if (!l.ano) { const prox = S.months.filter(y => y >= A && CF.valorLinha(l, y) > 0.005)[0]; return `<tr><th scope="row">${esc(l.n)}</th><td>${prox ? ml(prox) : '—'}</td><td class="num">${prox ? f(CF.valorLinha(l, prox)) : '—'}</td><td class="num">${CF.valorLinha(l, A) > 0.005 ? f(CF.valorLinha(l, A)) : '—'}</td><td class="mute small">valor digitado nos meses <button class="lnk" data-ca-ed="${esc(l.id)}">transformar em 12 avos</button></td><td><button class="lnk" data-ca-ed="${esc(l.id)}">✏️</button></td></tr>`; }
-      const a = l.ano, D = CF.proxVenc(a, CF.prevYm(A)); let s0 = D; for (let i = 0; i < 12; i++) s0 = CF.prevYm(s0); if (a.ini > s0) s0 = a.ini;
-      const sep = S.months.filter(y => y >= s0 && y < A).reduce((t, y) => t + CF.valorLinha(l, y), 0), mes = CF.valorLinha(l, A), pct = Math.min(100, (sep + mes) / a.total * 100);
-      return `<tr><th scope="row">${esc(l.n)}<small class="mute">${a.modo === 'livre' ? 'valores escolhidos na 1ª vez' : 'partes iguais'}</small></th><td>${ml(D)}</td><td class="num">${f(a.total)}</td><td class="num"><b>${f(mes)}</b></td><td><span class="bar fina" title="${esc(f(sep + mes) + ' de ' + f(a.total) + ' separados até ' + ml(A))}"><i style="width:${pct}%"></i></span><small class="mute">${f(sep + mes)} de ${f(a.total)}</small></td><td><button class="lnk" data-ca-ed="${esc(l.id)}" aria-label="Editar ${esc(l.n)}">✏️</button></td></tr>`; };
-    const tot = L.reduce((t, l) => t + CF.valorLinha(l, A), 0);
-    return `<section class="card sec ca-sec" aria-label="Contas do ano"><div class="dvm-cab"><h2>📅 Contas do ano (12 avos)</h2><button class="pri" id="ca-add">+ Conta do ano</button></div>
-      <p class="small mute" style="margin:4px 0 8px">IPVA, seguro, manutenção, assinaturas anuais (Microsoft 365, streaming)… O app separa um pouco por mês e, no mês do vencimento, paga-se com o separado. É o mesmo bloco da aba Meses.</p>
-      ${L.length ? `<div class="scroll"><table class="tbl ca-t"><thead><tr><th scope="col">Conta</th><th scope="col">Paga em</th><th scope="col" class="num">Valor</th><th scope="col" class="num">Separar em ${ml(A)}</th><th scope="col">Já separado (até ${ml(A)})</th><th scope="col" aria-label="Editar"></th></tr></thead><tbody>${L.map(linha).join('')}</tbody>
-      <tfoot><tr><th scope="row">Total do mês</th><td></td><td></td><td class="num"><b>${f(tot)}</b></td><td></td><td></td></tr></tfoot></table></div>` : '<p class="mute">Nenhuma conta do ano ainda. Clique em <b>+ Conta do ano</b>.</p>'}</section>`;
+    const A = S.months.includes(H.ativa) ? H.ativa : S.months[0], L = linhasAno();
+    const card = l => { const vm = CF.valorLinha(l, A), gd = saldoEnv(l.id);
+      if (!l.ano) { const prox = S.months.filter(y => y >= A && CF.valorLinha(l, y) > 0.005)[0];
+        return `<div class="card ca-i"><div class="ca-h"><b>${esc(l.n)}</b><button class="lnk" data-ca-ed="${esc(l.id)}">✏️ transformar em 12 avos</button></div><p class="small mute" style="margin:4px 0 0">Valor digitado nos meses${prox ? ': ' + f(CF.valorLinha(l, prox)) + ' em ' + ml(prox) : ''}. Transformando, o app separa um pouco por mês até o vencimento.</p></div>`; }
+      const a = l.ano, D = CF.proxVenc(a, CF.prevYm(A)), pct = a.total ? Math.min(100, gd / a.total * 100) : 0, pronto = gd >= a.total - 0.005;
+      return `<div class="card ca-i"><div class="ca-h"><b>${esc(l.n)}</b><span class="small mute">paga em <b>${ml(D)}</b> · ${f(a.total)}</span><button class="lnk" data-ca-ed="${esc(l.id)}" aria-label="Editar ${esc(l.n)}">✏️</button></div>
+        <div class="ca-n"><div><small>Guardar em ${ml(A)}</small><b>${vm > 0.005 ? f(vm) : '—'}</b></div><div><small>Já guardado</small><b class="${pronto ? 'pos' : ''}">${f(gd)}</b></div><div><small>Falta</small><b>${pronto ? '<span class="pos">✓ pronto</span>' : f(a.total - gd)}</b></div></div>
+        <div class="bar" role="progressbar" aria-label="Guardado para ${esc(l.n)}" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+        <div class="row" style="margin-top:8px"><button class="pri" data-eg="${esc(l.id)}">Guardei${vm > 0.005 ? ' ' + f0(vm) : ''}</button><button data-er="${esc(l.id)}">Paguei / retirar</button>${(S.envelopes[l.id] || []).length ? `<button class="lnk" data-eh="${esc(l.id)}">Histórico (${S.envelopes[l.id].length})</button>` : ''}</div></div>`; };
+    const tot = L.reduce((t, l) => t + CF.valorLinha(l, A), 0), gTot = L.reduce((t, l) => t + saldoEnv(l.id), 0);
+    return `<section class="sec ca-sec" aria-label="Contas do ano"><div class="dvm-cab"><h2>📅 Contas do ano (12 avos)</h2><button class="pri" id="ca-add">+ Conta do ano</button></div>
+      <p class="mute" style="margin:4px 0 0">IPVA, seguro, manutenção, assinaturas anuais (Microsoft 365, streaming)… Todo mês sai da conta um pouco e fica <b>guardado</b> só para isso; no vencimento, paga-se com o guardado. O valor de cada mês já entra nas contas da aba Meses (bloco "Contas do ano").</p>
+      <div class="card sec anu-top"><div><span class="mute">Guardar em ${ml(A)}</span><b class="num">${f(tot)}</b></div><div><span class="mute">Já guardado</span><b class="num">${f(gTot)}</b></div></div>
+      ${L.length ? `<div class="grid g2 ca-g">${L.filter(l => l.ano).concat(L.filter(l => !l.ano)).map(card).join('')}</div>` : '<div class="card sec"><p class="mute">Nenhuma conta do ano ainda. Clique em <b>+ Conta do ano</b>.</p></div>'}</section>`;
+  }
+  function ligarContasAno() {
+    $$('[data-ca-ed]').forEach(b => b.onclick = () => editLinha(b.dataset.caEd));
+    if ($('#ca-add')) $('#ca-add').onclick = () => { const g = S.groups.find(ehAvos); if (g) return novaAnual(g.id);
+      commit(s => { const i = s.groups.findIndex(x => x.id === 'div'); s.groups.splice(i < 0 ? s.groups.length : i + 1, 0, { id: 'avos', n: 'Contas do ano (12 avos)', tipo: 'out', avos: true, lines: [] }); }, 'Bloco criado: Contas do ano (12 avos)'); setTimeout(() => novaAnual('avos'), 0); };
+    if ($('#an-passar')) $('#an-passar').onclick = passarAnuais;
+  }
+  /* o quadro antigo (envelopes soltos em S.anuais) passa para o novo: cada conta vira uma linha 12 avos, com o dinheiro já guardado */
+  function passarAnuais() {
+    const A = S.months.includes(H.ativa) ? H.ativa : S.months[0], ok = [], sem = [];
+    (S.anuais || []).forEach(x => { const c = contaAno(x), tot = c.est || +x.ultimo || 0; if (!x.mes || !(tot > 0)) sem.push(x.n); else ok.push({ x, tot }); });
+    if (!ok.length) return toast('Preencha o mês e o valor das contas antigas antes (' + sem.join(', ') + ').');
+    confirma('Passar ' + ok.length + ' conta(s) para o novo quadro?', 'Cada uma vira uma linha do bloco "Contas do ano" (aba Meses), separando em partes iguais até o vencimento — dá para mudar no ✏️. O dinheiro já guardado vai junto.' + (sem.length ? ' Ficam de fora, sem mês ou valor: ' + sem.join(', ') + '.' : ''), 'Passar', () => commit(s => {
+      let g = s.groups.find(ehAvos); if (!g) { g = { id: 'avos', n: 'Contas do ano (12 avos)', tipo: 'out', avos: true, lines: [] }; const i = s.groups.findIndex(y => y.id === 'div'); s.groups.splice(i < 0 ? s.groups.length : i + 1, 0, g); }
+      ok.forEach(({ x, tot }) => { let l = null; for (const gg of s.groups) for (const k of gg.lines) if (k.id === x.linha) l = k;
+        if (!l) l = g.lines.find(k => !k.ano && !k.car && k.n.trim().toLowerCase() === String(x.n).trim().toLowerCase()) || null;   // mesma conta já no bloco: aproveita a linha (não duplica)
+        if (!l) { l = { id: uid(), n: x.n, v: {}, d: null, cat: x.cat || CF.sugerirCategoria(x.n) }; g.lines.push(l); }
+        gravarAno(l, { total: CF.fixo(tot), mes: x.mes, ini: A, modo: 'igual', vals: {} });
+        if ((s.envelopes[x.id] || []).length) { s.envelopes[l.id] = (s.envelopes[l.id] || []).concat(s.envelopes[x.id]); delete s.envelopes[x.id]; } });
+      s.anuais = s.anuais.filter(x => !ok.some(o => o.x.id === x.id)); }, ok.length + ' conta(s) do ano no novo quadro'));
   }
   /* ✏️ editar um bloco: cartão → dados do cartão; outros → nome e excluir */
   const BLOCOS_FIXOS = ['rec', 'fix', 'div', 'avos'];
@@ -3165,8 +3190,8 @@
   function htmlAnuais() {
     const L = contasAno(), tot = L.reduce((a, { c }) => a + (c.porMes || 0), 0), sep = L.reduce((a, { c }) => a + c.saldo, 0);
     const linhas = S.groups.filter(g => g.tipo === 'out' && !g.cartao).flatMap(g => g.lines.filter(l => !l.car).map(l => [l.id, g.n + ' · ' + l.n]));
-    return `<section class="sec"><h2>Contas do ano (12 avos)</h2>
-      <p class="mute" style="margin:4px 0 0">IPVA, seguro, IPTU, material escolar… Contas que chegam uma vez por ano. Separando um pouco todo mês, não pesa na hora de pagar.</p>
+    return `<section class="sec"><h2>Contas do ano — quadro antigo</h2>
+      <p class="av" style="margin:6px 0 0">Estas contas são do quadro antigo, que não entra nas contas dos meses. <button class="pri" id="an-passar">Passar para o novo quadro</button> (o dinheiro já guardado vai junto).</p>
       <div class="card sec anu-top"><div><span class="mute">Separar este mês</span><b class="num">${f(tot)}</b></div><div><span class="mute">Já separado</span><b class="num">${f(sep)}</b></div><button class="pri" id="anadd">+ Conta do ano</button></div>
       ${L.length ? `<div class="anu">${L.map(({ x, c }) => {
         const cob = (c.cobertas || []).reduce((a, p) => a + p.v, 0), pct = c.est ? Math.min(100, (c.saldo + (c.jaNoMes || 0) + cob) / c.est * 100) : 0, pronto = c.est > 0 && !c.semMes && c.falta <= 0.005;
@@ -3201,12 +3226,16 @@
         l.v[c.cv] = c.est; }, x.n + ': ' + f(c.est) + ' lançado em ' + ml(c.cv)); });
   }
   function alertaAnuais(ym) {
-    if (ym !== H.ativa || !(S.anuais || []).length) return [];
+    if (ym !== H.ativa) return [];
+    const LN = linhasAno().filter(l => l.ano), totN = LN.reduce((t, l) => t + CF.valorLinha(l, ym), 0), venceN = LN.filter(l => CF.proxVenc(l.ano, CF.prevYm(ym)) === ym && saldoEnv(l.id) < l.ano.total - 0.005);
+    const aN = []; if (venceN.length) aN.push({ n: 'urg', t: `Vence agora: ${venceN.map(l => `<b>${esc(l.n)}</b> (${f(l.ano.total)}, guardado ${f(saldoEnv(l.id))})`).join(', ')}.`, b: ['Ver contas do ano', '#metas'] });
+    if (totN >= 1) aN.push({ n: 'inf', ic: 'info', t: `<b>12 avos:</b> guarde <b>${f(totN)}</b> este mês para as contas do ano (${LN.filter(l => CF.valorLinha(l, ym) > 0.005).map(l => esc(l.n) + ' ' + f0(CF.valorLinha(l, ym))).join(', ')}).`, b: ['Abrir Metas', '#metas'] });
+    if (!(S.anuais || []).length) return aN;
     const L = contasAno().filter(({ c }) => !c.semMes && c.est), tot = L.reduce((a, { c }) => a + c.porMes, 0), a = [];
     const ja = L.filter(({ c }) => c.n === 1 && c.falta > 0);
     if (ja.length) a.push({ n: 'urg', t: `Vence agora: ${ja.map(({ x, c }) => `<b>${esc(x.n)}</b> (estimado ${f(c.est)}, separado ${f(c.saldo)})`).join(', ')}.`, b: ['Ver contas do ano', '#metas'] });
     if (tot >= 1) a.push({ n: 'inf', ic: 'info', t: `<b>12 avos:</b> separe <b>${f(tot)}</b> este mês para as contas do ano (${L.filter(({ c }) => c.porMes > 0).map(({ x, c }) => esc(x.n) + ' ' + f0(c.porMes)).join(', ')}).`, b: ['Abrir Metas', '#metas'] });
-    return a;
+    return aN.concat(a);
   }
 
   /* ---------- LETREIRO (ticker) de cotações e taxas ----------
@@ -3373,7 +3402,8 @@
       <p style="margin:8px 0 0">Separado nas metas hoje: <b class="num">${f(totalSep)}</b> · ${comoF('metas')}</p></div>
       <div class="col"><button class="pri" id="madd">+ Meta</button><button id="cadd">+ Planejar uma compra grande</button></div></div>
      ${htmlPlano(plano)}
-     ${htmlAnuais()}
+     ${secContasAno()}
+     ${(S.anuais || []).length ? htmlAnuais() : ''}
      <section class="sec"><h2>Metas</h2><div class="grid g2" style="margin-top:12px">${lista.map((m, i) => {
        const s = saldoEnv(m.id), alvo = +m.alvo || 0, pct = alvo ? Math.min(100, s / alvo * 100) : 0, ap = +m.aporte || 0, rd = m.rend != null ? +m.rend : 11, pp = !S.planoOff && pm(m.id), t = pp ? null : quandoCompleta(alvo, s, ap, rd), concl = pp ? (pp.conclui && pp.conclui !== 'já' ? pp.conclui : null) : (t ? somaMeses(A, t) : null);
        return `<details class="card meta sf" data-sf="mt:${m.id}"><summary class="sf-s"><span class="sf-t"><b>${esc(m.n)}</b><small>${f0(s)} de ${f0(alvo)}${s >= alvo && alvo ? ' · ✓ completa' : concl ? ' · completa em ' + mlLongo(concl) : ''}</small><span class="bar fina"><i style="width:${pct}%"></i></span></span><span class="sf-v"><b>${Math.round(pct)}%</b><small>guardado</small></span><i class="chev" aria-hidden="true"></i></summary>
@@ -3396,9 +3426,9 @@
     $$('[data-mu]').forEach(b => b.onclick = () => mv(+b.dataset.mu, +b.dataset.mu - 1)); $$('[data-md]').forEach(b => b.onclick = () => mv(+b.dataset.md, +b.dataset.md + 1));
     $$('[data-mx]').forEach(b => b.onclick = () => { const m = S.metas.find(x => x.id === b.dataset.mx), sal = saldoEnv(m.id); confirma('Excluir a meta "' + m.n + '"?', sal ? 'Ela tem ' + f(sal) + ' separados. O registro desse dinheiro some junto (o dinheiro de verdade continua onde está).' : 'A meta sai da lista.', 'Excluir', () => commit(s => { s.metas = s.metas.filter(x => x.id !== m.id); delete s.envelopes[m.id]; }, 'Meta excluída: ' + m.n)); });
     $('#madd').onclick = () => commit(s => { s.metas.push({ id: uid(), n: 'Nova meta', alvo: 5000 }); });
-    const tudo = [...lista, ...(S.anuais || [])];
-    const mov = (id, sinal) => { const m = tudo.find(x => x.id === id), sal = saldoEnv(id);
-      modal((sinal > 0 ? 'Guardar em: ' : 'Retirar de: ') + m.n, `<p>Saldo da meta: <b>${f(sal)}</b></p><div class="form"><label>Valor<input type="text" class="in" id="ev-v" inputmode="decimal"></label><label>Data<input type="date" class="in" id="ev-d" value="${CF.hojeISO()}"></label><label>Anotação (opcional)<input type="text" id="ev-o" placeholder="${sinal > 0 ? 'ex.: CDB Inter' : 'ex.: passagens'}"></label></div>`,
+    const tudo = [...lista, ...(S.anuais || []), ...linhasAno()];
+    const mov = (id, sinal) => { const m = tudo.find(x => x.id === id), sal = saldoEnv(id), A0 = S.months.includes(H.ativa) ? H.ativa : S.months[0], sug = m.ano ? (sinal > 0 ? CF.valorLinha(m, A0) : Math.min(sal, m.ano.total)) : 0;
+      modal((sinal > 0 ? 'Guardar em: ' : 'Retirar de: ') + m.n, `<p>${m.ano ? 'Guardado para ' + esc(m.n) : 'Saldo da meta'}: <b>${f(sal)}</b></p><div class="form"><label>Valor<input type="text" class="in" id="ev-v" inputmode="decimal" value="${sug > 0.005 ? NUM.format(sug) : ''}"></label><label>Data<input type="date" class="in" id="ev-d" value="${CF.hojeISO()}"></label><label>Anotação (opcional)<input type="text" id="ev-o" placeholder="${sinal > 0 ? 'ex.: CDB Inter' : 'ex.: passagens'}"></label></div>`,
         [{ t: 'Cancelar' }, { t: sinal > 0 ? 'Guardar' : 'Retirar', c: 'pri', fn: o => { const v = CF.lerNumero(o.querySelector('#ev-v').value); if (!v.ok || v.valor <= 0) { toast('Informe o valor.'); return false; } if (sinal < 0 && v.valor > sal + 0.005) { toast('A meta só tem ' + f(sal) + '.'); return false; }
           commit(s => { (s.envelopes[id] = s.envelopes[id] || []).push({ v: sinal * v.valor, d: o.querySelector('#ev-d').value || CF.hojeISO(), obs: o.querySelector('#ev-o').value.trim() }); }, (sinal > 0 ? 'Guardado ' : 'Retirado ') + f(v.valor) + (sinal > 0 ? ' em ' : ' de ') + m.n); } }]); };
     $$('[data-eg]').forEach(b => b.onclick = () => mov(b.dataset.eg, 1)); $$('[data-er]').forEach(b => b.onclick = () => mov(b.dataset.er, -1));
@@ -3410,7 +3440,7 @@
     if ($('#pl-off')) $('#pl-off').onclick = () => commit(s => { s.planoOff = true; }, 'Plano da sobra desligado');
     if ($('#pl-on')) $('#pl-on').onclick = () => commit(s => { delete s.planoOff; }, 'Plano da sobra ligado');
     $$('[data-pl-separar]').forEach(b => b.onclick = separarPlano);
-    ligarCompras(); ligarAnuais();
+    ligarCompras(); ligarAnuais(); ligarContasAno();
   }
   const planoDe = c => CF.planejarCompra(Object.assign({}, c, { aluguel: c.tipo === 'imovel' ? c.aluguel : 0 }));
   function rCompra(c) {

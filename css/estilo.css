@@ -1612,3 +1612,8 @@ body.teclado #v-meses .tg tbody tr:focus-within th .lcell>.ln{padding-left:50px}
 .ca-t td,.ca-t th{padding:8px 10px;vertical-align:middle}
 .ca-t .bar.fina{display:block;width:140px;max-width:100%;margin-bottom:3px}
 .ca-t tfoot th,.ca-t tfoot td{border-top:2px solid var(--line)}
+/* v88: contas do ano na aba Metas */
+.ca-g{margin-top:12px}
+.ca-i .ca-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.ca-i .ca-h b{font-size:17px}.ca-i .ca-h .lnk:last-child{margin-left:auto}
+.ca-i .ca-n{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 8px;padding:8px 10px;border-radius:10px;background:var(--card2)}
+.ca-i .ca-n small{display:block;font-size:12px;color:var(--mute)}.ca-i .ca-n b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
