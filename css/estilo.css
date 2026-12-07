@@ -1590,3 +1590,12 @@ button.chip-pg,#v-meses .tg tbody td button.rl.chip-pg{min-height:0!important;he
 .tg tbody tr.tsep>td.cur .rs-m{color:var(--blue)}
 #v-meses .tg tr.t-sub td small.qt{display:inline-block!important;margin-left:4px;padding:0 5px;border-radius:6px;font-size:11px;line-height:16px;background:light-dark(#eef0f5,#262a35);color:var(--mute);vertical-align:1px}
 .mq col.mq-c0{width:160px}
+/* ===== v86: sugestão do mês atual (ainda não paga) e contas do ano ===== */
+#v-meses .tg tbody td.auto.sug :is(.cx,.pcx){background:light-dark(#fff8e1,#2e2812)!important;border:1.5px dashed light-dark(#e0b43c,#8a6d1f)!important;color:light-dark(#7a5b00,#f3d27a)!important;font-style:italic}
+#v-meses .tg tbody td.auto.sug .sug-ic{font-style:normal;font-size:11px;margin-right:auto}
+.tg tr.t-sug th,.tg tr.t-sug td{color:light-dark(#7a5b00,#f3d27a)!important;font-style:italic}
+.sugn{display:block;font-size:12.5px;line-height:1.35;padding:6px 10px;border-radius:8px;background:light-dark(#fff8e1,#2e2812);color:light-dark(#6b4f00,#f3d27a);border:1px dashed light-dark(#e0b43c,#8a6d1f)}
+.mq .sugn{display:inline;padding:0;border:0;background:none;font-size:12px}
+.avq-cont{flex-wrap:wrap;row-gap:4px}
+#v-mes .em-sec>summary .avq-cont{flex-wrap:wrap!important;min-width:0;flex:1 1 0;justify-content:flex-end}#v-mes .em-sec>summary{min-width:0}
+#v-mes .em-dir .avq-cont{flex:1 1 100%;max-width:100%}
