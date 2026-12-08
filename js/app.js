@@ -77,9 +77,32 @@
   const isAuto = l => l.car === 'parcela' || l.car === 'cons' || l.car === 'neg' || l.car === 'emp' || (l.car === 'amort' && S.car.auto);
   // redesenha sem perder o lugar na página (listas longas de importação)
   const redesenhar = () => { const y = window.scrollY; render(); window.scrollTo({ top: y, behavior: 'instant' }); };
+  /* PRÉVIA DA FATURA ABERTA: o valor que o banco já mostra antes de fechar. A linha "Prévia" completa o que ainda não foi
+     lançado (prévia − o que já está no mês do cartão) e diminui sozinha conforme a fatura é importada, até zerar. */
+  const NOME_PREVIA = 'Prévia da fatura (compras ainda não lançadas)';
+  function ajustarPrevia(s, g) {
+    const pv = g.cartao.previa, i = g.lines.findIndex(l => l.previa);
+    if (!pv || !s.months.includes(pv.ym)) { if (pv) delete g.cartao.previa; if (i >= 0) g.lines.splice(i, 1); return; }
+    const outras = g.lines.filter(l => !l.previa).reduce((t, l) => t + CF.valorLinha(l, pv.ym), 0), dif = Math.max(0, CF.fixo(pv.v - outras));
+    let l = g.lines[i]; if (!l) { l = { id: uid(), n: NOME_PREVIA, v: {}, d: null, cat: 'outros', previa: true }; g.lines.push(l); }
+    l.v = dif > 0.005 ? { [pv.ym]: dif } : {};
+  }
+  const previaDe = (g, ym) => { const pv = g.cartao && g.cartao.previa; if (!pv || pv.ym !== ym) return null; const l = g.lines.find(x => x.previa), ja = g.lines.filter(x => !x.previa).reduce((t, x) => t + CF.valorLinha(x, ym), 0); return { v: pv.v, em: pv.em, ja: CF.fixo(ja), falta: l ? CF.valorLinha(l, ym) : 0 }; };
+  function janelaPrevia(gid) {
+    const g = S.groups.find(x => x.id === gid), pv = g.cartao.previa, A = S.months.includes(H.ativa) ? H.ativa : S.months[0], M = S.months;
+    modal('Prévia da fatura — ' + g.n, `<p class="small" style="margin-top:0">A fatura só sai depois que fecha. Enquanto isso, informe quanto ela <b>já está</b> no app do banco: o valor entra no mês, e o que ainda não foi lançado aparece numa linha <b>"Prévia"</b>. Quando vocês importarem a fatura (ou lançarem as compras), a prévia diminui sozinha até sumir.</p>
+      <div class="form"><label>Quanto a fatura está agora (R$)<input type="text" class="in" id="pv-v" inputmode="decimal" value="${pv ? NUM.format(pv.v) : ''}" placeholder="ex.: 1.085,99"></label>
+      <label>Entra no mês<select id="pv-m">${opts(M, pv && M.includes(pv.ym) ? pv.ym : A)}</select></label></div>
+      <p class="small" id="pv-info" aria-live="polite"></p>`,
+      [...(pv ? [{ t: 'Tirar a prévia', c: 'danger', fn: () => commit(s => { delete s.groups.find(x => x.id === gid).cartao.previa; }, 'Prévia tirada: ' + g.n) }] : []), { t: 'Cancelar' }, { t: 'Salvar prévia', c: 'pri', fn: o => { const v = CF.lerNumero(o.querySelector('#pv-v').value || ''); if (!v.ok || !(v.valor > 0)) { toast('Informe quanto a fatura está agora.'); return false; }
+        const ym = o.querySelector('#pv-m').value; commit(s => { s.groups.find(x => x.id === gid).cartao.previa = { ym, v: v.valor, em: CF.hojeISO() }; }, 'Prévia da fatura ' + g.n + ': ' + f(v.valor) + ' em ' + ml(ym)); } }],
+      o => { const ver = () => { const v = CF.lerNumero(o.querySelector('#pv-v').value || ''), ym = o.querySelector('#pv-m').value, ja = g.lines.filter(x => !x.previa).reduce((t, x) => t + CF.valorLinha(x, ym), 0);
+          o.querySelector('#pv-info').innerHTML = `Já lançado neste cartão em ${ml(ym)}: <b>${f(ja)}</b> (parcelas e contas fixas).` + (v.ok && v.valor > 0 ? ` A prévia acrescenta <b>${f(Math.max(0, v.valor - ja))}</b> de compras ainda não lançadas${v.valor < ja ? ' — o já lançado passa da prévia, então ela não acrescenta nada' : ''}.` : ''); };
+        o.querySelector('#pv-v').addEventListener('input', ver); o.querySelector('#pv-m').onchange = ver; ver(); });
+  }
   function commit(fn, msg) {
     if (D.soLeitura()) { toast('Esta janela está só para leitura (o app está aberto em outra janela).'); render(); return; }
-    D.antesDeMudar(S); fn(S); S.groups.forEach(g => { if (g.cartao) CF.ordenarCartao(g, S.months); });   // cartões sempre em ordem: parceladas, recorrentes, à vista
+    D.antesDeMudar(S); fn(S); S.groups.forEach(g => { if (g.cartao) { ajustarPrevia(S, g); CF.ordenarCartao(g, S.months); } });   // cartões sempre em ordem: parceladas, recorrentes, à vista
     if (msg && !/^(Pago|Recebido|Lançado|Linha criada|Alteração|Refeito|Pendência)/.test(msg)) { S.diario.push({ em: Date.now(), t: msg }); if (S.diario.length > 300) S.diario.shift(); }
     salvar(); render(); if (msg) toast(msg);
   }
@@ -183,12 +206,20 @@
   function faixa() {
     const a = D.arquivo(), itens = [];
     if (D.soLeitura()) itens.push(`<div class="fx bad">${ICON.alerta}<span>O app está aberto em <b>outra janela</b>. Esta fica só para leitura, para uma não apagar o que a outra gravou.</span><button id="fx-assumir" class="pri">Usar esta janela</button></div>`);
-    if (a.tem && !a.ok) itens.push(`<div class="fx">${ICON.alerta}<span>O arquivo <b>${esc(a.nome)}</b> está desconectado: as mudanças estão indo só para o navegador.</span><button id="fx-rcn" class="pri">Reconectar arquivo</button></div>`);
+    if (a.tem && !a.ok) { armarReconexao(); itens.push(`<div class="fx">${ICON.alerta}<span>O arquivo <b>${esc(a.nome)}</b> está desconectado. No 1º toque em qualquer lugar o navegador pede licença: escolha <b>"Permitir em todas as visitas"</b> e ele passa a conectar sozinho ao abrir o app.</span><button id="fx-rcn" class="pri">Reconectar arquivo</button></div>`); }
     if (avisosValid.length) itens.push(`<div class="fx">${ICON.escudo}<span>Corrigi ${avisosValid.length} dado(s) inválido(s) ao abrir: ${esc(avisosValid.slice(0, 3).join('; '))}${avisosValid.length > 3 ? '…' : ''}</span><button id="fx-ok">Entendi</button></div>`);
     $('#faixa').innerHTML = itens.join('');
     const b1 = $('#fx-assumir'); if (b1) b1.onclick = async () => { D.assumir(); const c = await D.carregar(); if (c) S = CF.migrar(c.st); faixa(); render(); toast('Agora esta janela grava; a outra ficou só para leitura.'); };
     const b2 = $('#fx-rcn'); if (b2) b2.onclick = reconectar;
     const b3 = $('#fx-ok'); if (b3) b3.onclick = () => { avisosValid = []; faixa(); };
+  }
+  /* O navegador só deixa pedir licença do arquivo depois de um toque da pessoa (é regra de segurança dele).
+     Então, ao abrir, o app pede sozinho no 1º toque em qualquer lugar; com "Permitir em todas as visitas", nas próximas vezes conecta sem perguntar. */
+  let reconArmado = false;
+  function armarReconexao() {
+    if (reconArmado) return; reconArmado = true;
+    const vai = ev => { document.removeEventListener('pointerdown', vai, true); document.removeEventListener('keydown', vai, true); if (ev.target && ev.target.closest && ev.target.closest('#fx-rcn')) return; const a = D.arquivo(); if (a.tem && !a.ok) reconectar(); };
+    document.addEventListener('pointerdown', vai, true); document.addEventListener('keydown', vai, true);
   }
   async function reconectar() {
     try {
@@ -796,6 +827,7 @@
   /* ✓ pago ao lado da conta (e da fatura toda, no cartão) */
   const botaoPago = (l, ym) => { const v = valorDoMes(l, ym); if (v < 0.005) return '<span class="pgb vz" aria-hidden="true"></span>'; const g = linha(l.id)[0], pago = CF.situacao(S, l, ym, v).estado === 'pago', rec = g && g.tipo === 'in'; return `<button class="pgb${pago ? ' on' : ''}" data-pgx="${esc(l.id)}|${ym}" title="${pago ? 'Desmarcar (' + (rec ? 'recebido' : 'pago') + ' em ' + ml(ym) + ')' : 'Marcar como ' + (rec ? 'recebido' : 'pago') + ' em ' + ml(ym)}" aria-label="${pago ? 'Desmarcar' : 'Marcar como ' + (rec ? 'recebido' : 'pago')}: ${esc(l.n)} em ${ml(ym)}" aria-pressed="${pago}">✓</button>`; };
   const botaoFatura = (g, ym) => { if (!g.cartao) return ''; const its = g.lines.map(l => ({ l, v: valorDoMes(l, ym) })).filter(x => x.v > 0.005); if (!its.length) return ''; const pago = its.every(x => CF.situacao(S, x.l, ym, x.v).estado === 'pago'); return `<button class="pgb pgf${pago ? ' on' : ''}" data-pgf="${esc(g.id)}|${ym}" title="${pago ? 'Fatura de ' + ml(ym) + ' paga — clique para desmarcar' : 'Marcar a fatura de ' + ml(ym) + ' como paga'}" aria-label="${pago ? 'Desmarcar a fatura' : 'Marcar a fatura toda como paga'}: ${esc(g.n)} em ${ml(ym)}" aria-pressed="${pago}">✓</button>`; };
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('td[data-prev]'); if (!t || e.target.closest('.pg-ic,[data-pgx],[data-pgf]')) return; const [g] = linha(t.dataset.prev); if (g) janelaPrevia(g.id); });
   document.addEventListener('click', e => { const a = e.target.closest('[data-pgx],[data-pgf]'); if (!a) return; e.preventDefault(); e.stopPropagation(); const [id, ym] = (a.dataset.pgx || a.dataset.pgf).split('|'); if (a.dataset.pgx) alternarPago(id, ym); else alternarFatura(id, ym); });
   const salvarFechados = l => { try { localStorage.setItem('cfcm:mfech', JSON.stringify(l)); } catch (e) { } };
   let scrollX = null, scrollY = 0, entrouMeses = false;
@@ -805,6 +837,7 @@
     const ARQ = verArq ? S.arquivo.map(a => a.ym).filter(ym => !M.includes(ym)) : [];
     const cell = (l, ym) => {
       const cur = ym === A ? ' cur' : '';
+      if (l.previa) { const v = CF.valorLinha(l, ym), sit = v > 0.005 ? CF.situacao(S, l, ym, v) : { estado: 'nada' }; return `<td class="auto${cur}${sit.estado === 'pago' ? ' pg-ok' : ''}" data-prev="${esc(l.id)}" title="Prévia da fatura: compras que o banco já mostra e ainda não foram lançadas aqui. Toque para atualizar.">${v > 0.005 ? '<span class="cx">🧾 ' + NUM.format(v) + '</span>' : '<span class="cx vz">—</span>'}</td>`; }
       if (isAuto(l)) { const v = CF.sugerido(R, l, ym), conta = CF.valor(R, l, ym), sug = v - conta > 0.005, negS = l.car === 'neg' && sug ? R.plano.neg[ym].pagas.filter(d => !R.neg[ym].pagas.includes(d)) : [];
         const tt = l.car === 'neg' && negPago(ym) ? 'Pagos (extrato ou marcados na lista): ' + R.neg[ym].pagas.map(d => d.n).join(', ') : sug ? `💡 Sugestão do app para ${ml(ym)}: ${f(v)}. Ainda ${conta > 0.005 ? 'só ' + f(conta) + ' foi pago' : 'não foi pago'}, por isso ${conta > 0.005 ? 'só isso entra' : 'não entra'} no resumo. ` + (l.car === 'neg' ? 'Quando pagar um acordo, marque-o como pago na lista de negativados (aba Dívidas): ' + negS.map(d => d.n).join(', ') + '.' : 'Quando pagar, marque como pago (pode ser outro valor: o app recalcula).') + (l.car === 'amort' && R.sug.carAntec ? ' Antecipa ' + R.sug.carAntec.n + ' parcela' + (R.sug.carAntec.n > 1 ? 's' : '') + ' do fim (economia de ' + f(R.sug.carAntec.face - R.sug.carAntec.custo) + ').' : '') : l.car === 'neg' && R.neg[ym].pagas.length ? 'Pagos: ' + R.neg[ym].pagas.map(d => d.n).join(', ') : l.car === 'amort' ? textoAntec(ym) : 'Calculado sozinho (aba Dívidas)', pg = l.car === 'neg' ? negPago(ym) : v > 0.005 && CF.situacao(S, l, ym, v).estado === 'pago';
         return `<td class="auto${cur}${pg ? ' pg-ok' : ''}${sug ? ' sug' : ''}" data-t="cv|${esc(l.id)}|${ym}"${l.car !== 'neg' && v > 0.005 ? ` data-pg="${esc(l.id)}|${ym}"` : ''} title="${esc(tt)}"${sug ? ' aria-label="' + esc('Sugestão, ainda não paga: ' + NUM.format(v)) + '"' : ''}>${v > 0.005 ? '<span class="cx">' + (sug ? '<i class="sug-ic" aria-hidden="true">💡</i>' : '') + NUM.format(v) + '</span>' : '<span class="cx vz">—</span>'}</td>`; }
@@ -1146,6 +1179,7 @@
       }], o => { ligarReceb(o, 'n'); o.querySelector('#nt').onchange = e => { o.querySelector('#lnp').hidden = e.target.value !== 'p'; }; const cs = o.querySelector('#ncat'); if (cs) o.querySelector('#nn').addEventListener('input', e => { if (!cs.dataset.mexeu) cs.value = CF.sugerirCategoria(e.target.value); }); if (cs) cs.addEventListener('change', () => { cs.dataset.mexeu = 1; }); });
   }
   function editLinha(id) {
+    { const [g0, l0] = linha(id); if (l0 && l0.previa && g0 && g0.cartao) return janelaPrevia(g0.id); }
     const [, l] = linha(id); if (!l) return; const M = S.months, A = H.ativa;
     if (l.car) { location.hash = 'dividas'; toast('Esta linha é calculada na aba Dívidas (plano de quitação)'); return; }
     const pc = l.pc;
@@ -2292,7 +2326,8 @@
         <li><b>Dados do cartão</b>: banco, dono, dias de fechamento e vencimento, limite.</li>
         <li><b>+ Compra</b>: informe o total e em quantas vezes; o app põe cada parcela (1/10, 2/10…) na fatura certa.</li>
         <li><b>Limite comprometido</b>: tudo o que ainda será cobrado, inclusive parcelas futuras. A barra fica vermelha acima de 80%.</li>
-        <li>Compra no cartão errado? Em "Compras e contas deste cartão", use <b>Mover para…</b>.</li></ul>
+        <li>Compra no cartão errado? Em "Compras e contas deste cartão", use <b>Mover para…</b>.</li>
+        <li><b>🧾 Prévia da fatura</b>: a fatura só sai depois que fecha. Enquanto isso, informe quanto ela <b>já está</b> no app do banco (ex.: R$ 1.085,99) e o mês em que entra. O app conta esse valor no mês: o que já estava lançado (parcelas, assinaturas) fica, e uma linha <b>"Prévia"</b> completa o resto. Quando vocês importarem a fatura ou lançarem as compras, a prévia diminui sozinha até sumir. Dá para atualizar a prévia quantas vezes quiserem (na aba Cartões ou tocando na linha "Prévia" da aba Meses).</li></ul>
         ${DQ('Nos avisos e no calendário, as compras aparecem juntas como <b>Fatura do cartão</b>, no dia do vencimento.')}` },
 
       { id: 'importar', g: 'dia', ic: '📥', t: 'Importar fatura do cartão', sub: 'O app lê o arquivo da fatura e lança cada compra no cartão certo', tela: 'cartoes', h: `
@@ -2431,7 +2466,7 @@
         <ul><li>Tudo <b>salva sozinho</b>. O app guarda as <b>30 últimas cópias automáticas</b>; em <b>Cópias automáticas</b>, "Voltar para esta" desfaz tudo até aquele momento.</li>
         <li><b>Baixar backup (.json)</b>: o arquivo para guardar fora do aparelho. Com PIN, ele sai protegido. A planilha (.xlsx) e o .csv saem sem senha.</li>
         <li><b>📁 Pasta do controle</b>: escolha uma vez uma pasta (de preferência dentro do Google Drive para computador ou do OneDrive) e os backups vão sempre para ela.</li>
-        <li><b>meus-dados.json</b>: liga um arquivo fora do navegador, que sobrevive a uma limpeza do navegador. <button class="pri" onclick="CF.guiaArquivo()">Abrir o passo a passo do arquivo</button></li></ul>
+        <li><b>meus-dados.json</b>: liga um arquivo fora do navegador, que sobrevive a uma limpeza do navegador. Por segurança, o navegador só libera o arquivo depois de um toque: ao abrir o app, o 1º toque em qualquer lugar já pede a licença. Escolha <b>"Permitir em todas as visitas"</b> e ele passa a conectar sozinho. <button class="pri" onclick="CF.guiaArquivo()">Abrir o passo a passo do arquivo</button></li></ul>
         <h3>⇄ Celular e computador</h3>
         <p>Cada aparelho guarda os seus dados. O botão ⇄ (no topo do computador ou no menu ☰ do celular) tem <b>📤 Enviar</b> e <b>📥 Receber</b>, pelo Google Drive da sua conta.</p>
         ${PASSOS(['No aparelho que tem os dados mais novos: <b>📤 Enviar</b> (no celular, "Salvar no Google Drive"; no computador, arraste o arquivo para o Drive).', 'No outro aparelho: <b>📥 Receber</b> → escolha o arquivo mais novo do Drive.', 'Antes de trocar, o app mostra as datas, avisa se o aparelho tem alterações mais novas e guarda uma cópia.'])}
@@ -2527,8 +2562,9 @@
       return `<details class="card sec sf g-${esc(g.id)} cartao ${c.cancelado ? 'cancelado' : ''}" data-sf="ct:${esc(g.id)}"><summary class="sf-s"><span class="sf-t"><b style="color:var(--gc)">${esc(g.n)}</b>${c.cancelado ? ' <span class="selo">Cancelado</span>' : ''}<small>Fecha ${dia(c.fech)} · vence ${dia(c.venc)}${c.limite != null ? ' · limite ' + f0(c.limite) : ''}</small></span>
         <span class="sf-v"><small>fatura de ${ml(A)}</small><b>${f(fat0)}</b>${c.limite != null ? `<small class="${r.livre < 0 ? 'neg' : 'pos'}">livre ${f(r.livre)}</small>` : ''}</span><i class="chev" aria-hidden="true"></i></summary>
        <div class="row" style="justify-content:space-between;align-items:flex-start;margin-top:10px"><div></div>
-        <div class="row">${c.cancelado ? `<button data-ct-reat="${esc(g.id)}">Reativar</button>` : `<button class="pri" data-ct-compra="${esc(g.id)}">+ Compra</button><button data-ct-cfg="${esc(g.id)}">${ICON.lapis} Dados do cartão</button><button data-ct-imp="${esc(g.id)}">📥 Importar fatura</button><button data-ct-canc="${esc(g.id)}">Cancelar cartão</button>`}<button class="dang" data-ct-del="${esc(g.id)}">${ICON.lixo} Excluir</button></div></div>
+        <div class="row">${c.cancelado ? `<button data-ct-reat="${esc(g.id)}">Reativar</button>` : `<button class="pri" data-ct-compra="${esc(g.id)}">+ Compra</button><button data-ct-prev="${esc(g.id)}">🧾 Prévia da fatura</button><button data-ct-cfg="${esc(g.id)}">${ICON.lapis} Dados do cartão</button><button data-ct-imp="${esc(g.id)}">📥 Importar fatura</button><button data-ct-canc="${esc(g.id)}">Cancelar cartão</button>`}<button class="dang" data-ct-del="${esc(g.id)}">${ICON.lixo} Excluir</button></div></div>
        ${c.cancelado ? `<div class="av" style="margin-top:12px">Este cartão foi cancelado: não recebe compras novas. ${r.compras.length ? 'As parcelas que faltam continuam nas faturas até acabar (' + f(r.comprometido) + ').' : 'Não há parcelas pendentes; se quiser, pode excluir.'}</div>` : ''}
+       ${(() => { const pv = c.previa, p = pv && previaDe(g, pv.ym); if (!p) return ''; return `<div class="av pv-av" style="margin-top:12px">🧾 <span><b>Prévia de ${ml(pv.ym)}: ${f(p.v)}</b>${p.em ? ' (informada em ' + p.em.split('-').reverse().join('/') + ')' : ''}. ${p.falta > 0.005 ? `Já lançado ${f(p.ja)}; a linha "Prévia" completa <b>${f(p.falta)}</b> de compras ainda não lançadas.` : 'O que foi lançado já cobre a prévia: ela não soma mais nada. Pode tirar.'}</span><button class="lnk" data-ct-prev="${esc(g.id)}">Atualizar ou tirar</button></div>`; })()}
        ${falta && !c.cancelado ? `<div class="av" style="margin-top:12px">${ICON.alerta} Falta informar ${[!c.fech && 'o dia de fechamento', !c.venc && 'o dia de vencimento', c.limite == null && 'o limite'].filter(Boolean).join(', ')}. Clique em <b>Dados do cartão</b>.</div>` : ''}
        <div class="grid" style="margin-top:14px">
         <div><h3>Limite comprometido</h3>${c.limite != null ? `<p class="big-n"><b class="${r.livre < 0 ? 'neg' : ''}">${f(r.comprometido)}</b> de ${f(c.limite)}</p><div class="bar big" role="progressbar" aria-valuenow="${Math.round(usado)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${usado}%;${usado > 80 ? 'background:var(--neg)' : ''}"></i></div><p class="small">Livre: <b class="${r.livre < 0 ? 'neg' : 'pos'}">${f(r.livre)}</b></p>` : `<p class="big-n"><b>${f(r.comprometido)}</b> ainda a cobrar</p><p class="small mute">Informe o limite para ver quanto está livre.</p>`}</div>
@@ -2545,6 +2581,7 @@
 `;
     sanfona('ct', null);
     $$('[data-ct-cfg]').forEach(b => b.onclick = () => dadosCartao(b.dataset.ctCfg));
+    $$('[data-ct-prev]').forEach(b => b.onclick = () => janelaPrevia(b.dataset.ctPrev));
     $$('[data-ct-imp]').forEach(b => b.onclick = () => { impCartao = b.dataset.ctImp; imp = null; janelaImportar(); });
     $$('[data-ct-canc]').forEach(b => b.onclick = () => { const g = S.groups.find(x => x.id === b.dataset.ctCanc), r = CF.resumoCartao(S, g, A, 1);
       confirma('Cancelar ' + g.n + '?', 'O cartão deixa de receber compras novas. ' + (r.compras.length ? 'As ' + r.compras.length + ' compra(s) parcelada(s) que ainda faltam (' + f(r.comprometido) + ') continuam nas faturas até acabar.' : 'Não há parcelas pendentes.') + ' Contas fixas lançadas nele (como assinaturas) param a partir do mês que vem.', 'Cancelar cartão',

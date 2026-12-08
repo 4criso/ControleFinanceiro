@@ -197,7 +197,7 @@ window.CF = window.CF || {};
     if (!Array.isArray(st.cats) || !st.cats.length) st.cats = CATS.map(([id, n]) => ({ id, n }));
     const catIds = new Set(st.cats.map(c => c.id));
     for (const g of st.groups) {
-      if (g.cartao) { const c = g.cartao; ['fech', 'venc'].forEach(k => { c[k] = diaValido(c[k]); }); if (c.final !== undefined && !/^\d{4}$/.test(String(c.final))) delete c.final; if (c.cancelado && !/^\d{4}-\d{2}-\d{2}$/.test(c.cancelado)) delete c.cancelado; c.limite = typeof c.limite === 'number' && isFinite(c.limite) && c.limite >= 0 ? fixo(c.limite) : null; c.dono = String(c.dono || ''); }
+      if (g.cartao) { const c = g.cartao; ['fech', 'venc'].forEach(k => { c[k] = diaValido(c[k]); }); if (c.final !== undefined && !/^\d{4}$/.test(String(c.final))) delete c.final; if (c.cancelado && !/^\d{4}-\d{2}-\d{2}$/.test(c.cancelado)) delete c.cancelado; c.limite = typeof c.limite === 'number' && isFinite(c.limite) && c.limite >= 0 ? fixo(c.limite) : null; c.dono = String(c.dono || ''); if (c.previa != null && !(c.previa && typeof c.previa === 'object' && !Array.isArray(c.previa) && /^\d{4}-\d{2}$/.test(c.previa.ym) && typeof c.previa.v === 'number' && isFinite(c.previa.v) && c.previa.v >= 0)) delete c.previa; }
       for (const l of g.lines) { if (g.tipo === 'out' && (!l.cat || !catIds.has(l.cat))) l.cat = l.car ? 'dividas' : 'outros'; if (l.pc && l.pc.compra && !/^\d{4}-\d{2}-\d{2}$/.test(l.pc.compra)) delete l.pc.compra; }
     }
     if (!Array.isArray(st.cenarios)) st.cenarios = [];
