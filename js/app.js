@@ -900,6 +900,7 @@
         D.antesDeMudar(S);
         if (l.rec || l.ano) { if (vazio) delete l.v[ym]; else l.v[ym] = v; }   // na linha que repete, 0 digitado = "neste mês não tem"
         else if (v) l.v[ym] = v; else delete l.v[ym];
+        const gq = S.groups.find(x => x.lines.includes(l)); if (gq && gq.cartao && gq.cartao.previa) { ajustarPrevia(S, gq); volta(); salvar(); return render(); }   // a prévia da fatura acompanha o que foi digitado
         volta(); inp.classList.toggle('sobre', !!(l.rec && l.v[ym] !== undefined)); salvar(); atualizarNumeros();
       };
       inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const all = $$('.tg input.in'); const me = all.indexOf(inp), col = inp.dataset.m; const n = all.slice(me + 1).find(x => x.dataset.m === col); if (n) n.focus(); else inp.blur(); } };
@@ -952,7 +953,7 @@
   /* incluir / arquivar mês e dinheiro inicial: iguais no computador e no celular */
   function ligarMesesExtra() {
     const M = S.months;
-    $('#inm').onclick = () => commit(s => { const last = s.months[s.months.length - 1], nx = nextYm(last); s.months.push(nx); s.groups.forEach(g => g.lines.forEach(l => { if (l.v[last] && !l.car && !l.pc && !l.rec && !l.naoRepetir) l.v[nx] = l.v[last]; })); }, 'Mês ' + ml(nextYm(M[M.length - 1])) + ' incluído (copiei os valores fixos do mês anterior)');
+    $('#inm').onclick = () => commit(s => { const last = s.months[s.months.length - 1], nx = nextYm(last); s.months.push(nx); s.groups.forEach(g => g.lines.forEach(l => { if (l.v[last] && !l.car && !l.pc && !l.rec && !l.ano && !l.previa && !l.naoRepetir && (!g.cartao || repeteNoCartao(s, l, last))) l.v[nx] = l.v[last]; })); }, 'Mês ' + ml(nextYm(M[M.length - 1])) + ' incluído (copiei os valores fixos do mês anterior)');
     $('#exm').onclick = arquivarMes;
     $('#sini').onchange = e => { const v = lerCampo(e.target, true); if (v !== null) commit(s => { s.saldoInicial = v; }); };
   }
@@ -1335,7 +1336,8 @@
           || g.lines.find(l => !l.pc && !l.car && !l.imp && !usadas.has(l.id) && Math.abs(CF.valorLinha(l, comp) - t.valor) <= tol && (parecido(l.n, t.nome) || restamIguais(l, comp, t.valor) === t.tot - t.k + 1));
       }
       else if (t.tipo === 'compra') alvo = g.lines.find(l => !l.pc && !l.car && !l.imp && !usadas.has(l.id) && Math.abs(CF.valorLinha(l, comp) - t.valor) <= 0.02 && (parecido(l.n, t.nome) || l.rec));
-      if (!alvo && st === 'novo' && t.tipo === 'compra' && !t.tot) { const mesmo = g.lines.find(l => !l.pc && !l.car && !l.imp && !usadas.has(l.id) && CF.valorLinha(l, comp) > 0.005 && parecido(l.n, t.nome)); if (mesmo) { st = 'atualiza'; alvo = mesmo; usadas.add(mesmo.id); } }
+      /* "mudou de preço" só para ASSINATURA (linha que repete todo mês até o fim do plano). Compra parcelada ou avulsa da mesma loja nunca é trocada: a compra nova entra separada */
+      if (!alvo && st === 'novo' && t.tipo === 'compra' && !t.tot) { const mesmo = g.lines.find(l => !l.pc && !l.car && !l.imp && !l.previa && !usadas.has(l.id) && CF.valorLinha(l, comp) > 0.005 && parecido(l.n, t.nome) && pareceAssinatura(l, comp)); if (mesmo) { st = 'atualiza'; alvo = mesmo; usadas.add(mesmo.id); } }
       if (alvo && st !== 'atualiza') { st = 'ja'; usadas.add(alvo.id); }
       let ajusta = null;   // a fatura diz a contagem certa (ex.: 7/10): corrige o parcelamento que veio da planilha
       if (st === 'ja' && t.tot && alvo.pc) { const ini = somaYm(comp, -(t.k - 1)); if (alvo.pc.n !== t.tot || alvo.pc.ini !== ini) ajusta = { n: t.tot, ini }; }
@@ -1348,7 +1350,10 @@
     const grupo = x => x.t.tot ? 0 : (x.rec || (x.alvo && (x.alvo.rec || CF.tipoNoCartao(x.alvo, S.months) === 1))) ? 1 : 2;
     imp.linhas.forEach(x => { x.ord = grupo(x); });
     imp.linhas.sort((a, b) => a.ord - b.ord || (a.t.tipo === 'estorno') - (b.t.tipo === 'estorno') || (b.t.data > a.t.data ? 1 : b.t.data < a.t.data ? -1 : 0));
-    imp.previsto = g.lines.filter(l => !l.pc && !l.car && (!l.imp || l.imp === 'ext') && !usadas.has(l.id) && CF.valorLinha(l, comp) > 0.005);   // 'ext' = "Fatura paga (extrato)": o valor pago entra no lugar das compras de verdade
+    imp.previsto = g.lines.filter(l => !l.pc && !l.car && !l.previa && (!l.imp || l.imp === 'ext') && !usadas.has(l.id) && CF.valorLinha(l, comp) > 0.005);   // 'ext' = "Fatura paga (extrato)": o valor pago entra no lugar das compras de verdade
+    /* só vem marcado para zerar o que é ESTIMATIVA do mês (valor só neste mês). Assinatura, conta do ano e compra que continua nos meses seguintes (parcelas) vêm desmarcadas: zerar mudaria uma compra de verdade */
+    const continua = l => l.rec || l.ano || S.months.some(m => m > comp && CF.valorLinha(l, m) > 0.005);
+    imp.zerarIds = new Set(imp.previsto.filter(l => l.imp === 'ext' || !continua(l)).map(l => l.id));
     const dF = r.ofx && r.fim && r.fechOk ? +r.fim.slice(8) : r.pdf && r.fechDia ? r.fechDia : null, dV = imp.venc && r.dataArq === imp.venc ? +imp.venc.slice(8) : null;
     imp.dias = dF && dV && (g.cartao.fech !== dF || g.cartao.venc !== dV) ? { f: dF, v: dV, marcar: !!r.pdf || !g.cartao.fech || !g.cartao.venc } : null;
   }
@@ -1643,7 +1648,7 @@
     const tot = sel.reduce((a, x) => a + (x.t.tipo === 'estorno' ? -x.t.valor : x.t.valor), 0), compras = r.trans.filter(t => t.tipo === 'compra').reduce((a, t) => a + t.valor, 0), est = r.trans.filter(t => t.tipo === 'estorno').reduce((a, t) => a + t.valor, 0);
     const pag = r.trans.filter(t => t.tipo === 'pagamento'), confere = r.total !== null ? Math.abs(r.total - (compras - est)) < 0.05 : null;
     const nAj = ls.filter(x => x.ajusta).length, antigas = g.lines.filter(l => l.imp && l.imp !== 'loja' && l.imp !== 'ext' && CF.valorLinha(l, imp.comp) > 0.005);
-    const prevTot = imp.previsto.reduce((a, l) => a + CF.valorLinha(l, imp.comp), 0);
+    const prevTot = imp.previsto.filter(l => imp.zerarIds.has(l.id)).reduce((a, l) => a + CF.valorLinha(l, imp.comp), 0);
     const estado = x => x.st === 'dup' ? '<small class="mute">já importado antes</small>' : x.st === 'ja' ? `<small class="mute">já está no controle: ${esc(x.alvo.n)}${x.ajusta ? ` — a contagem passa a ser ${x.t.k}/${x.t.tot}` : ''}</small>` : x.st === 'atualiza' ? `<small class="pos">atualiza "${esc(x.alvo.n)}": ${f(CF.valorLinha(x.alvo, imp.comp))} → ${f(x.t.valor)} daqui em diante</small>` : x.t.tipo === 'estorno' ? '<small class="pos">estorno (desconta)</small>' : '';
     $('#v-importar').innerHTML = `<div class="hero"><div style="flex:1"><h1>Importar fatura do cartão</h1>
         <p style="margin:6px 0 0"><b>${esc(r.banco || imp.nome)}</b>${r.final ? ' · cartão final ' + esc(r.final) : ''}${r.pdf ? ' · <span class="tag">PDF</span>' : ''}${r.ini ? ' · compras de ' + dm(r.ini) + ' a ' + dm(r.fim) : ''}${imp.venc ? ' · vence ' + dm(imp.venc) + '/' + imp.venc.slice(0, 4) : ''}${r.total !== null ? ` · total ${f(r.total)} ${confere ? '<span class="pos">✓ confere</span>' : '<span class="neg">(a soma deu ' + f(compras - est) + ')</span>'}` : ''}</p>${r.final && g.cartao && g.cartao.final && g.cartao.final !== r.final ? `<p class="aviso-l" style="margin:6px 0 0;display:block">⚠ Esta fatura é do cartão <b>final ${esc(r.final)}</b>, mas o cartão escolhido é o final ${esc(g.cartao.final)}. Confira o cartão acima antes de lançar.</p>` : ''}${r.pdf && confere !== true ? `<p class="aviso-l" style="margin:6px 0 0;display:block">⚠ ${confere === false ? 'A soma das compras não bateu com o total da fatura — alguma compra pode ter ficado de fora ou sido lida errado.' : 'Não achei o total neste PDF para conferir.'} Confira a lista com a fatura antes de lançar ou, se preferir, use o arquivo <b>OFX ou CSV</b> do banco.</p>` : ''}</div></div>
@@ -1651,7 +1656,7 @@
         <label>Cartão<select id="if-c">${cs.map(x => `<option value="${esc(x.id)}" ${x.id === g.id ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
         <label>Entra no planejamento em<select id="if-m">${S.months.map(m => `<option value="${m}" ${m === imp.comp ? 'selected' : ''}>${ml(m)}</option>`).join('')}${S.months.includes(imp.comp) ? '' : `<option value="${imp.comp}" selected>${ml(imp.comp)} (fora da tabela)</option>`}</select></label>
         ${imp.dias ? `<label class="chk"><input type="checkbox" id="if-dias" ${imp.dias.marcar ? 'checked' : ''}><span>Atualizar os dias do cartão: <b>fecha dia ${imp.dias.f}, vence dia ${imp.dias.v}</b>${g.cartao.fech || g.cartao.venc ? ` <small class="mute">(hoje: fecha ${g.cartao.fech || '—'}, vence ${g.cartao.venc || '—'})</small>` : ''}</span></label>` : ''}
-        ${imp.previsto.length ? `<label class="chk"><input type="checkbox" id="if-zerar" ${imp.zerar ? 'checked' : ''}><span>Zerar em ${ml(imp.comp)} o que estava só previsto neste cartão (${imp.previsto.map(l => esc(l.n)).join(', ')}: ${f(prevTot)}) — o valor real da fatura entra no lugar</span></label>` : ''}
+        ${imp.previsto.length ? `<fieldset class="if-zr"><legend>O que estava só <b>previsto</b> neste cartão em ${ml(imp.comp)} e não veio no arquivo — marque o que deve ser <b>zerado</b> (o valor real da fatura entra no lugar):</legend>${imp.previsto.map(l => { const cont = l.rec || l.ano || S.months.some(m => m > imp.comp && CF.valorLinha(l, m) > 0.005); return `<label class="chk"><input type="checkbox" data-zr="${esc(l.id)}" ${imp.zerarIds.has(l.id) ? 'checked' : ''}><span>${esc(l.n)}: ${f(CF.valorLinha(l, imp.comp))}${cont ? ' <small class="mute">(continua nos outros meses: parcela ou assinatura)</small>' : ''}</span></label>`; }).join('')}<small class="mute" id="zr-tot">Total marcado: ${f(prevTot)}</small></fieldset>` : ''}
       </section>
       <section class="card sec"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">${ls.length} lançamento(s)</h2><span class="row"><button class="lnk" id="if-todas">Marcar todas</button><button class="lnk" id="if-nenhuma">Nenhuma</button></span></div>
         <ul class="fat-l">${ls.map((x, k) => `${k === 0 || ls[k - 1].ord !== x.ord ? `<li class="fat-sec">${['Compras parceladas', 'Cobranças de todo mês', 'Compras à vista'][x.ord]}</li>` : ''}<li class="${x.on ? '' : 'off'}"><input type="checkbox" data-ifk="${k}" ${x.on ? 'checked' : ''} aria-label="Lançar ${esc(x.nome)}"><span class="fd">${dm(x.t.data)}</span>
@@ -1664,7 +1669,7 @@
     const re = redesenhar;
     $('#if-c').onchange = e => { imp.gid = e.target.value; impCartao = imp.gid; imp.linhas = null; analisarFatura(); re(); };
     $('#if-m').onchange = e => { imp.comp = e.target.value; imp.compFixa = true; analisarFatura(); re(); };
-    if ($('#if-zerar')) $('#if-zerar').onchange = e => { imp.zerar = e.target.checked; };
+    $$('[data-zr]').forEach(c => c.onchange = () => { if (c.checked) imp.zerarIds.add(c.dataset.zr); else imp.zerarIds.delete(c.dataset.zr); const t = $('#zr-tot'); if (t) t.textContent = 'Total marcado: ' + f(imp.previsto.filter(l => imp.zerarIds.has(l.id)).reduce((a, l) => a + CF.valorLinha(l, imp.comp), 0)); });
     $$('[data-ifk]').forEach(x => x.onchange = () => { ls[+x.dataset.ifk].on = x.checked; re(); });
     $$('[data-ifn]').forEach(x => x.onchange = () => { ls[+x.dataset.ifn].nome = x.value.trim() || ls[+x.dataset.ifn].t.nome; });
     $$('[data-ifcat]').forEach(x => x.onchange = () => { const it = ls[+x.dataset.ifcat], k = chaveMemo(it.nome); it.cat = x.value; it.catMao = true;
@@ -1685,6 +1690,13 @@
     $('#imp-ok').onclick = aplicarFatura;
   }
   /* preço novo daqui em diante (assinatura que aumentou): o passado fica com o preço antigo */
+  /* no cartão, "Incluir mês" só copia o que é cobrado TODO mês (o mesmo valor nos últimos meses, até 4) — compra parcelada ou avulsa não ganha parcela a mais */
+  function repeteNoCartao(s, l, last) { if (/\b\d+\s*x\b|\b\d+\s*\/\s*\d+\b/i.test(l.n || '')) return false; const U = s.months.filter(m => m <= last).slice(-4); return U.length >= 2 && U.every(m => Math.abs((+l.v[m] || 0) - (+l.v[U[U.length - 1]] || 0)) <= 0.011 && +l.v[m] > 0.005); }
+  /* assinatura: repete sozinha (↻) ou tem valor em TODOS os meses de "comp" até o fim do plano (pelo menos 4) — parcelado de 3x, 10x… não é */
+  function pareceAssinatura(l, comp) {
+    if (l.rec) return true; if (l.pc || l.ano) return false;
+    const Ms = S.months.filter(m => m >= comp); return Ms.length >= 4 && Ms.every(m => CF.valorLinha(l, m) > 0.005);
+  }
   function mudarPreco(s, l, comp, v) {
     const velho = CF.valorLinha(l, comp), novo = CF.fixo(v);
     if (l.rec) {
@@ -1697,7 +1709,7 @@
     }
   }
   function aplicarFatura() {
-    const sel = imp.linhas.filter(x => x.on), comp = imp.comp, g0 = S.groups.find(x => x.id === imp.gid), dias = imp.dias && $('#if-dias') && $('#if-dias').checked ? imp.dias : null, zerar = imp.zerar && imp.previsto.length ? imp.previsto.map(l => l.id) : [];
+    const sel = imp.linhas.filter(x => x.on), comp = imp.comp, g0 = S.groups.find(x => x.id === imp.gid), dias = imp.dias && $('#if-dias') && $('#if-dias').checked ? imp.dias : null, zerar = imp.previsto.filter(l => imp.zerarIds && imp.zerarIds.has(l.id)).map(l => l.id);
     const nAj = imp.linhas.filter(x => x.ajusta).length;
     if (!sel.length && !nAj) return;
     const tot = sel.reduce((a, x) => a + (x.t.tipo === 'estorno' ? -x.t.valor : x.t.valor), 0);
@@ -1727,6 +1739,7 @@
         s.importados.push(x.key); const k = chaveMemo(x.nome); if (k) s.memoCat[k] = x.cat;
       });
       g.lines.forEach(l => { delete l._fat; });
+      if (g.cartao.previa && g.cartao.previa.ym === comp) delete g.cartao.previa;   // chegou a fatura de verdade: a prévia daquele mês sai
       if (pagaExt) g.lines.forEach(l => { const vv = CF.valorLinha(l, comp); if (vv > 0.005 && CF.situacao(s, l, comp, vv).estado !== 'pago') { const k = comp + '|' + l.id, rr = s.real[k] || (s.real[k] = { pg: [], fim: false }); rr.pg.push({ v: null, d: pagaExt.d, imp: pagaExt.imp }); rr.fim = true; } });
       if (s.importados.length > 5000) s.importados = s.importados.slice(-5000);
       const km = Object.keys(s.memoCat); if (km.length > 800) km.slice(0, km.length - 800).forEach(k => delete s.memoCat[k]);
@@ -2341,7 +2354,8 @@
         <h3>PDF da fatura</h3>
         <p>Pode usar direto: o app lê o PDF aqui mesmo, sem internet. Já testado com <b>Nubank, Itaú, Bradesco/Amazon, C&amp;A Pay e Mercado Pago</b>. Se a soma não conferir com o total, aparece um aviso amarelo: confira a lista ou use o OFX/CSV do banco, que é sempre exato.</p>
         ${CQ('O PDF precisa estar <b>sem senha</b> (abra e use <b>Imprimir → Salvar como PDF</b>). Não use sites de conversão: eles recebem a fatura inteira e às vezes perdem compras.')}
-        ${DQ('Se o cartão tinha um valor só <b>previsto</b> naquele mês, marque "Zerar o que estava só previsto" para o valor real tomar o lugar.')}` },
+        ${DQ('O que estava só <b>previsto</b> no cartão naquele mês e não veio no arquivo aparece numa lista, cada um com sua caixinha: marcado = zera (o valor real da fatura entra no lugar). Só vêm marcadas as estimativas do mês; <b>parcelas e assinaturas vêm desmarcadas</b>, para uma compra de verdade não sumir. Uma <b>🧾 prévia</b> daquele mês sai sozinha quando a fatura chega.')}
+        ${DQ('Compra avulsa numa loja que já tem uma compra parcelada é lançada <b>separada</b> — o app só propõe "mudou de preço" para <b>assinatura</b> (o que repete todo mês).')}` },
 
       { id: 'extrato', g: 'dia', ic: '🏦', t: 'Importar o extrato da conta', sub: 'Marca sozinho o que foi pago e recebido; vocês só conferem', tela: 'meses', h: `
         ${PASSOS(['Baixe o extrato no app do banco: <b>PDF</b> (sem senha), <b>OFX</b> ou <b>CSV</b>.', 'Na aba <b>Meses</b>, toque em <b>📥 Importar</b> e escolha o arquivo. O app percebe sozinho que é um extrato.', 'Confira: a caixinha diz <b>se entra</b>; a lista ao lado diz <b>onde entra</b>.', 'Toque em <b>Lançar</b>.'])}
